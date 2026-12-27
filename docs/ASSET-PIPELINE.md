@@ -35,6 +35,7 @@ node scripts/fetch-assets.mjs manifest                # licence manifest summary
 | Source | Licence | Login | Style | Verdict |
 |---|---|---|---|---|
 | Poly Haven | CC0, commercial, no attribution | none, free API + User-Agent | photoreal scanned props/furniture/plants/facades, PBR, HDRI | **PRIMARY models** |
+| Mint free 3D models | CC0 1.0, commercial, no attribution | none, direct GLB download | realistic footwear/clothing, embedded PBR | **PRIMARY footwear** (`fetch-mint <slug>`) |
 | ambientCG | CC0, commercial, no attribution | none, public API v3 | photoreal PBR surfaces | **PRIMARY textures** |
 | Kenney | CC0 | none | low-poly flat cartoon | reject: style |
 | Quaternius | CC0 | none | low-poly stylised | reject: style |
@@ -51,6 +52,7 @@ node scripts/fetch-assets.mjs manifest                # licence manifest summary
 - Checkout conveyor: no CC0 model; proof uses real cash register + desk.
 - Nigerian buildings: `modular_urban_apartments_facade` is generic urban;
   Lagos character still needs signage/colour/material work on top.
+- Footwear: Mint CC0 sneaker/oxford/slipper/boot fetched 2026-12-27 for first-person body; legs/trousers = Rocketbox Male_Adult_07 (MIT) clipped at waist.
 - People: Rocketbox (MIT) already real; vehicles: Danfo Classic (CC BY) +
   CC0 cars/truck/van already in game.
 

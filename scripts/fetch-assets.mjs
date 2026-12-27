@@ -29,6 +29,9 @@ export const SOURCES = [
   { id: 'ambientcg', name: 'ambientCG', licence: 'CC0', commercial: true, login: false,
     style: 'photoreal PBR material sets (brick/asphalt/concrete/tile), few models',
     api: 'https://ambientcg.com/api/v3', verdict: 'PRIMARY for surface PBR textures' },
+  { id: 'mint', name: 'Mint free 3D models', licence: 'CC0 1.0', commercial: true, login: false,
+    style: 'realistic footwear/clothing props, embedded PBR GLB, direct download',
+    api: 'https://mint.gg/free-3d-models/download/<slug>.glb', verdict: 'PRIMARY for footwear (no Poly Haven shoes)' },
   { id: 'kenney', name: 'Kenney', licence: 'CC0', commercial: true, login: false,
     style: 'low-poly flat-colour cartoon kits', api: 'direct zip downloads',
     verdict: 'REJECT for photoreal goal (style), ok for placeholder blockout only' },
@@ -144,6 +147,22 @@ async function fetchPolyhaven(id, res, name) {
   return out;
 }
 
+async function fetchMint(slug, name) {
+  const url = `https://mint.gg/free-3d-models/download/${slug}.glb`;
+  const glb = await download(url);
+  if (glb.subarray(0, 4).toString() !== 'glTF') throw new Error(`${slug}: not a GLB`);
+  const outName = (name || slug) + '.glb';
+  const out = path.join(ROOT, 'public/models/hero', outName);
+  await mkdir(path.dirname(out), { recursive: true });
+  await writeFile(out, glb);
+  await record({ file: `public/models/hero/${outName}`, source: 'mint', id: slug,
+    licence: 'CC0 1.0', commercial: true, attributionRequired: false,
+    page: `https://mint.gg/free-3d-models/${slug}`,
+    bytes: glb.length, sha256_16: sha(glb), fetched: new Date().toISOString().slice(0, 10) });
+  console.log(`OK ${outName} ${(glb.length / 1048576).toFixed(2)}MB CC0`);
+  return out;
+}
+
 async function fetchAmbient(id, res) {
   const url = `https://ambientcg.com/get?file=${id}_${res}-JPG.zip`;
   const zip = await download(url);
@@ -202,6 +221,8 @@ async function main() {
     }
   } else if (cmd === 'fetch') {
     await fetchPolyhaven(arg, flag('res', '1k'), flag('name'));
+  } else if (cmd === 'fetch-mint') {
+    await fetchMint(arg, flag('name'));
   } else if (cmd === 'fetch-texture') {
     await fetchAmbient(arg, flag('res', '1K'));
   } else if (cmd === 'optimize') {
@@ -211,7 +232,7 @@ async function main() {
     for (const a of m.assets) console.log(`${a.file} | ${a.source}/${a.id} | ${a.licence} | ${(a.bytes / 1048576).toFixed(2)}MB | ${a.page}`);
     console.log(m.assets.length, 'assets,', (m.assets.reduce((s, a) => s + a.bytes, 0) / 1048576).toFixed(2) + 'MB total');
   } else {
-    console.log('commands: sources | search <q> | fetch <polyhaven-id> | fetch-texture <ambientcg-id> | optimize <glb> | manifest');
+    console.log('commands: sources | search <q> | fetch <polyhaven-id> | fetch-mint <slug> | fetch-texture <ambientcg-id> | optimize <glb> | manifest');
   }
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {

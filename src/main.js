@@ -8686,11 +8686,16 @@ async function loadModels() {
     ['hero-street-lamp', 'models/hero/street-lamp-real.glb'],
     ['hero-storage-cart', 'models/hero/storage-cart-real.glb'],
     ['hero-shelf', 'models/hero/shelf-real.glb'],
+    ['shoe-sneaker', 'models/hero/shoe-sneaker-real.glb'],
+    ['shoe-oxford', 'models/hero/shoe-oxford-real.glb'],
+    ['shoe-slipper', 'models/hero/shoe-slipper-real.glb'],
+    ['shoe-boot', 'models/hero/shoe-boot-real.glb'],
   ]; // Rocketbox humans MIT; hands/cars/truck/van CC0 (LICENSE-*.txt)
   const OPTIONAL = new Set(['fridge', 'truck-box', 'van-mini', 'danfo-classic',
     'hero-gondola', 'hero-display-shelves', 'hero-checkout-desk', 'hero-cash-register',
     'hero-jacaranda', 'hero-shutter',
-    'hero-street-lamp', 'hero-storage-cart', 'hero-shelf']);
+    'hero-street-lamp', 'hero-storage-cart', 'hero-shelf',
+    'shoe-sneaker', 'shoe-oxford', 'shoe-slipper', 'shoe-boot']);
   let loadedCount = 0;
   const total = essential.length; // progress = playable load, deferred streams behind
   const loadOne = async ([k, url], countProgress = false) => {
@@ -8710,6 +8715,7 @@ async function loadModels() {
     if (k.startsWith('human-')) { spawnCityWorkers(); if (typeof danfo !== 'undefined' && danfo.group) ensureDanfoPeople(); }
     if (k === 'danfo-classic' && typeof danfo !== 'undefined' && danfo.attachModel) danfo.attachModel(modelCache[k].scene);
     if (k.startsWith('hero-')) placeHeroAsset(k);
+    if (k.startsWith('shoe-') && typeof attachFpShoes === 'function') attachFpShoes();
   };
   // batches of 2-3: never decode everything in one frame burst
   const batch = async (defs, n) => {
@@ -9592,159 +9598,137 @@ camera.add(hands);
 
 
 // ---------------------------------------------------------------- first-person body
-// Look down: shirt hem, trousers, legs, shoes/slippers. Articulated
-// hip/knee/ankle walk cycle in world space (feet plant on the floor,
-// never camera-attached floating legs). Torso top ends below the eye
-// so nothing clips the near plane or shows a cut stump; waistband and
-// shirt hem overlap the hip pivots at every stride.
-const fpBody = { group:new THREE.Group(), legs:[], phase:0, shirtMats:[], trouserMats:[], shoeGroups:[] };
-function fabricMat(color){
-  const {tex}=canvasTex(128,128,(c,w,h)=>{
-    c.fillStyle='#ffffff'; c.fillRect(0,0,w,h);
-    for(let y=0;y<h;y+=3){c.fillStyle=y%6?'rgba(0,0,0,.10)':'rgba(255,255,255,.12)';c.fillRect(0,y,w,1);}
-    for(let x=0;x<w;x+=3){c.fillStyle=x%6?'rgba(0,0,0,.07)':'rgba(255,255,255,.08)';c.fillRect(x,0,1,h);}
-  });
-  tex.wrapS=tex.wrapT=THREE.RepeatWrapping; tex.repeat.set(3,3);
-  return new THREE.MeshStandardMaterial({color,map:tex,roughness:.94,metalness:0});
-}
+// REAL models only (Shem: procedural legs/shoes "isn't it"):
+// - Legs/trousers: Rocketbox Male_Adult_07 (MIT, essential-loaded human),
+//   cloned, clipped at the waist so no torso/head/arms show, arms folded
+//   behind the back. Rig driven by the same poseHuman gait as customers.
+// - Shoes/slippers: Mint CC0 GLBs (white sneaker, black oxford, grey wool
+//   slipper, brown boot; scripts/fetch-assets.mjs fetch-mint), normalised
+//   to a 30cm foot, mirrored pair, tracking the foot bones every frame.
+// Wardrobe outfit tints trousers; wardrobe shoe swaps the real model.
+const fpBody = { group:new THREE.Group(), ch:null, phase:0, shoes:{}, shoeKind:'sneaker',
+  clip:new THREE.Plane(new THREE.Vector3(0,-1,0), 0.98), mats:[], built:false };
+const FP_SHOE_KEYS = { sneaker:'shoe-sneaker', loafer:'shoe-oxford', slides:'shoe-slipper', boot:'shoe-boot' };
 function buildFpBody(){
-  const g=fpBody.group; g.name='fp-body'; scene.add(g);
-  const shirt=fabricMat(0x0b6e3c), trousers=fabricMat(0x475569);
-  // Top faces of legs/shoes catch little shop light looking straight down;
-  // a whisper of emissive keeps fabric colour readable, never glowing.
-  shirt.emissive=new THREE.Color(0x0b6e3c); shirt.emissiveIntensity=.16;
-  trousers.emissive=new THREE.Color(0x475569); trousers.emissiveIntensity=.22;
-  shirt.side=THREE.DoubleSide; trousers.side=THREE.DoubleSide;
-  const skin=MAT(0x8d5524,{roughness:.62});
-  fpBody.shirtMats=[shirt]; fpBody.trouserMats=[trousers];
-  // Torso sits BEHIND the eye (local +z): looking down you catch the shirt
-  // hem across the bottom of frame, thighs slanting forward to the shoes.
-  // No torus hem / belt cylinder: those read as a green arc + grey bar.
-  const torso=new THREE.Mesh(new THREE.CylinderGeometry(.155,.19,.55,28,1,true),shirt);
-  torso.scale.set(1.12,1,.82); torso.position.set(0,.96,.06); torso.castShadow=true; g.add(torso);
-  const pelvis=new THREE.Mesh(new THREE.SphereGeometry(.185,24,16),trousers);
-  pelvis.scale.set(1.0,.5,.78); pelvis.position.set(0,.90,-.01); pelvis.castShadow=true; g.add(pelvis);
-  const capsule=(r,len,mat)=>{const m=new THREE.Mesh(new THREE.CapsuleGeometry(r,len,6,18),mat);
-    m.castShadow=true;m.receiveShadow=true;return m;};
-  // Footprint-shaped shoe: extruded sole outline wider than the upper, so
-  // from above it reads as a shoe (sole rim, toe cap, laces), not a blob.
-  const footprint=(w,l)=>{
-    const sh=new THREE.Shape();
-    sh.moveTo(0,-l/2);
-    sh.bezierCurveTo(w*.52,-l/2,w*.55,-l*.18,w*.5,l*.08);
-    sh.bezierCurveTo(w*.46,l*.34,w*.34,l/2,0,l/2);
-    sh.bezierCurveTo(-w*.34,l/2,-w*.46,l*.34,-w*.5,l*.08);
-    sh.bezierCurveTo(-w*.55,-l*.18,-w*.52,-l/2,0,-l/2);
-    return sh;
-  };
-  const flat=(geo,mat,y)=>{const m=new THREE.Mesh(geo,mat);
-    m.rotation.x=-Math.PI/2; m.position.y=y; m.castShadow=true; return m;};
-  const shoeStyle=(kind,shoe)=>{
-    const sg=new THREE.Group(); sg.name='shoe-'+kind;
-    const main=MAT(shoe.color,{roughness:kind==='loafer'||kind==='boot'?.42:.68});
-    main.emissive=new THREE.Color(shoe.color); main.emissiveIntensity=.14;
-    const accent=MAT(shoe.accent,{roughness:.6});
-    const soleM=MAT(kind==='sneaker'?0xf8fafc:0x292524,{roughness:.85});
-    soleM.emissive=new THREE.Color(kind==='sneaker'?0xf8fafc:0x292524); soleM.emissiveIntensity=.18;
-    // sole: full footprint, toe toward -z after flat rotation
-    const sole=flat(new THREE.ExtrudeGeometry(footprint(.115,.30),
-      {depth:.028,bevelEnabled:true,bevelThickness:.008,bevelSize:.008,bevelSegments:2}),soleM,.036);
-    sole.position.z=-.045; sg.add(sole);
-    if(kind==='slides'){
-      const foot=flat(new THREE.ExtrudeGeometry(footprint(.095,.27),
-        {depth:.03,bevelEnabled:true,bevelThickness:.012,bevelSize:.01,bevelSegments:2}),skin,.045);
-      foot.position.z=-.04; sg.add(foot);
-      const strap=new THREE.Mesh(new THREE.TorusGeometry(.055,.024,10,22,Math.PI),main);
-      strap.scale.set(1.05,1,.85); strap.position.set(0,.055,-.105); sg.add(strap);
-      box(.105,.016,.045,accent,0,.112,-.105,{parent:sg,cast:false});
-      for(let t=0;t<5;t++){const toe=capsule(.0145-t*.0012,.03,skin);
-        toe.rotation.x=Math.PI/2; toe.position.set(-.04+t*.02,.045,-.185+Math.abs(t-2)*.007); sg.add(toe);}
-    } else {
-      // upper: smaller footprint raised, toe cap, heel counter, tongue
-      const upper=flat(new THREE.ExtrudeGeometry(footprint(.10,.275),
-        {depth:.055,bevelEnabled:true,bevelThickness:.02,bevelSize:.014,bevelSegments:3}),main,.045);
-      upper.position.z=-.04; sg.add(upper);
-      const toeCap=flat(new THREE.ExtrudeGeometry(footprint(.096,.11),
-        {depth:.04,bevelEnabled:true,bevelThickness:.016,bevelSize:.012,bevelSegments:2}),
-        kind==='sneaker'?accent:main,.05);
-      toeCap.position.z=-.145; sg.add(toeCap);
-      const tongue=box(.055,.02,.11,main,0,.115,-.045,{parent:sg,cast:false});
-      tongue.rotation.x=.35;
-      const collar=new THREE.Mesh(new THREE.TorusGeometry(.045,.016,10,20),main);
-      collar.rotation.x=Math.PI/2; collar.scale.set(1,.82,1); collar.position.set(0,.105,.045); sg.add(collar);
-      if(kind==='sneaker') for(let l=0;l<4;l++){
-        const lace=box(.07,.011,.016,soleM,0,.122-l*.011,-.075-l*.03,{parent:sg,cast:false});
-        lace.rotation.x=.35;
-      }
-      if(kind==='loafer') box(.085,.018,.032,accent,0,.12,-.085,{parent:sg,cast:false,metalness:.4,roughness:.35});
-      if(kind==='boot'){
-        const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.068,.076,.24,18,1,true),main);
-        shaft.position.set(0,.19,.035); sg.add(shaft);
-        box(.13,.032,.028,accent,0,.085,.075,{parent:sg,cast:false});
-      }
+  if(fpBody.built || !modelCache['human-male-adult-07']) return;
+  const ch = makeCharacter(0, 3, 'human-male-adult-07');
+  if(!ch) return;
+  fpBody.ch = ch;
+  ch.model.rotation.y = 0; // GLB faces -z = player forward (makeCharacter PI is for NPC heading math)
+  ch.basketMesh.visible = false; ch.bagMesh.visible = false;
+  ch.obj.traverse(o=>{
+    if(o.isMesh){
+      o.castShadow = false; o.frustumCulled = false;
+      if(o.material && o.material.map){ // body/head/opacity atlas materials
+        o.material = o.material.clone();
+        o.material.clippingPlanes = [fpBody.clip];
+        o.material.clipShadows = true;
+        fpBody.mats.push(o.material);
+      } else if(o.material){ o.visible = false; } // contact blob etc.
     }
-    sg.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false;}});
-    return sg;
-  };
-  for(const side of[-1,1]){
-    // Hips behind the eye, feet under/ahead of it: thighs slant forward
-    // in the look-down view instead of presenting as two round blobs.
-    const hip=new THREE.Group(); hip.position.set(side*.105,.92,-.16); g.add(hip);
-    const thigh=new THREE.Mesh(new THREE.CylinderGeometry(.082,.06,.47,20),trousers); thigh.scale.set(.94,1,.88); thigh.position.y=-.235; thigh.castShadow=true; hip.add(thigh);
-    const crease=box(.01,.36,.008,MAT(0xffffff,{roughness:1}),0,-.23,-.082,{parent:hip,cast:false});
-    crease.material.transparent=true; crease.material.opacity=.16;
-    const knee=new THREE.Group(); knee.position.y=-.46; hip.add(knee);
-    const kneeCap=new THREE.Mesh(new THREE.SphereGeometry(.072,18,14),trousers);
-    kneeCap.scale.set(.92,1,.86); kneeCap.castShadow=true; knee.add(kneeCap);
-    const shin=new THREE.Mesh(new THREE.CylinderGeometry(.06,.048,.47,18),trousers); shin.scale.set(.94,1,.88); shin.position.y=-.235; shin.castShadow=true; knee.add(shin);
-    const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.068,.072,.075,18),trousers);
-    cuff.scale.z=.86; cuff.position.y=-.405; cuff.castShadow=true; knee.add(cuff);
-    const ankle=new THREE.Group(); ankle.position.y=-.46; knee.add(ankle);
-    const sock=new THREE.Mesh(new THREE.CylinderGeometry(.04,.045,.08,14),MAT(0xf8fafc,{roughness:.95}));
-    sock.position.set(0,-.01,.01); ankle.add(sock);
-    const shoes={};
-    for(const [kind,shoe] of [['sneaker',HOME_SHOES[0]],['loafer',HOME_SHOES[1]],['slides',HOME_SHOES[2]],['boot',HOME_SHOES[3]]]){
-      shoes[kind]=shoeStyle(kind,shoe); shoes[kind].position.set(0,-.045,-.01); ankle.add(shoes[kind]);
-    }
-    fpBody.legs.push({side,hip,knee,ankle,shoes});
-  }
+  });
+  renderer.localClippingEnabled = true;
+  fpBody.group.name = 'fp-body';
+  fpBody.group.add(ch.obj);
+  scene.add(fpBody.group);
+  fpBody.built = true;
+  attachFpShoes();
   applyBodyOutfit();
 }
+function normalizeShoe(src, mirror){
+  const obj = src.scene.clone(true);
+  obj.updateMatrixWorld(true);
+  const bb = new THREE.Box3().setFromObject(obj);
+  const size = bb.getSize(new THREE.Vector3());
+  const center = bb.getCenter(new THREE.Vector3());
+  const wrap = new THREE.Group();
+  const inner = new THREE.Group();
+  inner.add(obj);
+  inner.position.set(-center.x, -bb.min.y, -center.z);
+  wrap.add(inner);
+  const len = Math.max(size.x, size.z) || 1;
+  const sc = 0.34 / len;
+  wrap.scale.set(mirror ? -sc : sc, sc, sc);
+  inner.rotation.y = (size.x > size.z ? Math.PI / 2 : 0) + Math.PI; // Mint toe faces +z; player forward is -z
+  wrap.traverse(o=>{ if(o.isMesh){ o.castShadow=false; o.frustumCulled=false; } });
+  return wrap;
+}
+function attachFpShoes(){
+  if(!fpBody.built) return;
+  for(const [kind,key] of Object.entries(FP_SHOE_KEYS)){
+    if(fpBody.shoes[kind] || !modelCache[key]) continue;
+    const pair = new THREE.Group(); pair.name = 'fp-shoe-'+kind;
+    pair.userData.feet = [normalizeShoe(modelCache[key], true), normalizeShoe(modelCache[key], false)];
+    pair.userData.feet.forEach(f=>pair.add(f));
+    pair.visible = kind === fpBody.shoeKind;
+    fpBody.group.add(pair);
+    fpBody.shoes[kind] = pair;
+  }
+}
 function applyBodyOutfit(outfit){
-  const o=outfit||HOME_OUTFITS[((G.home.outfit%HOME_OUTFITS.length)+HOME_OUTFITS.length)%HOME_OUTFITS.length];
-  fpBody.shirtMats.forEach(m=>{m.color.setHex(o.color);m.emissive?.setHex(o.color);});
-  fpBody.trouserMats.forEach(m=>{m.color.setHex(o.trousers??0x475569);m.emissive?.setHex(o.trousers??0x475569);});
-  const kind=['sneaker','loafer','slides','boot'][clamp(G.home.shoe||0,0,3)];
-  for(const leg of fpBody.legs) for(const [k,sg] of Object.entries(leg.shoes)) sg.visible=k===kind;
-  window.__bodyState=()=>({outfit:o.name,trousers:o.trousers,shoe:HOME_SHOES[clamp(G.home.shoe||0,0,3)].name,
-    visible:fpBody.group.visible,phase:+fpBody.phase.toFixed(2),
-    legs:fpBody.legs.map(l=>({hip:+l.hip.rotation.x.toFixed(2),knee:+l.knee.rotation.x.toFixed(2)}))});
+  const o = outfit || HOME_OUTFITS[((G.home.outfit%HOME_OUTFITS.length)+HOME_OUTFITS.length)%HOME_OUTFITS.length];
+  fpBody.shoeKind = ['sneaker','loafer','slides','boot'][clamp(G.home.shoe||0,0,3)];
+  for(const [k,pair] of Object.entries(fpBody.shoes)) pair.visible = k === fpBody.shoeKind;
+  const tint = new THREE.Color(o.trousers ?? 0x475569).lerp(new THREE.Color(0xffffff), 0.62);
+  fpBody.mats.forEach(m=>{ if(m.color) m.color.copy(tint); if(m.emissive){ m.emissive.setHex(o.trousers ?? 0x475569); m.emissiveIntensity=0.38; } });
+  window.__bodyState = ()=>({ outfit:o.name, trousers:o.trousers,
+    shoe:HOME_SHOES[clamp(G.home.shoe||0,0,3)].name, shoeKind:fpBody.shoeKind,
+    realLegs:!!fpBody.ch, realShoes:Object.keys(fpBody.shoes),
+    visible:fpBody.group.visible, phase:+fpBody.phase.toFixed(2),
+    shoeFeet:(fpBody.shoes[fpBody.shoeKind]?.userData.feet||[]).map(f=>({p:f.position.toArray().map(v=>+v.toFixed(2)),s:+f.scale.x.toFixed(3)})),
+    legs:fpBody.ch ? ['L','R'].map(sd=>({hip:+(fpBody._swing?.[sd]||0).toFixed(2),
+      knee:+(fpBody._knee?.[sd]||0).toFixed(2)})) : [] });
   return o;
 }
-function updateFpBody(dt,moving){
-  if(!fpBody.legs.length) buildFpBody();
-  const seatedBus=typeof danfo!=='undefined'&&(danfo.riding||danfo.boarding||danfo.alighting);
-  const lying=homePosture.kind==='lying';
-  fpBody.group.visible=G.mode==='playing'&&!seatedBus&&!lying;
+const _fpV = new THREE.Vector3();
+function updateFpBody(dt, moving){
+  if(!fpBody.built){ buildFpBody(); if(!fpBody.built) return; }
+  attachFpShoes();
+  const seatedBus = typeof danfo!=='undefined' && (danfo.riding||danfo.boarding||danfo.alighting);
+  const lying = homePosture.kind==='lying';
+  fpBody.group.visible = G.mode==='playing' && !seatedBus && !lying;
   if(!fpBody.group.visible) return;
-  const sitting=homePosture.kind==='sitting';
-  fpBody.group.position.set(player.pos.x,sitting?-.42:0,player.pos.z);
-  fpBody.group.rotation.y=-player.yaw;
-  const speed=moving?clamp(player.speed,0,6):0;
-  if(speed>0.25) fpBody.phase+=dt*(3.2+speed*1.55);
-  const amp=clamp(speed/3.2,0,1)*0.62;
-  const settle=moving?1:Math.max(0,1-dt*7);
-  fpBody.legs.forEach((leg,i)=>{
-    const ph=fpBody.phase+(i?Math.PI:0);
-    const swing=Math.sin(ph)*amp;
-    leg.hip.rotation.x=sitting?-1.35:swing;
-    leg.knee.rotation.x=sitting?1.35:Math.max(0,-Math.cos(ph))*amp*0.95+0.03;
-    leg.ankle.rotation.x=sitting?0.05:-swing*0.55-Math.max(0,Math.cos(ph))*amp*0.35;
-    leg.hip.rotation.z=leg.side*0.035;
-    if(!moving&&!sitting){leg.hip.rotation.x=-0.68;leg.knee.rotation.x=0.72;leg.ankle.rotation.x=-0.04;}
-  });
-  // breathing / walk bob on hem, feet stay planted via leg cycle
-  fpBody.group.position.y+=(moving?Math.abs(Math.sin(fpBody.phase))*0.018:Math.sin(performance.now()/900)*0.004);
+  const sitting = homePosture.kind==='sitting';
+  const fx = Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  fpBody.group.position.set(player.pos.x - fx*0.20, sitting ? -0.42 : 0, player.pos.z - fz*0.20);
+  fpBody.group.rotation.y = -player.yaw;
+  fpBody.clip.constant = fpBody.group.position.y + 0.90;
+  const speed = moving ? clamp(player.speed,0,6) : 0;
+  const ch = fpBody.ch;
+  poseHuman(ch, dt, moving && !sitting, Math.max(speed,0.01));
+  if(!moving && !sitting){
+    // Idle stance: thighs forward, shins vertical, both feet ahead of
+    // the pelvis so trousers + real shoes read looking down.
+    setBone(ch,'Bip01 L Thigh',0.42,0,0.03); setBone(ch,'Bip01 R Thigh',0.42,0,-0.03);
+    setBone(ch,'Bip01 L Calf',-0.42,0,0); setBone(ch,'Bip01 R Calf',-0.42,0,0);
+    setBone(ch,'Bip01 L Foot',0,0,0); setBone(ch,'Bip01 R Foot',0,0,0);
+  }
+  if(sitting){
+    setBone(ch,'Bip01 L Thigh',1.35,0,0.02); setBone(ch,'Bip01 R Thigh',1.35,0,-0.02);
+    setBone(ch,'Bip01 L Calf',-1.3,0,0); setBone(ch,'Bip01 R Calf',-1.3,0,0);
+  }
+  setBone(ch,'Bip01 L UpperArm',0.85,0,0.35); setBone(ch,'Bip01 R UpperArm',0.85,0,-0.35);
+  setBone(ch,'Bip01 L Forearm',0.5,0,0.3); setBone(ch,'Bip01 R Forearm',0.5,0,-0.3);
+  const s = Math.sin(ch.gait), c = Math.cos(ch.gait), w = ch.blend;
+  fpBody.phase = ch.gait;
+  fpBody._swing = { L:s*0.36*w, R:-s*0.36*w };
+  fpBody._knee = { L:Math.max(0,-c)*0.5*w, R:Math.max(0,c)*0.5*w };
+  const pair = fpBody.shoes[fpBody.shoeKind];
+  if(pair){
+    fpBody.group.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(fpBody.group.matrixWorld).invert();
+    ['L','R'].forEach((sd,i)=>{
+      const bone = ch.bones['Bip01'+sd+'Foot'] || ch.bones['Bip01'+sd+'Toe0'];
+      const foot = pair.userData.feet[i];
+      if(!bone || !foot) return;
+      bone.getWorldPosition(_fpV).applyMatrix4(inv);
+      foot.position.set(_fpV.x + (sd==='L'?-0.03:0.03), Math.max(0,_fpV.y-0.14), _fpV.z-0.14);
+      const lift = moving ? Math.max(0, Math.sin(ch.gait + (i?Math.PI:0))) * 0.05 * w : 0;
+      foot.position.y += lift;
+      foot.rotation.x = moving ? Math.sin(ch.gait + (i?Math.PI:0)) * 0.28 * w : 0;
+      foot.rotation.y = sd==='L' ? 0.04 : -0.04;
+    });
+  }
 }
 
 // Real hand (CC0, dark skin): reach pose idle, grip pose carrying. Replaces
@@ -10125,7 +10109,7 @@ function controlMove(src, id, x, y) {
   const inDanfo = typeof danfo !== 'undefined' && (danfo.riding || danfo.boarding || danfo.alighting);
   const sens = (lookTouch.mouse ? 0.0042 : 0.0038) * (inDanfo ? 1.35 : 1);
   player.yaw += (x - lookTouch.x) * sens;
-  player.pitch = clamp(player.pitch - (y - lookTouch.y) * sens * 0.82, -1.28, 1.05);
+  player.pitch = clamp(player.pitch - (y - lookTouch.y) * sens * 0.82, -1.45, 1.05);
   lookTouch.x = x; lookTouch.y = y;
 }
 function controlUp(src, id) {
@@ -10217,7 +10201,7 @@ function pollGamepad(dt) {
   const rx = dz(pad.axes[2] || 0), ry = dz(pad.axes[3] || 0);
   {
     player.yaw += rx * dt * 2.4;
-    player.pitch = clamp(player.pitch - ry * dt * 1.9, -1.28, 1.05);
+    player.pitch = clamp(player.pitch - ry * dt * 1.9, -1.45, 1.05);
   }
   const interactBtn = !!(pad.buttons[0]?.pressed);
   if (interactBtn && !padInteractWas) interact();
@@ -10365,7 +10349,7 @@ function updatePlayer(dt) {
     if (keys.ArrowLeft) player.yaw -= dt * 1.9;
     if (keys.ArrowRight) player.yaw += dt * 1.9; // E stays interact/alight
     if (keys.ArrowUp) player.pitch = clamp(player.pitch + dt * 1.4, -1.05, 1.05);
-    if (keys.ArrowDown) player.pitch = clamp(player.pitch - dt * 1.4, -1.28, 1.05);
+    if (keys.ArrowDown) player.pitch = clamp(player.pitch - dt * 1.4, -1.45, 1.05);
     const seated = danfo.riding && !danfo.alighting;
     const bob = seated && danfo.speed > 0.25 ? Math.sin(danfo.bob) * 0.01 : 0;
     const animK = clamp(danfo.animT || 0, 0, 1), smoothK = animK * animK * (3 - 2 * animK);

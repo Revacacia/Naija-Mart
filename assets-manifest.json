@@ -210,6 +210,58 @@
       "fetched": "2026-12-27",
       "optimized": "gltf-transform meshopt/webp",
       "status": "REJECTED visual check: modular kit pieces float, not assembled building; not shipped"
+    },
+    {
+      "file": "public/models/hero/shoe-sneaker-real.glb",
+      "source": "mint",
+      "id": "white-leather-sneaker",
+      "licence": "CC0 1.0",
+      "commercial": true,
+      "attributionRequired": false,
+      "page": "https://mint.gg/free-3d-models/white-leather-sneaker",
+      "bytes": 163296,
+      "sha256_16": "0ddb79a35b29b1b4",
+      "fetched": "2026-12-27",
+      "optimized": "gltf-transform meshopt/webp"
+    },
+    {
+      "file": "public/models/hero/shoe-oxford-real.glb",
+      "source": "mint",
+      "id": "black-leather-oxford-shoe",
+      "licence": "CC0 1.0",
+      "commercial": true,
+      "attributionRequired": false,
+      "page": "https://mint.gg/free-3d-models/black-leather-oxford-shoe",
+      "bytes": 167424,
+      "sha256_16": "f70a75b8e6180de5",
+      "fetched": "2026-12-27",
+      "optimized": "gltf-transform meshopt/webp"
+    },
+    {
+      "file": "public/models/hero/shoe-boot-real.glb",
+      "source": "mint",
+      "id": "brown-leather-boot",
+      "licence": "CC0 1.0",
+      "commercial": true,
+      "attributionRequired": false,
+      "page": "https://mint.gg/free-3d-models/brown-leather-boot",
+      "bytes": 211944,
+      "sha256_16": "e3755be4ca239f4d",
+      "fetched": "2026-12-27",
+      "optimized": "gltf-transform meshopt/webp"
+    },
+    {
+      "file": "public/models/hero/shoe-slipper-real.glb",
+      "source": "mint",
+      "id": "gray-wool-slipper",
+      "licence": "CC0 1.0",
+      "commercial": true,
+      "attributionRequired": false,
+      "page": "https://mint.gg/free-3d-models/gray-wool-slipper",
+      "bytes": 121400,
+      "sha256_16": "3219a05ac5781e34",
+      "fetched": "2026-12-27",
+      "optimized": "gltf-transform meshopt/webp"
     }
   ]
 }
