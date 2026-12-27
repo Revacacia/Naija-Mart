@@ -1532,9 +1532,13 @@ function buildStore() {
     for (let i = 0; i < 90; i++) c.fillRect((i * 67) % 256, (i * 41) % 256, 3, 3);
   });
   ceilTex.wrapS = ceilTex.wrapT = THREE.RepeatWrapping; ceilTex.repeat.set(11, 8);
-  const ceiling = box(22.4, 0.18, 16.4, 0, 0, 4.0, 0,
+  const ceiling = box(23.2, 0.18, 17.2, 0, 0, 3.98, 0,
     { cast: false, mat: new THREE.MeshStandardMaterial({ map: ceilTex, roughness: 0.95 }) });
   ceiling.receiveShadow = false;
+  // Seal roof/wall gap all angles: perimeter band overlaps wall tops,
+  // glass head and ceiling edge so no sky sliver shows inside.
+  wall(22.8, 1.0, 0.5, 0, 3.55, -8.2); wall(22.8, 1.0, 0.5, 0, 3.55, 8.2);
+  wall(0.5, 1.0, 16.8, -11.2, 3.55, 0); wall(0.5, 1.0, 16.8, 11.2, 3.55, 0);
   box(22.4, 0.3, 0.5, 0x0b6e3c, 0, 3.82, 8.1, { cast: false });
   // ceiling beams + light panels
   for (const z of [-6, -2, 2, 6]) box(22, 0.16, 0.24, 0xd9d4c6, 0, 3.88, z, { cast: false });
@@ -1656,7 +1660,8 @@ function buildExpansionAnnex(){
     box(.4,3.8,6.4,-7.2,1.9,-11.1), box(.4,3.8,6.4,7.2,1.9,-11.1),
     box(.44,.7,6.4,-7.2,.35,-11.1,GREEN), box(.44,.7,6.4,7.2,.35,-11.1,GREEN)];
   assetGroups.annexSideWalls=annexSideWalls;
-  box(14.4,.18,6.4,0xf4f4f2,0,4,-11.1,{cast:false});
+  box(15,.18,7,0xf4f4f2,0,3.98,-11.1,{cast:false});
+  box(14.8,1,.5,WALL,0,3.55,-14.2); box(.5,1,6.8,WALL,-7.2,3.55,-11.1); box(.5,1,6.8,WALL,7.2,3.55,-11.1);
   addCollider(-11.4,-14.4,11.4,-13.9);
   assetGroups.annexSideColliders=[addCollider(-7.4,-14.4,-6.9,-7.9),addCollider(6.9,-14.4,7.4,-7.9)];
   // Superstore wing: full-width back floor (hidden till bought).
@@ -6420,17 +6425,19 @@ function buildLightSwitchAndInsideLatch(){
   lightSwitchGroup=new THREE.Group();
   lightSwitchGroup.position.set(LIGHT_SWITCH_POS.x,1.42,LIGHT_SWITCH_POS.z);
   lightSwitchGroup.rotation.y=Math.PI; scene.add(lightSwitchGroup);
-  box(.72,.92,.09,0xf8fafc,0,0,0,{parent:lightSwitchGroup,cast:false});
-  box(.78,.98,.045,0x0b3d24,0,0,-.035,{parent:lightSwitchGroup,cast:false});
-  const label=signPlane(.68,.24,(c,w,h)=>{c.fillStyle='#0b3d24';c.fillRect(0,0,w,h);c.fillStyle='#facc15';c.font='900 54px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('💡 LIGHTS',w/2,h/2);});
-  label.position.set(0,.34,.055); lightSwitchGroup.add(label);
+  box(.5,.78,.045,0xf8fafc,0,0,0,{parent:lightSwitchGroup,cast:false,roughness:.35});
+  box(.54,.82,.03,0xd1d5db,0,0,-.03,{parent:lightSwitchGroup,cast:false,metalness:.3,roughness:.4});
+  for(const sy of[-.34,.34]){const screw=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.012,12),MAT(0x9aa0a6,{metalness:.8,roughness:.3}));
+    screw.rotation.x=Math.PI/2;screw.position.set(0,sy,.03);lightSwitchGroup.add(screw);}
+  const label=signPlane(.44,.16,(c,w,h)=>{c.fillStyle='#0b3d24';c.fillRect(0,0,w,h);c.fillStyle='#facc15';c.font='900 54px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('💡 LIGHTS',w/2,h/2);});
+  label.position.set(0,.29,.03); lightSwitchGroup.add(label);
   lightSwitchGroup.userData.toggles={};
   const rows=[['master','ALL'],['front','FRONT'],['aisles','AISLES'],['back','BACK'],['sign','SIGN']];
   rows.forEach(([id,text],i)=>{
-    const y=.13-i*.145;
-    const t=signPlane(.42,.105,(c,w,h)=>{c.fillStyle='#e5e7eb';c.fillRect(0,0,w,h);c.fillStyle='#111827';c.font='900 42px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(text,w/2,h/2);});
-    t.position.set(-.1,y,.055); lightSwitchGroup.add(t);
-    const lever=box(.11,.075,.07,0x16a34a,.245,y,.075,{parent:lightSwitchGroup,cast:false,emissive:0x16a34a,emissiveIntensity:.55});
+    const y=.15-i*.125;
+    const t=signPlane(.27,.09,(c,w,h)=>{c.fillStyle='#e5e7eb';c.fillRect(0,0,w,h);c.fillStyle='#111827';c.font='900 42px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(text,w/2,h/2);});
+    t.position.set(-.09,y,.03); lightSwitchGroup.add(t);
+    const lever=box(.09,.1,.035,0xf8fafc,.16,y,.04,{parent:lightSwitchGroup,cast:false,emissive:0x16a34a,emissiveIntensity:.55});
     lever.name='light-toggle-'+id; lightSwitchGroup.userData.toggles[id]=lever;
   });
   window.__lightSwitch=lightSwitchGroup;
@@ -6454,7 +6461,7 @@ function syncLightSwitchVisual(){
   const toggles=lightSwitchGroup?.userData.toggles; if(!toggles)return;
   for(const [id,lever] of Object.entries(toggles)){
     const on=id==='master'?G.lightsOn!==false:lightZoneOn(id);
-    lever.material=MAT(on?0x16a34a:0x6b7280,{cast:false,emissive:on?0x16a34a:0x000000,emissiveIntensity:on?.55:0});
+    lever.material=MAT(on?0xffffff:0xe5e7eb,{cast:false,emissive:on?0x22ff88:0x000000,emissiveIntensity:on?.35:0});
     lever.rotation.x=on?-.28:.28;
   }
 }
@@ -8676,15 +8683,13 @@ async function loadModels() {
     ['hero-cash-register', 'models/hero/cash-register-real.glb'],
     ['hero-jacaranda', 'models/hero/jacaranda-real.glb'],
     ['hero-shutter', 'models/hero/shutter-real.glb'],
-    ['hero-monobloc', 'models/hero/monobloc-chair-real.glb'],
-    ['hero-generator', 'models/hero/generator-real.glb'],
     ['hero-street-lamp', 'models/hero/street-lamp-real.glb'],
     ['hero-storage-cart', 'models/hero/storage-cart-real.glb'],
     ['hero-shelf', 'models/hero/shelf-real.glb'],
   ]; // Rocketbox humans MIT; hands/cars/truck/van CC0 (LICENSE-*.txt)
   const OPTIONAL = new Set(['fridge', 'truck-box', 'van-mini', 'danfo-classic',
     'hero-gondola', 'hero-display-shelves', 'hero-checkout-desk', 'hero-cash-register',
-    'hero-jacaranda', 'hero-shutter', 'hero-monobloc', 'hero-generator',
+    'hero-jacaranda', 'hero-shutter',
     'hero-street-lamp', 'hero-storage-cart', 'hero-shelf']);
   let loadedCount = 0;
   const total = essential.length; // progress = playable load, deferred streams behind
@@ -8780,7 +8785,6 @@ function placeHeroAsset(k) {
     'hero-checkout-desk': [10.15, 1.6, -Math.PI / 2, 0.8, 0.55, 1.05],
     'hero-jacaranda': [-14.5, 11.3, 0.4, 7.5, 0.5, 0.5],
     'hero-shutter': [-16.35, 9.62, 0, 2.6, 0, 0], // real roller shutter on neighbour shopfront
-    'hero-generator': [-12.6, 0.5, Math.PI / 2, 0.62, 0.55, 0.4],
     'hero-street-lamp': [13.5, 12.6, Math.PI, 4.6, 0.25, 0.25],
     'hero-storage-cart': [-10.25, -7.35, Math.PI / 2, 1.35, 0.45, 0.7],
   };
@@ -8810,21 +8814,6 @@ function placeHeroAsset(k) {
     // sits on the express-till desk once both have streamed in
     if (!heroPlaced['hero-checkout-desk']) { setTimeout(() => placeHeroAsset(k), 1500); return; }
     place(k, 10.15, 0.8, 1.6, Math.PI, 0.42);
-    return;
-  }
-  if (k === 'hero-monobloc') {
-    place(k, 8.4, 0.14, 10.2, -0.5, 0.82);
-    const second = modelCache[k].scene.clone(true);
-    heroPlaced[k + '-2'] = true;
-    const bb = new THREE.Box3().setFromObject(second);
-    const s = 0.82 / Math.max(bb.getSize(new THREE.Vector3()).y, 0.001);
-    second.scale.setScalar(s);
-    const bb2 = new THREE.Box3().setFromObject(second);
-    const c = bb2.getCenter(new THREE.Vector3());
-    second.position.set(9.3 - c.x, 0.14 - bb2.min.y, 10.5 - c.z);
-    second.rotation.y = 0.35;
-    second.traverse((o) => { if (o.isMesh) { o.castShadow = !LOW_END; o.receiveShadow = true; } });
-    scene.add(second);
     return;
   }
   const d = defs[k];
@@ -8870,32 +8859,6 @@ function buildOutsideProps() {
     for (let i = 0; i < 2; i++) box(2.0, 0.16, 0.06, 0x9a6a3b, 0, 0.72 + i * 0.24, -0.34, { parent: g });
     for (const sx of [-0.85, 0.85]) box(0.09, 0.46, 0.55, 0x374151, sx, 0.23, 0, { parent: g });
     addCollider(-6.6, 9.2, -4.4, 10);
-  }
-  // Vendor stall on the forecourt edge: table, crates of produce,
-  // big market umbrella — the street-trader layer every Lagos shop has.
-  {
-    const g = new THREE.Group(); g.position.set(9.6, 0.14, 10.9); g.rotation.y = -0.18; scene.add(g);
-    box(2.1, 0.09, 1.0, 0x9a6a3b, 0, 0.82, 0, { parent: g });
-    for (const [lx, lz] of [[-0.95, -0.4], [0.95, -0.4], [-0.95, 0.4], [0.95, 0.4]])
-      box(0.08, 0.82, 0.08, 0x6b4423, lx, 0.41, lz, { parent: g });
-    const crateCols = [0xf97316, 0xdc2626, 0xfacc15, 0x16a34a];
-    for (let i = 0; i < 4; i++) {
-      box(0.44, 0.3, 0.44, 0xb07a45, -0.78 + i * 0.52, 1.02, (i % 2) * 0.3 - 0.15, { parent: g });
-      for (let j = 0; j < 5; j++) {
-        const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8),
-          MAT(crateCols[(i + j) % 4], { roughness: 0.55 }));
-        fruit.position.set(-0.9 + i * 0.52 + (j % 3) * 0.14, 1.22, (i % 2) * 0.3 - 0.22 + Math.floor(j / 3) * 0.16);
-        fruit.castShadow = !LOW_END; g.add(fruit);
-      }
-    }
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 2.5, 10), MAT(0x6b4423));
-    pole.position.set(0, 1.25, -0.1); pole.rotation.z = 0.06; g.add(pole);
-    const umb = new THREE.Mesh(new THREE.ConeGeometry(1.65, 0.62, 12, 1, true),
-      new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.92, side: THREE.DoubleSide }));
-    umb.position.set(0.08, 2.42, -0.1); umb.rotation.z = 0.06; umb.castShadow = !LOW_END; g.add(umb);
-    const umbTrim = new THREE.Mesh(new THREE.TorusGeometry(1.62, 0.035, 8, 28), MAT(0xfacc15, { roughness: 0.9 }));
-    umbTrim.rotation.x = Math.PI / 2; umbTrim.position.set(0.08, 2.13, -0.1); g.add(umbTrim);
-    addCollider(8.5, 10.2, 10.7, 11.6);
   }
   // Layered small signboards on the pavement edge (POS, recharge, salon)
   for (const [x, z, ry, title, sub, bg, fg] of [
@@ -9646,70 +9609,102 @@ function fabricMat(color){
 }
 function buildFpBody(){
   const g=fpBody.group; g.name='fp-body'; scene.add(g);
-  const shirt=fabricMat(0x0b6e3c), trousers=fabricMat(0x1f2937);
+  const shirt=fabricMat(0x0b6e3c), trousers=fabricMat(0x475569);
+  // Top faces of legs/shoes catch little shop light looking straight down;
+  // a whisper of emissive keeps fabric colour readable, never glowing.
+  shirt.emissive=new THREE.Color(0x0b6e3c); shirt.emissiveIntensity=.16;
+  trousers.emissive=new THREE.Color(0x475569); trousers.emissiveIntensity=.22;
+  shirt.side=THREE.DoubleSide; trousers.side=THREE.DoubleSide;
   const skin=MAT(0x8d5524,{roughness:.62});
   fpBody.shirtMats=[shirt]; fpBody.trouserMats=[trousers];
-  // shirt torso/hem: tapered, elliptical, open top below eye level
-  const torso=new THREE.Mesh(new THREE.CylinderGeometry(.16,.185,.52,24,1,true),shirt);
-  torso.scale.set(1.08,1,.68); torso.position.y=1.12; torso.position.z=.26; torso.castShadow=true; g.add(torso);
-  const hem=new THREE.Mesh(new THREE.TorusGeometry(.205,.014,8,28,Math.PI),shirt);
-  hem.scale.set(1.08,.68,1); hem.rotation.set(Math.PI/2,0,Math.PI); hem.position.set(0,.87,.26); g.add(hem);
-  // waistband + belt + buckle over hip pivots
-  const waist=new THREE.Mesh(new THREE.CylinderGeometry(.185,.18,.17,24,1,true),trousers);
-  waist.scale.set(1.08,1,.68); waist.position.set(0,.9,.2); waist.castShadow=true; g.add(waist);
-  const belt=new THREE.Mesh(new THREE.CylinderGeometry(.212,.212,.055,24,1,true),MAT(0x292524,{roughness:.55}));
-  belt.scale.set(1.08,1,.68); belt.position.set(0,.965,.2); g.add(belt);
-  box(.09,.05,.02,0xd1d5db,0,.965,.07,{parent:g,cast:false,metalness:.8,roughness:.25});
-  const capsule=(r,len,mat)=>{const m=new THREE.Mesh(new THREE.CapsuleGeometry(r,len,6,16),mat);
+  // Torso sits BEHIND the eye (local +z): looking down you catch the shirt
+  // hem across the bottom of frame, thighs slanting forward to the shoes.
+  // No torus hem / belt cylinder: those read as a green arc + grey bar.
+  const torso=new THREE.Mesh(new THREE.CylinderGeometry(.155,.19,.55,28,1,true),shirt);
+  torso.scale.set(1.12,1,.82); torso.position.set(0,.96,.06); torso.castShadow=true; g.add(torso);
+  const pelvis=new THREE.Mesh(new THREE.SphereGeometry(.185,24,16),trousers);
+  pelvis.scale.set(1.0,.5,.78); pelvis.position.set(0,.90,-.01); pelvis.castShadow=true; g.add(pelvis);
+  const capsule=(r,len,mat)=>{const m=new THREE.Mesh(new THREE.CapsuleGeometry(r,len,6,18),mat);
     m.castShadow=true;m.receiveShadow=true;return m;};
+  // Footprint-shaped shoe: extruded sole outline wider than the upper, so
+  // from above it reads as a shoe (sole rim, toe cap, laces), not a blob.
+  const footprint=(w,l)=>{
+    const sh=new THREE.Shape();
+    sh.moveTo(0,-l/2);
+    sh.bezierCurveTo(w*.52,-l/2,w*.55,-l*.18,w*.5,l*.08);
+    sh.bezierCurveTo(w*.46,l*.34,w*.34,l/2,0,l/2);
+    sh.bezierCurveTo(-w*.34,l/2,-w*.46,l*.34,-w*.5,l*.08);
+    sh.bezierCurveTo(-w*.55,-l*.18,-w*.52,-l/2,0,-l/2);
+    return sh;
+  };
+  const flat=(geo,mat,y)=>{const m=new THREE.Mesh(geo,mat);
+    m.rotation.x=-Math.PI/2; m.position.y=y; m.castShadow=true; return m;};
   const shoeStyle=(kind,shoe)=>{
     const sg=new THREE.Group(); sg.name='shoe-'+kind;
     const main=MAT(shoe.color,{roughness:kind==='loafer'||kind==='boot'?.42:.68});
+    main.emissive=new THREE.Color(shoe.color); main.emissiveIntensity=.14;
     const accent=MAT(shoe.accent,{roughness:.6});
-    const sole=MAT(kind==='sneaker'?0xf8fafc:0x1c1917,{roughness:.85});
+    const soleM=MAT(kind==='sneaker'?0xf8fafc:0x292524,{roughness:.85});
+    soleM.emissive=new THREE.Color(kind==='sneaker'?0xf8fafc:0x292524); soleM.emissiveIntensity=.18;
+    // sole: full footprint, toe toward -z after flat rotation
+    const sole=flat(new THREE.ExtrudeGeometry(footprint(.115,.30),
+      {depth:.028,bevelEnabled:true,bevelThickness:.008,bevelSize:.008,bevelSegments:2}),soleM,.036);
+    sole.position.z=-.045; sg.add(sole);
     if(kind==='slides'){
-      const s=capsule(.052,.17,sole); s.scale.set(1.25,.42,1); s.rotation.x=Math.PI/2; s.position.set(0,.025,-.07); sg.add(s);
-      const strap=new THREE.Mesh(new THREE.TorusGeometry(.062,.026,10,20,Math.PI),main);
-      strap.scale.set(1.15,1,.8); strap.position.set(0,.045,-.1); sg.add(strap);
-      box(.13,.018,.05,accent,0,.105,-.1,{parent:sg,cast:false});
-      for(let t=0;t<5;t++){const toe=capsule(.016-t*.0015,.035,skin);
-        toe.rotation.x=Math.PI/2; toe.position.set(-.045+t*.023,.035,-.185+Math.abs(t-2)*.008); sg.add(toe);}
-      const heel=capsule(.045,.07,skin); heel.rotation.x=Math.PI/2; heel.position.set(0,.055,.015); sg.add(heel);
+      const foot=flat(new THREE.ExtrudeGeometry(footprint(.095,.27),
+        {depth:.03,bevelEnabled:true,bevelThickness:.012,bevelSize:.01,bevelSegments:2}),skin,.045);
+      foot.position.z=-.04; sg.add(foot);
+      const strap=new THREE.Mesh(new THREE.TorusGeometry(.055,.024,10,22,Math.PI),main);
+      strap.scale.set(1.05,1,.85); strap.position.set(0,.055,-.105); sg.add(strap);
+      box(.105,.016,.045,accent,0,.112,-.105,{parent:sg,cast:false});
+      for(let t=0;t<5;t++){const toe=capsule(.0145-t*.0012,.03,skin);
+        toe.rotation.x=Math.PI/2; toe.position.set(-.04+t*.02,.045,-.185+Math.abs(t-2)*.007); sg.add(toe);}
     } else {
-      const s=capsule(.055,.18,sole); s.scale.set(1.22,.45,1); s.rotation.x=Math.PI/2; s.position.set(0,.028,-.07); sg.add(s);
-      const upper=capsule(.058,.15,main); upper.scale.set(1.12,.82,1); upper.rotation.x=Math.PI/2;
-      upper.position.set(0,.075,-.065); sg.add(upper);
-      const toe=capsule(.052,.05,kind==='sneaker'?accent:main); toe.scale.set(1.15,.72,1);
-      toe.rotation.x=Math.PI/2; toe.position.set(0,.06,-.175); sg.add(toe);
-      const collar=new THREE.Mesh(new THREE.CylinderGeometry(.062,.07,.09,16,1,true),main);
-      collar.position.set(0,.12,.015); sg.add(collar);
-      if(kind==='sneaker') for(let l=0;l<4;l++)
-        box(.085,.012,.018,accent,0,.125-l*.012,-.055-l*.032,{parent:sg,cast:false});
-      if(kind==='loafer') box(.1,.02,.035,accent,0,.125,-.09,{parent:sg,cast:false,metalness:.4,roughness:.35});
+      // upper: smaller footprint raised, toe cap, heel counter, tongue
+      const upper=flat(new THREE.ExtrudeGeometry(footprint(.10,.275),
+        {depth:.055,bevelEnabled:true,bevelThickness:.02,bevelSize:.014,bevelSegments:3}),main,.045);
+      upper.position.z=-.04; sg.add(upper);
+      const toeCap=flat(new THREE.ExtrudeGeometry(footprint(.096,.11),
+        {depth:.04,bevelEnabled:true,bevelThickness:.016,bevelSize:.012,bevelSegments:2}),
+        kind==='sneaker'?accent:main,.05);
+      toeCap.position.z=-.145; sg.add(toeCap);
+      const tongue=box(.055,.02,.11,main,0,.115,-.045,{parent:sg,cast:false});
+      tongue.rotation.x=.35;
+      const collar=new THREE.Mesh(new THREE.TorusGeometry(.045,.016,10,20),main);
+      collar.rotation.x=Math.PI/2; collar.scale.set(1,.82,1); collar.position.set(0,.105,.045); sg.add(collar);
+      if(kind==='sneaker') for(let l=0;l<4;l++){
+        const lace=box(.07,.011,.016,soleM,0,.122-l*.011,-.075-l*.03,{parent:sg,cast:false});
+        lace.rotation.x=.35;
+      }
+      if(kind==='loafer') box(.085,.018,.032,accent,0,.12,-.085,{parent:sg,cast:false,metalness:.4,roughness:.35});
       if(kind==='boot'){
-        const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.075,.082,.24,16,1,true),main);
-        shaft.position.set(0,.2,.01); sg.add(shaft);
-        box(.16,.035,.03,accent,0,.1,.055,{parent:sg,cast:false});
+        const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.068,.076,.24,18,1,true),main);
+        shaft.position.set(0,.19,.035); sg.add(shaft);
+        box(.13,.032,.028,accent,0,.085,.075,{parent:sg,cast:false});
       }
     }
     sg.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false;}});
     return sg;
   };
   for(const side of[-1,1]){
-    const hip=new THREE.Group(); hip.position.set(side*.115,.92,-.03); g.add(hip);
-    const thigh=capsule(.088,.27,trousers); thigh.scale.z=.84; thigh.position.y=-.21; hip.add(thigh);
-    // trouser crease + pocket stitching
-    box(.012,.34,.012,MAT(0x000000,{roughness:1}),0,-.22,-.075,{parent:hip,cast:false});
-    const knee=new THREE.Group(); knee.position.y=-.44; hip.add(knee);
-    const shin=capsule(.066,.27,trousers); shin.scale.z=.84; shin.position.y=-.2; knee.add(shin);
-    const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.072,.076,.07,16),trousers);
-    cuff.scale.z=.84; cuff.position.y=-.39; knee.add(cuff);
-    const ankle=new THREE.Group(); ankle.position.y=-.44; knee.add(ankle);
-    const sock=new THREE.Mesh(new THREE.CylinderGeometry(.045,.05,.09,14),MAT(0xf8fafc,{roughness:.95}));
-    sock.position.y=-.015; ankle.add(sock);
+    // Hips behind the eye, feet under/ahead of it: thighs slant forward
+    // in the look-down view instead of presenting as two round blobs.
+    const hip=new THREE.Group(); hip.position.set(side*.105,.92,-.16); g.add(hip);
+    const thigh=new THREE.Mesh(new THREE.CylinderGeometry(.082,.06,.47,20),trousers); thigh.scale.set(.94,1,.88); thigh.position.y=-.235; thigh.castShadow=true; hip.add(thigh);
+    const crease=box(.01,.36,.008,MAT(0xffffff,{roughness:1}),0,-.23,-.082,{parent:hip,cast:false});
+    crease.material.transparent=true; crease.material.opacity=.16;
+    const knee=new THREE.Group(); knee.position.y=-.46; hip.add(knee);
+    const kneeCap=new THREE.Mesh(new THREE.SphereGeometry(.072,18,14),trousers);
+    kneeCap.scale.set(.92,1,.86); kneeCap.castShadow=true; knee.add(kneeCap);
+    const shin=new THREE.Mesh(new THREE.CylinderGeometry(.06,.048,.47,18),trousers); shin.scale.set(.94,1,.88); shin.position.y=-.235; shin.castShadow=true; knee.add(shin);
+    const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.068,.072,.075,18),trousers);
+    cuff.scale.z=.86; cuff.position.y=-.405; cuff.castShadow=true; knee.add(cuff);
+    const ankle=new THREE.Group(); ankle.position.y=-.46; knee.add(ankle);
+    const sock=new THREE.Mesh(new THREE.CylinderGeometry(.04,.045,.08,14),MAT(0xf8fafc,{roughness:.95}));
+    sock.position.set(0,-.01,.01); ankle.add(sock);
     const shoes={};
     for(const [kind,shoe] of [['sneaker',HOME_SHOES[0]],['loafer',HOME_SHOES[1]],['slides',HOME_SHOES[2]],['boot',HOME_SHOES[3]]]){
-      shoes[kind]=shoeStyle(kind,shoe); shoes[kind].position.set(0,-.045,-.035); shoes[kind].scale.setScalar(1.22); ankle.add(shoes[kind]);
+      shoes[kind]=shoeStyle(kind,shoe); shoes[kind].position.set(0,-.045,-.01); ankle.add(shoes[kind]);
     }
     fpBody.legs.push({side,hip,knee,ankle,shoes});
   }
@@ -9717,8 +9712,8 @@ function buildFpBody(){
 }
 function applyBodyOutfit(outfit){
   const o=outfit||HOME_OUTFITS[((G.home.outfit%HOME_OUTFITS.length)+HOME_OUTFITS.length)%HOME_OUTFITS.length];
-  fpBody.shirtMats.forEach(m=>m.color.setHex(o.color));
-  fpBody.trouserMats.forEach(m=>m.color.setHex(o.trousers??0x1f2937));
+  fpBody.shirtMats.forEach(m=>{m.color.setHex(o.color);m.emissive?.setHex(o.color);});
+  fpBody.trouserMats.forEach(m=>{m.color.setHex(o.trousers??0x475569);m.emissive?.setHex(o.trousers??0x475569);});
   const kind=['sneaker','loafer','slides','boot'][clamp(G.home.shoe||0,0,3)];
   for(const leg of fpBody.legs) for(const [k,sg] of Object.entries(leg.shoes)) sg.visible=k===kind;
   window.__bodyState=()=>({outfit:o.name,trousers:o.trousers,shoe:HOME_SHOES[clamp(G.home.shoe||0,0,3)].name,
@@ -9733,7 +9728,7 @@ function updateFpBody(dt,moving){
   fpBody.group.visible=G.mode==='playing'&&!seatedBus&&!lying;
   if(!fpBody.group.visible) return;
   const sitting=homePosture.kind==='sitting';
-  fpBody.group.position.set(player.pos.x+Math.sin(player.yaw)*0.2,sitting?-.42:0,player.pos.z-Math.cos(player.yaw)*0.2);
+  fpBody.group.position.set(player.pos.x,sitting?-.42:0,player.pos.z);
   fpBody.group.rotation.y=-player.yaw;
   const speed=moving?clamp(player.speed,0,6):0;
   if(speed>0.25) fpBody.phase+=dt*(3.2+speed*1.55);
@@ -9746,7 +9741,7 @@ function updateFpBody(dt,moving){
     leg.knee.rotation.x=sitting?1.35:Math.max(0,-Math.cos(ph))*amp*0.95+0.03;
     leg.ankle.rotation.x=sitting?0.05:-swing*0.55-Math.max(0,Math.cos(ph))*amp*0.35;
     leg.hip.rotation.z=leg.side*0.035;
-    if(!moving&&!sitting){leg.hip.rotation.x=leg.hip.rotation.x*settle-0.1*(1-settle)-0.1;leg.knee.rotation.x=0.06;leg.ankle.rotation.x=0.04;}
+    if(!moving&&!sitting){leg.hip.rotation.x=-0.68;leg.knee.rotation.x=0.72;leg.ankle.rotation.x=-0.04;}
   });
   // breathing / walk bob on hem, feet stay planted via leg cycle
   fpBody.group.position.y+=(moving?Math.abs(Math.sin(fpBody.phase))*0.018:Math.sin(performance.now()/900)*0.004);
@@ -9833,7 +9828,7 @@ function updateHands(dt, moving) {
     keyTool.position.set(-.05,.16+Math.sin(clamp(G.shopLockT,0,1)*Math.PI*2)*.02,-turn*.06);
   }
   const holding=!!G.carrying||!!G.carryingCrate;
-  if (handReachR) { const reaching = !holding && reach > 0.12; handReachR.visible = reaching; handGripR.visible = !reaching; handReachL.visible = false; handGripL.visible = true; }
+  if (handReachR) { const reaching = !holding; handReachR.visible = reaching; handGripR.visible = holding; handReachL.visible = !holding; handGripL.visible = holding; }
   // spring the carried box toward a natural, slightly-off alignment
   const yawVel = dt > 0 ? angDiff(player.yaw, player.lastYaw) / dt : 0;
   const pitchVel = dt > 0 ? (player.pitch - player.lastPitch) / dt : 0;
@@ -9868,8 +9863,9 @@ function updateHands(dt, moving) {
     // Relaxed carry: backs to camera, palms inward, fingers forward-down.
     // Lower/hide when seated, sleeping or idle; both hands still show.
     const seatedBus = typeof danfo !== 'undefined' && (danfo.riding || danfo.boarding || danfo.alighting);
+    const lookDown = clamp((-player.pitch - 0.45) / 0.7, 0, 1);
     const postureDrop = homePosture.kind === 'lying' ? -0.24 : homePosture.kind === 'sitting' ? -0.11
-      : seatedBus ? -0.13 : !moving ? -0.03 : 0;
+      : seatedBus ? -0.13 : (!moving ? -0.03 : 0) - lookDown * 0.24;
     const postureReach = homePosture.kind ? 0.05 : 0;
     const roll = Math.sin(player.bobT * 0.5) * (moving ? 0.05 : 0.012);
     handR.position.set(handX + sway, (portraitHands ? -0.365 : -0.345) + postureDrop + bob + reach * 0.07, -0.55 - postureReach - reach * 0.2);
@@ -13376,38 +13372,29 @@ function generatePowerProfile(seed, day) {
   const rnd = powerRng(seed, day);
   const between = (a, b) => a + rnd() * (b - a);
   const roll = rnd();
-  const kind = roll < 0.24 ? 'stable' : roll < 0.48 ? 'short' : roll < 0.68 ? 'long' : roll < 0.86 ? 'flicker' : 'multiple';
+  // Daily pattern (Shem): some days stable all day, some no power all
+  // day, some off/on a few times, some light comes later or goes once.
+  // No constant flicker.
+  const kind = roll < 0.25 ? 'stable' : roll < 0.43 ? 'blackout' : roll < 0.70 ? 'offon' : 'once';
   const events = [];
   const add = (start, duration) => {
-    const s = Math.max(18, Math.min(DAY_LEN - 35, start));
-    const e = Math.min(DAY_LEN - 18, s + Math.max(3, duration));
-    if (e > s + 2) events.push({ start: +s.toFixed(1), end: +e.toFixed(1) });
+    const s = Math.max(0, Math.min(DAY_LEN - 10, start));
+    const e = Math.min(DAY_LEN, s + Math.max(10, duration));
+    if (e > s + 5) events.push({ start: +s.toFixed(1), end: +e.toFixed(1) });
   };
-  if (kind === 'short') {
-    add(between(45, 690), between(16, 58)); // brief cut, sometimes evening
-  } else if (kind === 'long') {
-    add(between(35, 560), between(105, 245)); // 1.75-4 game hours, capped before close
-  } else if (kind === 'multiple') {
-    let cursor = between(35, 150);
-    const count = 2 + Math.floor(rnd() * 3); // 2-4 separate cuts
-    for (let i = 0; i < count && cursor < DAY_LEN - 70; i++) {
-      const dur = between(22, 92);
+  if (kind === 'blackout') {
+    add(0, DAY_LEN); // no NEPA all day: gen or daylight
+  } else if (kind === 'offon') {
+    let cursor = between(30, 160);
+    const count = 2 + Math.floor(rnd() * 3); // 2-4 proper cuts, long gaps
+    for (let i = 0; i < count && cursor < DAY_LEN - 90; i++) {
+      const dur = between(35, 130);
       add(cursor, dur);
-      cursor += dur + between(65, 190);
+      cursor += dur + between(80, 220);
     }
-  } else if (kind === 'flicker') {
-    // On/off wahala for a long stretch, sometimes most of the day. Off
-    // periods are 3-11 game minutes and light returns for at least 5, so
-    // radio/lights/fridge react without save/performance thrashing.
-    let cursor = between(25, 190);
-    const windowEnd = Math.min(DAY_LEN - 25, cursor + between(210, 610));
-    let offTotal = 0;
-    while (cursor < windowEnd - 8 && events.length < 34 && offTotal < 285) {
-      const dur = Math.min(between(3, 11), windowEnd - cursor);
-      add(cursor, dur);
-      offTotal += dur;
-      cursor += dur + between(5, 19);
-    }
+  } else if (kind === 'once') {
+    if (rnd() < 0.5) add(0, between(150, 480)); // light comes later
+    else add(between(120, 640), between(60, 260)); // goes once
   }
   events.sort((a, b) => a.start - b.start);
   // Hints are deliberately unreliable: useful most days, generic or wrong
@@ -13416,9 +13403,8 @@ function generatePowerProfile(seed, day) {
   let hint = '';
   if (hintRoll < 0.58) {
     hint = kind === 'stable' ? '📻 City gist: NEPA line dey steady today — but no guarantee o.'
-      : kind === 'short' ? '🌦 City gist: small grid wahala fit show today.'
-      : kind === 'long' ? '🌩 Weather + grid gist: light fit tey go today — fuel no bad idea.'
-      : kind === 'flicker' ? '📻 Area gist: transformer dey spark-spark — light fit dey go come.'
+      : kind === 'blackout' ? '🌩 Grid gist: today fit be gen day — fuel no bad idea.'
+      : kind === 'once' ? '🌦 City gist: light fit change once today.'
       : '📻 City gist: NEPA fit take light more than once today.';
   } else if (hintRoll < 0.78) {
     hint = ['🌦 Sky dey change — NEPA behaviour no sure today.', '📻 City gist: grid people dey work for area today.', '🌤 Morning calm, but NEPA na NEPA o.'][Math.floor(rnd() * 3)];
@@ -13457,13 +13443,13 @@ function setPowerOut(out, reason = 'profile') {
   SFX.nepa();
   const kind = G.powerProfile?.kind;
   const toastGap = G.dayT - (G._powerToastAt ?? -999);
-  const shouldToast = reason === 'manual' || kind !== 'flicker' || toastGap >= 55;
+  const shouldToast = reason === 'manual' || toastGap >= 20;
   if (shouldToast) {
     G._powerToastAt = G.dayT;
     if (out) {
       if (G.genOn) toast('⚡ NEPA don go — your generator dey carry shop, no darkness.', 'good');
       else if (isEvening()) toast(G.genOwned ? '⚡ NEPA don take light! Evening don dark — start your generator where you placed am!' : '⚡ NEPA don take light, evening don dark — and no generator! Buy gen + fuel (🔨 BUILD)', 'bad');
-      else toast(kind === 'flicker' ? '⚡ Light dey flicker — NEPA dey go come today. Daylight dey, fridge watch am.' : '⚡ NEPA don take light — but daylight dey, gen optional. Fridge go warm if e tey.', 'bad');
+      else toast('⚡ NEPA don take light — but daylight dey, gen optional. Fridge go warm if e tey.', 'bad');
       if (!G.genOn) for (const c of G.customers) if (Math.random() < 0.45) customerSay(c, DARK, true);
     } else {
       toast(G.genOn ? '💡 NEPA don return — gen still dey burn fuel. Turn am off near gen to save fuel.' : '💡 NEPA don return! Light dey back.', 'good');
@@ -13502,7 +13488,7 @@ function updateNepaAlert(dt) {
   a.stableT += dt;
   // Flicker: wait for genuinely stable light before nagging. Normal
   // return: short confirm delay. Gen never auto-offs — player chooses.
-  const need = G.powerProfile?.kind === 'flicker' ? 8 : 1.2;
+  const need = 1.2;
   if (a.stableT < need) return;
   const el = $('nepa-alert'), text = $('nepa-alert-text'), btn = $('nepa-gen-off');
   if (!el || !text || !btn) return;
@@ -13527,9 +13513,35 @@ function updatePowerSchedule() {
   ensurePowerProfile();
   setPowerOut(scheduledPowerOutAt(), 'profile');
 }
+function sunsetHour(day=G.day){ // variable sunset 6-8pm, seeded per day
+  const r=powerRng(G.powerSeed||12345, day*331+7); return 18 + r()*2;
+}
+let _stars=null, _neonLight=null, _neonTrim=null;
+function ensureNightSky(){
+  if(_stars) return;
+  const n=900, pos=new Float32Array(n*3);
+  for(let i=0;i<n;i++){ const a=Math.random()*Math.PI*2, e=Math.asin(Math.random()*0.92+0.05), r=88;
+    pos[i*3]=Math.cos(a)*Math.cos(e)*r; pos[i*3+1]=Math.sin(e)*r; pos[i*3+2]=Math.sin(a)*Math.cos(e)*r; }
+  const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  _stars=new THREE.Points(geo,new THREE.PointsMaterial({color:0xffffff,size:0.55,sizeAttenuation:false,transparent:true,opacity:0,fog:false}));
+  _stars.name='night-stars'; scene.add(_stars);
+  // Neon trim around main sign + forecourt wash light
+  _neonTrim=new THREE.Group(); _neonTrim.name='neon-sign-trim';
+  const tubeM=new THREE.MeshStandardMaterial({color:0x22ff88,emissive:0x22ff88,emissiveIntensity:0,roughness:.4});
+  const mk=(w,h,x,y)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,.06),tubeM);m.position.set(x,y,8.52);_neonTrim.add(m);};
+  mk(16.7,.09,0,4.88); mk(16.7,.09,0,3.22); mk(.09,1.66,-8.35,4.05); mk(.09,1.66,8.35,4.05);
+  scene.add(_neonTrim);
+  _neonLight=new THREE.PointLight(0x7dffb0,0,26,1.6);
+  _neonLight.position.set(0,4.1,11.5); _neonLight.name='neon-forecourt-light'; scene.add(_neonLight);
+  window.__nightSky=()=>({sunset:+sunsetHour().toFixed(2),stars:!!_stars?.visible,starOpacity:+(_stars?.material.opacity||0).toFixed(2),
+    neonLight:+(_neonLight?.intensity||0).toFixed(1),bgIntensity:+(scene.backgroundIntensity??1).toFixed(2)});
+}
 function updateLighting() {
   const h = hourOfDay();
-  const daylight = h <= 17 ? 1 : h >= 18.5 ? 0.12 : 1 - ((h - 17) / 1.5) * 0.88;
+  ensureNightSky();
+  const sunset=sunsetHour();
+  const daylight = h <= sunset-0.7 ? 1 : h >= sunset+0.45 ? 0 : 1 - ((h-(sunset-0.7))/1.15);
+  const night = 1-daylight;
   const powered = shopPowered();
   // Darkness = evening with no lit shop lights, whether NEPA took power
   // or the player switched every light off. Fridge/radio are separate
@@ -13537,21 +13549,23 @@ function updateLighting() {
   G.dark = shopDark();
   const weather = ensureLifeState().weather;
   const overcast = weather === 'rain' ? 1 : 0, heatHaze = weather === 'heat' ? 1 : 0;
-  sun.intensity = Math.max(0.08, 1.65 * daylight) * (overcast ? 0.34 : heatHaze ? 1.16 : 1);
-  sun.color.set(overcast ? 0xc3cfdb : h > 17 ? 0xffb36b : heatHaze ? 0xffe3ae : 0xfff2d0);
+  sun.intensity = Math.max(0.015, 1.65 * daylight) * (overcast ? 0.34 : heatHaze ? 1.16 : 1);
+  sun.color.set(overcast ? 0xc3cfdb : h > sunset-1 ? 0xff8c42 : heatHaze ? 0xffe3ae : 0xfff2d0);
   // Grey veil: rain fog closes in, sky dims/blurs behind cloud, exposure
   // drops; heat goes warm and hazy. Interior light stays the player's.
   if (scene.fog) {
-    scene.fog.color.set(overcast ? 0x93a5b3 : heatHaze ? 0xd9c9a3 : 0xbfd4e2);
+    scene.fog.color.set(night>0.7 ? 0x050914 : overcast ? 0x93a5b3 : heatHaze ? 0xd9c9a3 : 0xbfd4e2);
     scene.fog.near = overcast ? 30 : heatHaze ? 46 : 58;
     scene.fog.far = overcast ? 68 : heatHaze ? 86 : 94;
   }
-  scene.backgroundIntensity = overcast ? 0.36 : heatHaze ? 1.06 : 1;
+  scene.backgroundIntensity = night>0.05 ? Math.max(0.03,(overcast?0.36:1)*(1-night*0.97)) : overcast ? 0.36 : heatHaze ? 1.06 : 1;
+  if(_stars){_stars.visible=night>0.35&&!overcast;_stars.material.opacity=clamp((night-0.35)*1.4,0,0.95);
+    _stars.position.set(player.pos.x,0,player.pos.z);}
   scene.backgroundBlurriness = overcast ? 0.5 : 0;
   renderer.toneMappingExposure = overcast ? 1.0 : heatHaze ? 1.18 : 1.12;
   sun.position.set(player.pos.x + 18 - ((h - 8) / 12) * 36, 30 - Math.max(0, h - 17) * 9, player.pos.z + 22);
   sun.target.position.set(player.pos.x, 0, player.pos.z); sun.target.updateMatrixWorld();
-  hemi.intensity = 0.25 + 0.6 * daylight + (overcast ? 0.22 : 0) + (shopLightsLit() ? (G.assets.lights || 0) * 0.045 : 0);
+  hemi.intensity = 0.06 + 0.79 * daylight + (overcast ? 0.22 : 0) + (shopLightsLit() ? (G.assets.lights || 0) * 0.045 : 0);
   interiorLights.forEach((l) => {
     const zone = l.userData.zone || 'aisles';
     l.intensity = (powered && lightZoneOn(zone)) ? 9 + (G.assets.lights || 0) * 2.4 : 0;
@@ -13561,11 +13575,13 @@ function updateLighting() {
     p.material.emissiveIntensity = (powered && lightZoneOn(zone))
       ? 1.6 + (G.assets.lights || 0) * 0.35 : 0.04;
   });
+  const neonOn = powered && lightZoneOn('sign') && night>0.25;
   if (neonMesh) {
     neonMesh.visible = !!G.assets.neon;
-    neonMesh.material.emissiveIntensity =
-      (G.assets.neon && powered && lightZoneOn('sign')) ? 0.95 : 0.04;
+    neonMesh.material.emissiveIntensity = (G.assets.neon && neonOn) ? 1.6 : 0.04;
   }
+  if(_neonTrim) _neonTrim.children.forEach(m=>m.material.emissiveIntensity=neonOn?2.4:0.02);
+  if(_neonLight) _neonLight.intensity = neonOn ? 30*night : 0;
   // CCTV stays powered for security, but its red LEDs dim in darkness:
   // cameras see less, theft detection drops (see maybeTheft/security).
   cctvLeds.forEach((l, i) => {
@@ -15970,6 +15986,7 @@ function ensureStaffState() {
     rec.unpaid = Math.max(0, rec.unpaid || 0);
     rec.strikes = rec.strikes || 0; rec.xp = rec.xp || 0;
     rec.workedHours = rec.workedHours || 0;
+    rec.trustedKey = !!rec.trustedKey; rec.trust = clamp(rec.trust ?? 50, 0, 100);
     rec.stats = rec.stats || { served: 0, stocked: 0, cleaned: 0, stopped: 0, errors: 0 };
   }
   if (!st.candidates.length) {
@@ -16005,6 +16022,48 @@ function staffEff(rec, kind, actor = null) {
 function staffMistakeChance(rec, actor = null) {
   return clamp(0.135 - staffEff(rec, 'accuracy', actor) * 0.024, 0.01, 0.18);
 }
+function staffTrust(rec){
+  return clamp(Math.round((rec.trust ?? 50) + (rec.morale-60)*0.3 + Math.min(15,(rec.xp||0)/8)
+    - (rec.unpaid>0?18:0) - (rec.strikes||0)*8), 0, 100);
+}
+function toggleTrustedKey(id){
+  const rec=ensureStaffState().roster.find(r=>r.id===id); if(!rec) return false;
+  rec.trustedKey=!rec.trustedKey;
+  if(rec.trustedKey){ rec.morale=clamp(rec.morale+6,0,100); rec.trust=clamp((rec.trust??50)+5,0,100);
+    toast(`🔑 ${rec.name} get trusted key — fit open shop + start gen before you reach. Trust ${staffTrust(rec)}/100. Theft risk dey if trust low/unpaid.`,'good'); }
+  else { rec.morale=clamp(rec.morale-8,0,100);
+    toast(`🔑 Key collected from ${rec.name} — morale drop small. Dem go wait outside till you open.`,'bad'); }
+  SFX.chime(); save(); updateHUD(); if(panelMode==='staff') renderPanel();
+  return rec.trustedKey;
+}
+function trustedStaffOpen(rec, actor){
+  // Trusted key holder opens before player: unlock, raise, open, gen on.
+  if(!rec.trustedKey || G.landlordLocked || rec.keyOpenedDay===G.day) return false;
+  if(!['locked','shutterDown','unlockedDown','closing'].includes(G.shopLock) && G.open) return false;
+  rec.keyOpenedDay=G.day;
+  G.shopLock='unlocked'; G.shopLockT=0; G.open=true; drawDoorSign(true);
+  applyShopLockVisual();
+  let genNote='';
+  if(G.powerOut && G.genOwned && G.genPlaced && !G.genOn && G.fuel>0){
+    G.genOn=true; genNote=' + generator on ⚡'; updateLighting();
+  }
+  rec.morale=clamp(rec.morale+2,0,100);
+  // Choice consequence: alone with the shop, low trust = theft risk.
+  const risk=clamp((55-staffTrust(rec))/220 + (rec.unpaid>0?0.09:0), 0, 0.22);
+  if(Math.random()<risk){
+    const loss=Math.min(G.money, 400+Math.round(Math.random()*1600));
+    G.money-=loss; G.staff.theftToday+=loss;
+    rec.trust=clamp((rec.trust??50)-14,0,100);
+    ensureStaffState().notices.unshift({day:G.day,text:`⚠ Till short ${fmt(loss)} after ${rec.name} open alone — trust drop. Collect key for Staff panel if you no trust am again.`});
+    toast(`⚠ ${rec.name} open shop with trusted key${genNote}, but till short ${fmt(loss)}. Trust now ${staffTrust(rec)}/100.`,'bad');
+  } else {
+    rec.trust=clamp((rec.trust??50)+2,0,100);
+    toast(`🔑 ${rec.name} open shop with trusted key${genNote} — trust ${staffTrust(rec)}/100`,'good');
+  }
+  if(actor) setBubble(actor,'I don open shop 🔑',false,2.6);
+  save(); updateHUD();
+  return true;
+}
 function staffStatusText(rec) {
   const a = staffActorOf(rec);
   if (rec.absentDay===G.day) return `📩 absent today — ${rec.absentReason||'no show'}${rec.backupCovered?' · backup covered':' · UNCOVERED'}`;
@@ -16016,7 +16075,7 @@ function staffStatusText(rec) {
   if (a.state === 'waiting') return '🚪 waiting — shop locked';
   if (a.state === 'arriving') return '🚶 coming to work';
   if (a.leaving) return '🏠 going home';
-  return a.taskLabel || 'working';
+  return (a.taskLabel || 'working') + (rec.trustedKey ? ' · 🔑 trusted key' : '');
 }
 // ---- hiring / firing / assigning -----------------------------------------
 function hireCandidate(id, role, shift) {
@@ -17035,6 +17094,13 @@ function updateStaff(dt) {
     actor.fatigue = clamp(actor.fatigue + dt * 0.32, 0, 100);
     actor.walkSpeed = actor.hurry ? 1.95
       : clamp(0.92 + staffEff(rec, 'speed', actor) * 0.1, 0.95, 1.5);
+    // After close: staff head home automatically (path out + despawn),
+    // unless a trusted key holder is opening for the day.
+    const shopClosed = !G.open || ['closing','locked','shutterDown'].includes(G.shopLock);
+    if (shopClosed && onRoster && !actor.leaving && !st.protest.active) {
+      if (rec.trustedKey && actor.pos.z > 7.6 && trustedStaffOpen(rec, actor)) { /* opened */ }
+      else if (hour >= 12 || G.shopLock === 'locked') { finalizeStaffShift(rec, actor, 'shop close'); continue; }
+    }
     // Locked shop: staff wait outside, never clip through the shutter.
     const lockedOut = (G.landlordLocked || ['locked', 'shutterDown'].includes(G.shopLock))
       && actor.pos.z > 7.6;
@@ -17327,6 +17393,8 @@ function renderStaffPanel(body) {
       mkBtn(rec.training >= 5 ? '🎓 MAX' : `🎓 TRAIN ${fmt(800 + rec.training * 400)}`,
         () => trainStaff(rec.id), '', rec.training >= 5);
       mkBtn('🎁 ₦300', () => bonusStaff(rec.id));
+      mkBtn(rec.trustedKey ? '🔑 COLLECT KEY' : '🔑 TRUST KEY', () => toggleTrustedKey(rec.id),
+        rec.trustedKey ? 'fire' : 'pay');
       const protesting = !!st.protest.active;
       const fireBtn = mkBtn(protesting ? '🔒 FIRE (STRIKE)' : 'FIRE', () => {
         if (protesting) { fireStaff(rec.id); return; }
@@ -17872,7 +17940,7 @@ window.__game = {
   clockInfo: () => ({ openRate: CLOCK_OPEN_RATE, closedRate: CLOCK_CLOSED_RATE, rate: clockRate(), dayLen: DAY_LEN, openGameHourRealSec: +(DAY_LEN / 14 / CLOCK_OPEN_RATE).toFixed(1), closedGameHourRealSec: +(DAY_LEN / 14 / CLOCK_CLOSED_RATE).toFixed(1), tenthGameHourRealSec: +(DAY_LEN / 14 / (CLOCK_OPEN_RATE / 10)).toFixed(1) }),
   teleport: (x, z, yaw) => { player.pos.set(x, 0, z); if (yaw !== undefined) player.yaw = yaw; },
   interact, orderStock, fastForwardDelivery, deliveryEta, setPrice, triggerNepa, tryGenerator, endDay, startNextDay,
-  generatePowerProfile, powerProfile: () => ensurePowerProfile(), setPowerSeed: (seed) => { G.powerSeed = seed >>> 0; G.powerProfile = generatePowerProfile(G.powerSeed, G.day); G.powerHint = G.powerProfile.hint || ''; updatePowerSchedule(); return G.powerProfile; }, setPowerProfile: (kind, events) => { G.powerProfile = { day:G.day, kind, events, hint:'', totalOff:events.reduce((a,e)=>a+e.end-e.start,0) }; G.powerHint=''; updatePowerSchedule(); return G.powerProfile; }, updatePowerSchedule, denoms: () => DENOMS.map(d=>d.v), checkoutVisual: () => { const co=checkoutInst(); return co ? { scannerArch:false, scanner:'flush low counter + handheld', counterBag:!!co.group.userData.counterBag, counterBagSize:co.group.userData.counterBag?.userData.bagSize || null } : null; }, packShoppingBag, carrierBagSizeFor,
+  generatePowerProfile, setPowerOut, sunsetHour, powerProfile: () => ensurePowerProfile(), setPowerSeed: (seed) => { G.powerSeed = seed >>> 0; G.powerProfile = generatePowerProfile(G.powerSeed, G.day); G.powerHint = G.powerProfile.hint || ''; updatePowerSchedule(); return G.powerProfile; }, setPowerProfile: (kind, events) => { G.powerProfile = { day:G.day, kind, events, hint:'', totalOff:events.reduce((a,e)=>a+e.end-e.start,0) }; G.powerHint=''; updatePowerSchedule(); return G.powerProfile; }, updatePowerSchedule, denoms: () => DENOMS.map(d=>d.v), checkoutVisual: () => { const co=checkoutInst(); return co ? { scannerArch:false, scanner:'flush low counter + handheld', counterBag:!!co.group.userData.counterBag, counterBagSize:co.group.userData.counterBag?.userData.bagSize || null } : null; }, packShoppingBag, carrierBagSizeFor,
   loanState, maybeAdvertiseLoan, acceptLoan, ringLoanShark, signLoan, cancelLoanVisit, loanVisitState, fastForwardLoanVisit, repayLoan, restructureLoan, openLoanPanel, spawnCollectors, seizeAsset, seizureState: () => seizure ? { phase: seizure.phase, label: seizure.label, credit: seizure.credit } : null,
   sharkVanState: () => ({ phase: sharkVan.phase, x: +sharkVan.x.toFixed(2), realModel: !!sharkVan.realModel, wheels: sharkVan.wheels.length }),
   vehicleState: () => ({ truckReal: !!deliveryTruck.realModel, truckWheels: deliveryTruck.wheels.length, vanReal: !!sharkVan.realModel, vanWheels: sharkVan.wheels.length, allModels: !!window.__allModelsReady }),
@@ -17961,7 +18029,7 @@ window.__game = {
   payAllWages, refreshCandidates, staffOnDuty,
   forceTheftNext: () => { const c = G.customers.find((x) => x.state !== 'gone' && x.state !== 'leaving'); if (c) c.forceTheft = true; return !!c; },
   setStaffBreakDue: () => { for (const r of ensureStaffState().roster) r.breakDay = 0; return true; },
-  staffActors: () => staffActors, setQaFreeze: (on) => { G.qaFreeze = !!on; return G.qaFreeze; }, staffProtestState, checkStaffProtest, payPartWages, negotiateWages, promiseWages, ignoreProtest, forceStaffAbsence, callInBackup,
+  staffActors: () => staffActors, setQaFreeze: (on) => { G.qaFreeze = !!on; return G.qaFreeze; }, staffProtestState, checkStaffProtest, toggleTrustedKey, staffTrust, trustedStaffOpen, generatePowerProfile, payPartWages, negotiateWages, promiseWages, ignoreProtest, forceStaffAbsence, callInBackup,
   staffTeleport: (role, x, z, face = 0) => { const a = staffActors.find((v) => v.rec.role === role); if (!a) return false; a.pos.set(x, 0, z); a.path = []; a.obj.rotation.y = face; a.faceTarget = face; return true; },
   addDeliveryBox: (id, opts) => addDeliveryBox(id, opts || {}),
   audioState, setMuted, unlockAudio, playSfx: (name, arg) => { unlockAudio(); return SFX[name] ? (SFX[name](arg), true) : false; },
