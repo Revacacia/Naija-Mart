@@ -1547,30 +1547,47 @@ function buildStore() {
     p.userData.zone=z>=2?'front':z<=-5.5?'back':'aisles';
     window.__lightPanels.push(p);
   }
-  // Hanging category signs over the aisles (supermarket reference):
-  // double-sided boards on rods, readable from the entrance.
-  for (const [x, z, text, sub, bg] of [
-    [-6.2, -1.1, 'FOODSTUFF', 'rice · garri · noodles', '#0e5c34'],
-    [-0.4, -1.1, 'DRINKS & MILK', 'cold drinks · tins', '#14507a'],
-    [5.4, -1.1, 'BREAD & SNACKS', 'fresh every morning', '#9a3412'],
-    [-3.4, 1.7, 'HOUSEHOLD', 'soap · care · home', '#5b3a8a'],
-    [3.2, 1.7, 'CHECKOUT', 'pay here · POS & cash', '#0e5c34'],
-  ]) {
-    const board = signPlane(2.25, 0.56, (c, w, h) => {
-      c.fillStyle = bg; c.fillRect(0, 0, w, h);
-      c.fillStyle = '#facc15'; c.fillRect(0, h - 14, w, 14);
-      c.fillStyle = '#ffffff'; c.textAlign = 'center';
-      c.font = '900 62px sans-serif'; c.fillText(text, w / 2, 72);
-      c.font = '700 34px sans-serif'; c.fillStyle = 'rgba(255,255,255,.88)';
-      c.fillText(sub, w / 2, 118);
-    }, { double: true });
-    board.position.set(x, 3.02, z); scene.add(board);
-    for (const rx of [-0.95, 0.95]) {
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.72, 8),
-        MAT(0x6b7280, { metalness: 0.6, roughness: 0.4 }));
-      rod.position.set(x + rx, 3.62, z); scene.add(rod);
+  // SECTION PARTITIONS (Shem 2026-12-27): small supermarket, NO hanging
+  // displays for now. Each section is partitioned where its furniture
+  // lives: wall board over the units + coloured floor zone border +
+  // low end-cap partition panels against the wall (never blocking aisles).
+  // Checkout board sits over the checkout machine/desk, freezer board
+  // over the fridge wall (drinks & milk), bread & snacks over the food
+  // shelves. Hanging aisle signs return only when the store grows.
+  const sections = [
+    // id, title, sub, bg, board[x,y,z,ry], floorZone[x,z,w,d], panel[x,z,ry]
+    ['foodstuff','FOODSTUFF','rice \u00b7 garri \u00b7 noodles','#0e5c34',[-10.93,2.85,-5.4,Math.PI/2],[-9.7,-5.4,2.2,4.6],[-10.55,-3.05,0]],
+    ['drinks-milk','DRINKS & MILK','freezer \u00b7 cold drinks \u00b7 tins','#14507a',[-4.2,2.95,-7.93,0],[-2,-6.7,7.6,2.0],[-5.9,-7.45,Math.PI/2]],
+    ['bread-snacks','BREAD & SNACKS','fresh bread \u00b7 snacks every morning','#9a3412',[10.93,2.85,-6.2,-Math.PI/2],[9.7,-6.2,2.2,3.4],[10.55,-4.35,0]],
+    ['household','HOUSEHOLD','soap \u00b7 care \u00b7 home','#5b3a8a',[-10.93,2.85,-0.9,Math.PI/2],[-9.7,-0.9,2.2,3.2],[-10.55,0.85,0]],
+    ['checkout','CHECKOUT','lane 1 \u00b7 pay here \u00b7 POS & cash','#0e5c34',[10.93,2.6,1.6,-Math.PI/2],[9.55,1.6,2.5,3.6],[10.55,3.55,0]],
+  ];
+  window.__sections = sections.map(([id,title])=>({id,title,hanging:false}));
+  window.__hangingSigns = 0;
+  for (const [id,title,sub,bg,[bx,by,bz,ry],[fx,fz,fw,fd],[px,pz,pry]] of sections) {
+    const board = signPlane(3.1, 0.72, (c,w,h)=>{
+      c.fillStyle=bg; c.fillRect(0,0,w,h);
+      c.fillStyle='#facc15'; c.fillRect(0,h-16,w,16);
+      c.strokeStyle='rgba(255,255,255,.85)'; c.lineWidth=6; c.strokeRect(10,10,w-20,h-26);
+      c.fillStyle='#ffffff'; c.textAlign='center';
+      c.font='900 64px sans-serif'; c.fillText(title,w/2,76);
+      c.font='700 32px sans-serif'; c.fillStyle='rgba(255,255,255,.9)'; c.fillText(sub,w/2,118);
+    });
+    board.position.set(bx,by,bz); board.rotation.y=ry; board.name='section-board-'+id; scene.add(board);
+    // floor zone border (inlaid strips, flush: no trip/collider)
+    const zoneMat = new THREE.MeshStandardMaterial({color:new THREE.Color(bg),roughness:.45});
+    for (const [w,d,x,z] of [[fw,.14,fx,fz-fd/2],[fw,.14,fx,fz+fd/2],[.14,fd,fx-fw/2,fz],[.14,fd,fx+fw/2,fz]]) {
+      const strip=new THREE.Mesh(new THREE.PlaneGeometry(w,d),zoneMat);
+      strip.rotation.x=-Math.PI/2; strip.position.set(x,.012,z); strip.receiveShadow=true;
+      strip.name='section-floor-'+id; scene.add(strip);
     }
-    box(2.3, 0.05, 0.05, 0x374151, x, 3.33, z, { cast: false });
+    // low end-cap partition panel: steel frame + frosted panel + colour cap
+    const panel=new THREE.Group(); panel.position.set(px,0,pz); panel.rotation.y=pry; panel.name='section-panel-'+id;
+    box(1.5,1.32,.05,0,0,.78,0,{parent:panel,cast:false,mat:new THREE.MeshStandardMaterial({color:0xd7e8ee,transparent:true,opacity:.38,roughness:.18,metalness:.1})});
+    box(1.56,.09,.09,new THREE.Color(bg).getHex(),0,1.48,0,{parent:panel,cast:false});
+    for(const sx of[-.75,.75]) box(.07,1.52,.07,0x374151,sx,.76,0,{parent:panel,metalness:.55,roughness:.35});
+    box(1.56,.1,.12,0x374151,0,.05,0,{parent:panel,cast:false});
+    scene.add(panel);
   }
   // wall posters
   const poster = (text, sub, bg, fg, x, y, z, ry) => {
@@ -1582,9 +1599,9 @@ function buildStore() {
     });
     s.position.set(x, y, z); s.rotation.y = ry; scene.add(s);
   };
-  poster('FRESH BREAD', 'every morning!', '#facc15', '#0b3d24', -10.95, 2.2, -3, Math.PI / 2);
-  poster('NO CREDIT TODAY', 'tomorrow go better', '#0b6e3c', '#ffffff', 10.95, 2.2, -3, -Math.PI / 2);
-  poster('BEST PRICES', 'for area!', '#dc2626', '#ffffff', 3.5, 2.5, -7.95, 0);
+  poster('FRESH BREAD', 'every morning!', '#facc15', '#0b3d24', 10.95, 1.95, -2.5, -Math.PI / 2);
+  poster('NO CREDIT TODAY', 'tomorrow go better', '#0b6e3c', '#ffffff', 10.95, 1.9, 6.9, -Math.PI / 2);
+  poster('BEST PRICES', 'for area!', '#dc2626', '#ffffff', 6.2, 2.5, -7.95, 0);
 
   // small office corner (east wall): loan shark comes HERE, you sign, cash
   {
@@ -2823,11 +2840,17 @@ let busMesh=null, homeFan=null, homeTvScreen=null, homeTvOn=G.home.tvOn!==false,
 const HOUSE_SHOP_DOOR = { x: HOME.x + 5.38, z: HOME.z + 0.75 }; // house east side door -> compound
 const SHOP_HOUSE_DOOR = { x: -10.94, z: 5.65 };                  // shop west side door -> alley
 const HOME_OUTFITS = [
-  { name: 'Naija Mart green', color: 0x0b6e3c },
-  { name: 'Ankara orange', color: 0xd97706 },
-  { name: 'Sky blue shirt', color: 0x2563eb },
-  { name: 'White senator', color: 0xf8fafc },
-  { name: 'Wine agbada sleeve', color: 0x7f1d1d },
+  { name: 'Naija Mart green', color: 0x0b6e3c, trousers: 0x475569 },
+  { name: 'Ankara orange', color: 0xd97706, trousers: 0x3b2f2f },
+  { name: 'Sky blue shirt', color: 0x2563eb, trousers: 0x334155 },
+  { name: 'White senator', color: 0xf8fafc, trousers: 0xe7e5e4 },
+  { name: 'Wine agbada sleeve', color: 0x7f1d1d, trousers: 0x292524 },
+];
+const HOME_SHOES = [
+  { name: 'White sneakers', color: 0xf8fafc, accent: 0x0b6e3c },
+  { name: 'Black loafers', color: 0x171717, accent: 0x44403c },
+  { name: 'Slides / slippers', color: 0x0b6e3c, accent: 0xfacc15 },
+  { name: 'Brown boots', color: 0x6b4423, accent: 0x292524 },
 ];
 let homeGroup = null, homeDetailGroup = null, homeDetailBuilt = false;
 let houseShopDoor = null, shopHouseDoor = null, compoundGateDoor = null;
@@ -2914,6 +2937,7 @@ function applyHomeOutfit() {
   if (typeof hands !== 'undefined') hands.traverse((o) => {
     if (o.name === 'player-sleeve') o.material = MAT(outfit.color, { roughness: 0.92 });
   });
+  if (typeof applyBodyOutfit === 'function') applyBodyOutfit(outfit);
   return outfit;
 }
 function syncHomeTv() {
@@ -3343,6 +3367,23 @@ function renderWardrobePanel() {
     btn.onclick = () => chooseHomeOutfit(i);
     options.appendChild(btn);
   });
+  const shoeHead=document.createElement('div'); shoeHead.className='wardrobe-head'; shoeHead.textContent='Shoes / slippers';
+  options.appendChild(shoeHead);
+  HOME_SHOES.forEach((shoe,i)=>{
+    const btn=document.createElement('button');
+    btn.className='wardrobe-option'+(i===(G.home.shoe||0)?' selected':'');
+    btn.dataset.shoe=String(i);
+    btn.innerHTML=`<span class="wardrobe-swatch" style="background:#${shoe.color.toString(16).padStart(6,'0')}"></span><span>${shoe.name}${i===(G.home.shoe||0)?' \u2713':''}</span>`;
+    btn.onclick=()=>chooseHomeShoe(i);
+    options.appendChild(btn);
+  });
+}
+function chooseHomeShoe(i){
+  G.home.shoe=clamp(i,0,HOME_SHOES.length-1);
+  if(typeof applyBodyOutfit==='function') applyBodyOutfit();
+  renderWardrobePanel(); SFX.wardrobe();
+  toast(`\u{1F45F} Shoes: ${HOME_SHOES[G.home.shoe].name}`,'good'); save();
+  return HOME_SHOES[G.home.shoe];
 }
 function setWardrobeOpen(open) {
   ensureHomeDetail();
@@ -8639,11 +8680,12 @@ async function loadModels() {
     ['hero-generator', 'models/hero/generator-real.glb'],
     ['hero-street-lamp', 'models/hero/street-lamp-real.glb'],
     ['hero-storage-cart', 'models/hero/storage-cart-real.glb'],
+    ['hero-shelf', 'models/hero/shelf-real.glb'],
   ]; // Rocketbox humans MIT; hands/cars/truck/van CC0 (LICENSE-*.txt)
   const OPTIONAL = new Set(['fridge', 'truck-box', 'van-mini', 'danfo-classic',
     'hero-gondola', 'hero-display-shelves', 'hero-checkout-desk', 'hero-cash-register',
     'hero-jacaranda', 'hero-shutter', 'hero-monobloc', 'hero-generator',
-    'hero-street-lamp', 'hero-storage-cart']);
+    'hero-street-lamp', 'hero-storage-cart', 'hero-shelf']);
   let loadedCount = 0;
   const total = essential.length; // progress = playable load, deferred streams behind
   const loadOne = async ([k, url], countProgress = false) => {
@@ -8704,19 +8746,43 @@ function refreshFridgeVisuals() {
 // Photoreal hero props (Poly Haven CC0): normalised to real-world size,
 // grounded, centred. Proof placements dress the store/street without
 // touching gameplay furniture/stock logic.
+
+// Stocked rows on hero shelves (visual dressing mirroring gameplay rows):
+// real product meshes in facings + yellow price tags on the shelf edge.
+function stockHeroShelf(wrap, rows, width=0.86, zFront=0.16, rotY=0) {
+  let count=0; const stockGroup=new THREE.Group(); stockGroup.rotation.y=rotY; wrap.add(stockGroup);
+  for (const [y, productId, n] of rows) {
+    const p=byId[productId]; if(!p) continue;
+    for(let i=0;i<n;i++){
+      const m=fitProductMesh(p,{maxW:width/n*0.92,maxH:0.4,maxD:0.34});
+      m.position.set(-width/2+(i+0.5)*(width/n), y, zFront-0.12+((i*7)%3-1)*0.012);
+      m.rotation.y=((i*5)%3-1)*0.05;
+      stockGroup.add(m); count++;
+      if(n>=5){ const back=m.clone(true); back.position.z-=0.24; back.position.x+=width/n*0.4; stockGroup.add(back); count++; }
+    }
+    const tag=signPlane(0.52,0.13,(c,w,h)=>{
+      c.fillStyle='#fde047'; c.fillRect(0,0,w,h);
+      c.fillStyle='#111827'; c.textAlign='center'; c.textBaseline='middle';
+      c.font='900 44px sans-serif'; c.fillText(p.short+' '+fmt(p.price),w/2,h/2);
+    });
+    tag.position.set(width/2-0.28,y+0.02,zFront+0.06); tag.name='hero-price-tag'; stockGroup.add(tag);
+  }
+  return count;
+}
 const heroPlaced = {};
 function placeHeroAsset(k) {
   if (heroPlaced[k] || !modelCache[k]) return;
   const defs = {
     // key: [x, z, rotY, targetHeight, colliderHalfW, colliderHalfD]
     'hero-gondola': [-10.35, -5.4, Math.PI / 2, 2.05, 0.45, 1.7],
-    'hero-display-shelves': [10.35, -6.2, 0, 1.9, 0.4, 1.1],
+    'hero-display-shelves': [10.35, -6.2, 0, 1.9, 0.4, 0.65],
+    'hero-shelf': [-10.35, -0.9, Math.PI / 2, 1.85, 0.42, 0.75],
     'hero-checkout-desk': [10.15, 1.6, -Math.PI / 2, 0.8, 0.55, 1.05],
     'hero-jacaranda': [-14.5, 11.3, 0.4, 7.5, 0.5, 0.5],
     'hero-shutter': [-16.35, 9.62, 0, 2.6, 0, 0], // real roller shutter on neighbour shopfront
     'hero-generator': [-12.6, 0.5, Math.PI / 2, 0.62, 0.55, 0.4],
     'hero-street-lamp': [13.5, 12.6, Math.PI, 4.6, 0.25, 0.25],
-    'hero-storage-cart': [-9.6, -6.9, 0.15, 1.35, 0.7, 0.55],
+    'hero-storage-cart': [-10.25, -7.35, Math.PI / 2, 1.35, 0.45, 0.7],
   };
   const place = (key, x, y, z, ry, targetH) => {
     const obj = modelCache[key].scene.clone(true);
@@ -8769,6 +8835,7 @@ function placeHeroAsset(k) {
     wrap.onBeforeRender = () => { wrap.visible = camera.position.z > 6; };
   }
   if (k === 'hero-gondola') {
+    heroPlaced[k].stocked = stockHeroShelf(wrap,[[0.16,'rice',4],[0.66,'garri',5],[1.16,'noodles',7],[1.64,'sausage',7]],0.92,0.2)*3;
     // one steel unit is only ~1m wide: run three as a real aisle wall
     for (const dz of [-1.08, 1.08]) {
       const extra = wrap.clone(true);
@@ -8777,9 +8844,13 @@ function placeHeroAsset(k) {
     }
     heroPlaced[k].tris *= 3;
   }
+  if (k === 'hero-display-shelves')
+    heroPlaced[k].stocked = stockHeroShelf(wrap,[[0.72,'plantain',6],[1.22,'sausage',6],[1.68,'bread',4]],0.95,0.18,-Math.PI/2);
+  if (k === 'hero-shelf')
+    heroPlaced[k].stocked = stockHeroShelf(wrap,[[0.34,'soap',7],[0.86,'lotion',6],[1.36,'shampoo',6]],1.05,0.18);
   if (d[4]) addCollider(d[0] - d[4], d[1] - d[5], d[0] + d[4], d[1] + d[5]);
 }
-window.__heroAssets = () => ({ placed: { ...heroPlaced },
+window.__heroAssets = () => ({ sections: window.__sections||[], hangingSigns: window.__hangingSigns??null, placed: { ...heroPlaced },
   totalTris: Object.values(heroPlaced).reduce((s, v) => s + (v.tris || 0), 0) });
 let _outsidePropsBuilt = false;
 function buildOutsideProps() {
@@ -9556,6 +9627,131 @@ function showCleanTool(tool){
 }
 camera.add(hands);
 
+
+// ---------------------------------------------------------------- first-person body
+// Look down: shirt hem, trousers, legs, shoes/slippers. Articulated
+// hip/knee/ankle walk cycle in world space (feet plant on the floor,
+// never camera-attached floating legs). Torso top ends below the eye
+// so nothing clips the near plane or shows a cut stump; waistband and
+// shirt hem overlap the hip pivots at every stride.
+const fpBody = { group:new THREE.Group(), legs:[], phase:0, shirtMats:[], trouserMats:[], shoeGroups:[] };
+function fabricMat(color){
+  const {tex}=canvasTex(128,128,(c,w,h)=>{
+    c.fillStyle='#ffffff'; c.fillRect(0,0,w,h);
+    for(let y=0;y<h;y+=3){c.fillStyle=y%6?'rgba(0,0,0,.10)':'rgba(255,255,255,.12)';c.fillRect(0,y,w,1);}
+    for(let x=0;x<w;x+=3){c.fillStyle=x%6?'rgba(0,0,0,.07)':'rgba(255,255,255,.08)';c.fillRect(x,0,1,h);}
+  });
+  tex.wrapS=tex.wrapT=THREE.RepeatWrapping; tex.repeat.set(3,3);
+  return new THREE.MeshStandardMaterial({color,map:tex,roughness:.94,metalness:0});
+}
+function buildFpBody(){
+  const g=fpBody.group; g.name='fp-body'; scene.add(g);
+  const shirt=fabricMat(0x0b6e3c), trousers=fabricMat(0x1f2937);
+  const skin=MAT(0x8d5524,{roughness:.62});
+  fpBody.shirtMats=[shirt]; fpBody.trouserMats=[trousers];
+  // shirt torso/hem: tapered, elliptical, open top below eye level
+  const torso=new THREE.Mesh(new THREE.CylinderGeometry(.16,.185,.52,24,1,true),shirt);
+  torso.scale.set(1.08,1,.68); torso.position.y=1.12; torso.position.z=.26; torso.castShadow=true; g.add(torso);
+  const hem=new THREE.Mesh(new THREE.TorusGeometry(.205,.014,8,28,Math.PI),shirt);
+  hem.scale.set(1.08,.68,1); hem.rotation.set(Math.PI/2,0,Math.PI); hem.position.set(0,.87,.26); g.add(hem);
+  // waistband + belt + buckle over hip pivots
+  const waist=new THREE.Mesh(new THREE.CylinderGeometry(.185,.18,.17,24,1,true),trousers);
+  waist.scale.set(1.08,1,.68); waist.position.set(0,.9,.2); waist.castShadow=true; g.add(waist);
+  const belt=new THREE.Mesh(new THREE.CylinderGeometry(.212,.212,.055,24,1,true),MAT(0x292524,{roughness:.55}));
+  belt.scale.set(1.08,1,.68); belt.position.set(0,.965,.2); g.add(belt);
+  box(.09,.05,.02,0xd1d5db,0,.965,.07,{parent:g,cast:false,metalness:.8,roughness:.25});
+  const capsule=(r,len,mat)=>{const m=new THREE.Mesh(new THREE.CapsuleGeometry(r,len,6,16),mat);
+    m.castShadow=true;m.receiveShadow=true;return m;};
+  const shoeStyle=(kind,shoe)=>{
+    const sg=new THREE.Group(); sg.name='shoe-'+kind;
+    const main=MAT(shoe.color,{roughness:kind==='loafer'||kind==='boot'?.42:.68});
+    const accent=MAT(shoe.accent,{roughness:.6});
+    const sole=MAT(kind==='sneaker'?0xf8fafc:0x1c1917,{roughness:.85});
+    if(kind==='slides'){
+      const s=capsule(.052,.17,sole); s.scale.set(1.25,.42,1); s.rotation.x=Math.PI/2; s.position.set(0,.025,-.07); sg.add(s);
+      const strap=new THREE.Mesh(new THREE.TorusGeometry(.062,.026,10,20,Math.PI),main);
+      strap.scale.set(1.15,1,.8); strap.position.set(0,.045,-.1); sg.add(strap);
+      box(.13,.018,.05,accent,0,.105,-.1,{parent:sg,cast:false});
+      for(let t=0;t<5;t++){const toe=capsule(.016-t*.0015,.035,skin);
+        toe.rotation.x=Math.PI/2; toe.position.set(-.045+t*.023,.035,-.185+Math.abs(t-2)*.008); sg.add(toe);}
+      const heel=capsule(.045,.07,skin); heel.rotation.x=Math.PI/2; heel.position.set(0,.055,.015); sg.add(heel);
+    } else {
+      const s=capsule(.055,.18,sole); s.scale.set(1.22,.45,1); s.rotation.x=Math.PI/2; s.position.set(0,.028,-.07); sg.add(s);
+      const upper=capsule(.058,.15,main); upper.scale.set(1.12,.82,1); upper.rotation.x=Math.PI/2;
+      upper.position.set(0,.075,-.065); sg.add(upper);
+      const toe=capsule(.052,.05,kind==='sneaker'?accent:main); toe.scale.set(1.15,.72,1);
+      toe.rotation.x=Math.PI/2; toe.position.set(0,.06,-.175); sg.add(toe);
+      const collar=new THREE.Mesh(new THREE.CylinderGeometry(.062,.07,.09,16,1,true),main);
+      collar.position.set(0,.12,.015); sg.add(collar);
+      if(kind==='sneaker') for(let l=0;l<4;l++)
+        box(.085,.012,.018,accent,0,.125-l*.012,-.055-l*.032,{parent:sg,cast:false});
+      if(kind==='loafer') box(.1,.02,.035,accent,0,.125,-.09,{parent:sg,cast:false,metalness:.4,roughness:.35});
+      if(kind==='boot'){
+        const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.075,.082,.24,16,1,true),main);
+        shaft.position.set(0,.2,.01); sg.add(shaft);
+        box(.16,.035,.03,accent,0,.1,.055,{parent:sg,cast:false});
+      }
+    }
+    sg.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false;}});
+    return sg;
+  };
+  for(const side of[-1,1]){
+    const hip=new THREE.Group(); hip.position.set(side*.115,.92,-.03); g.add(hip);
+    const thigh=capsule(.088,.27,trousers); thigh.scale.z=.84; thigh.position.y=-.21; hip.add(thigh);
+    // trouser crease + pocket stitching
+    box(.012,.34,.012,MAT(0x000000,{roughness:1}),0,-.22,-.075,{parent:hip,cast:false});
+    const knee=new THREE.Group(); knee.position.y=-.44; hip.add(knee);
+    const shin=capsule(.066,.27,trousers); shin.scale.z=.84; shin.position.y=-.2; knee.add(shin);
+    const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.072,.076,.07,16),trousers);
+    cuff.scale.z=.84; cuff.position.y=-.39; knee.add(cuff);
+    const ankle=new THREE.Group(); ankle.position.y=-.44; knee.add(ankle);
+    const sock=new THREE.Mesh(new THREE.CylinderGeometry(.045,.05,.09,14),MAT(0xf8fafc,{roughness:.95}));
+    sock.position.y=-.015; ankle.add(sock);
+    const shoes={};
+    for(const [kind,shoe] of [['sneaker',HOME_SHOES[0]],['loafer',HOME_SHOES[1]],['slides',HOME_SHOES[2]],['boot',HOME_SHOES[3]]]){
+      shoes[kind]=shoeStyle(kind,shoe); shoes[kind].position.set(0,-.045,-.035); shoes[kind].scale.setScalar(1.22); ankle.add(shoes[kind]);
+    }
+    fpBody.legs.push({side,hip,knee,ankle,shoes});
+  }
+  applyBodyOutfit();
+}
+function applyBodyOutfit(outfit){
+  const o=outfit||HOME_OUTFITS[((G.home.outfit%HOME_OUTFITS.length)+HOME_OUTFITS.length)%HOME_OUTFITS.length];
+  fpBody.shirtMats.forEach(m=>m.color.setHex(o.color));
+  fpBody.trouserMats.forEach(m=>m.color.setHex(o.trousers??0x1f2937));
+  const kind=['sneaker','loafer','slides','boot'][clamp(G.home.shoe||0,0,3)];
+  for(const leg of fpBody.legs) for(const [k,sg] of Object.entries(leg.shoes)) sg.visible=k===kind;
+  window.__bodyState=()=>({outfit:o.name,trousers:o.trousers,shoe:HOME_SHOES[clamp(G.home.shoe||0,0,3)].name,
+    visible:fpBody.group.visible,phase:+fpBody.phase.toFixed(2),
+    legs:fpBody.legs.map(l=>({hip:+l.hip.rotation.x.toFixed(2),knee:+l.knee.rotation.x.toFixed(2)}))});
+  return o;
+}
+function updateFpBody(dt,moving){
+  if(!fpBody.legs.length) buildFpBody();
+  const seatedBus=typeof danfo!=='undefined'&&(danfo.riding||danfo.boarding||danfo.alighting);
+  const lying=homePosture.kind==='lying';
+  fpBody.group.visible=G.mode==='playing'&&!seatedBus&&!lying;
+  if(!fpBody.group.visible) return;
+  const sitting=homePosture.kind==='sitting';
+  fpBody.group.position.set(player.pos.x+Math.sin(player.yaw)*0.2,sitting?-.42:0,player.pos.z-Math.cos(player.yaw)*0.2);
+  fpBody.group.rotation.y=-player.yaw;
+  const speed=moving?clamp(player.speed,0,6):0;
+  if(speed>0.25) fpBody.phase+=dt*(3.2+speed*1.55);
+  const amp=clamp(speed/3.2,0,1)*0.62;
+  const settle=moving?1:Math.max(0,1-dt*7);
+  fpBody.legs.forEach((leg,i)=>{
+    const ph=fpBody.phase+(i?Math.PI:0);
+    const swing=Math.sin(ph)*amp;
+    leg.hip.rotation.x=sitting?-1.35:swing;
+    leg.knee.rotation.x=sitting?1.35:Math.max(0,-Math.cos(ph))*amp*0.95+0.03;
+    leg.ankle.rotation.x=sitting?0.05:-swing*0.55-Math.max(0,Math.cos(ph))*amp*0.35;
+    leg.hip.rotation.z=leg.side*0.035;
+    if(!moving&&!sitting){leg.hip.rotation.x=leg.hip.rotation.x*settle-0.1*(1-settle)-0.1;leg.knee.rotation.x=0.06;leg.ankle.rotation.x=0.04;}
+  });
+  // breathing / walk bob on hem, feet stay planted via leg cycle
+  fpBody.group.position.y+=(moving?Math.abs(Math.sin(fpBody.phase))*0.018:Math.sin(performance.now()/900)*0.004);
+}
+
 // Real hand (CC0, dark skin): reach pose idle, grip pose carrying. Replaces
 // the procedural cartoon hand once loaded; procedural stays as fallback.
 let handReachR = null, handReachL = null, handGripR = null, handGripL = null;
@@ -9598,6 +9794,7 @@ function attachRealHands() {
 // turns/looks, tilts with strafing and speed, and bobs naturally.
 const carrySway = { yaw: 0, baseYaw: 0, tiltX: 0.08, tiltZ: 0, x: 0, y: 0, vyaw: 0, vtilt: 0 };
 function updateHands(dt, moving) {
+  updateFpBody(dt,moving);
   player.bobT += dt * (moving ? (player.speed > 4.5 ? 11 : 8) : 2);
   const bob = moving ? Math.sin(player.bobT) * 0.014 : Math.sin(player.bobT) * 0.004;
   const sway = moving ? Math.cos(player.bobT * 0.5) * 0.008 : 0;
@@ -9932,7 +10129,7 @@ function controlMove(src, id, x, y) {
   const inDanfo = typeof danfo !== 'undefined' && (danfo.riding || danfo.boarding || danfo.alighting);
   const sens = (lookTouch.mouse ? 0.0042 : 0.0038) * (inDanfo ? 1.35 : 1);
   player.yaw += (x - lookTouch.x) * sens;
-  player.pitch = clamp(player.pitch - (y - lookTouch.y) * sens * 0.82, -1.05, 1.05);
+  player.pitch = clamp(player.pitch - (y - lookTouch.y) * sens * 0.82, -1.28, 1.05);
   lookTouch.x = x; lookTouch.y = y;
 }
 function controlUp(src, id) {
@@ -10024,7 +10221,7 @@ function pollGamepad(dt) {
   const rx = dz(pad.axes[2] || 0), ry = dz(pad.axes[3] || 0);
   {
     player.yaw += rx * dt * 2.4;
-    player.pitch = clamp(player.pitch - ry * dt * 1.9, -1.05, 1.05);
+    player.pitch = clamp(player.pitch - ry * dt * 1.9, -1.28, 1.05);
   }
   const interactBtn = !!(pad.buttons[0]?.pressed);
   if (interactBtn && !padInteractWas) interact();
@@ -10172,7 +10369,7 @@ function updatePlayer(dt) {
     if (keys.ArrowLeft) player.yaw -= dt * 1.9;
     if (keys.ArrowRight) player.yaw += dt * 1.9; // E stays interact/alight
     if (keys.ArrowUp) player.pitch = clamp(player.pitch + dt * 1.4, -1.05, 1.05);
-    if (keys.ArrowDown) player.pitch = clamp(player.pitch - dt * 1.4, -1.05, 1.05);
+    if (keys.ArrowDown) player.pitch = clamp(player.pitch - dt * 1.4, -1.28, 1.05);
     const seated = danfo.riding && !danfo.alighting;
     const bob = seated && danfo.speed > 0.25 ? Math.sin(danfo.bob) * 0.01 : 0;
     const animK = clamp(danfo.animT || 0, 0, 1), smoothK = animK * animK * (3 - 2 * animK);
@@ -17724,7 +17921,7 @@ window.__game = {
   instFront: (productId) => { const f = findInstFor(productId); return f ? instFront(f) : null; },
   frontOf: (type) => { const f = G.furniture.find((x) => x.type === type); return f ? instFront(f) : null; },
   boxPos: (id) => { const b = G.boxes.find((x) => x.productId === id); return b ? { x: b.x, z: b.z } : null; },
-  genPos: () => G.genPos ? { ...G.genPos } : null, generatorDeliveryState, startGeneratorPlacement, focusTarget: () => { const t = focusedInteractTarget(); return t ? { kind:t.kind, name:t.focusName, prompt:t.prompt, distance:t.focusDistance } : null; }, interactTargetInfo: () => { const t = interactTarget(); return { kind:t.kind, focused:!!t.focused, name:t.focusName || null, prompt:t.prompt }; }, busSignPos: () => window.__busSignPos, homeBusSignPos: () => window.__homeBusSignPos, cameraState: () => ({ lockedCheckout: G.lockedCheckout, atHome: G.atHome, yaw: +player.yaw.toFixed(3), pitch: +player.pitch.toFixed(3) }), homeSpawn: () => ({ ...HOME_SPAWN }), placeHomeSpawn, homeState, ensureHomeDetail, startHouseShopTravel, interactHome, beginHomePosture, endHomePosture, setWardrobeOpen, chooseHomeOutfit, startHomeCook, startHomeEat, mealState, rainState, playerUnderRoof, deferPayment, reopenPayment, nepaAlertState: () => ({ ...G.nepaAlert, text: $('nepa-alert-text')?.textContent || '', action: $('nepa-gen-off')?.textContent || '', visible: !$('nepa-alert')?.classList.contains('hidden') }), dismissNepaAlert, nepaAlertAction, checkoutAlert: () => $('checkout-alert')?.textContent || '', tryGenerator, genState: () => ({ owned: G.genOwned, placed: !!G.genPlaced, pos: G.genPos ? { x:+G.genPos.x.toFixed(2), z:+G.genPos.z.toFixed(2), rot:+(G.genPos.rot||0).toFixed(3) } : null, delivery: generatorDeliveryState(), on: G.genOn, starting: G.genStarting, fuel: +G.fuel.toFixed(2), powerOut: G.powerOut }), stockAreaPos: () => ({ ...STOCK_AREA }), posPos: () => serveSpot(), servePos: () => serveSpot(), queuePos: (i = 0) => queueSlot(i),
+  genPos: () => G.genPos ? { ...G.genPos } : null, generatorDeliveryState, startGeneratorPlacement, focusTarget: () => { const t = focusedInteractTarget(); return t ? { kind:t.kind, name:t.focusName, prompt:t.prompt, distance:t.focusDistance } : null; }, interactTargetInfo: () => { const t = interactTarget(); return { kind:t.kind, focused:!!t.focused, name:t.focusName || null, prompt:t.prompt }; }, busSignPos: () => window.__busSignPos, homeBusSignPos: () => window.__homeBusSignPos, cameraState: () => ({ lockedCheckout: G.lockedCheckout, atHome: G.atHome, yaw: +player.yaw.toFixed(3), pitch: +player.pitch.toFixed(3) }), homeSpawn: () => ({ ...HOME_SPAWN }), placeHomeSpawn, homeState, ensureHomeDetail, startHouseShopTravel, interactHome, beginHomePosture, endHomePosture, setWardrobeOpen, chooseHomeOutfit, chooseHomeShoe, bodyState:()=>window.__bodyState?.(), startHomeCook, startHomeEat, mealState, rainState, playerUnderRoof, deferPayment, reopenPayment, nepaAlertState: () => ({ ...G.nepaAlert, text: $('nepa-alert-text')?.textContent || '', action: $('nepa-gen-off')?.textContent || '', visible: !$('nepa-alert')?.classList.contains('hidden') }), dismissNepaAlert, nepaAlertAction, checkoutAlert: () => $('checkout-alert')?.textContent || '', tryGenerator, genState: () => ({ owned: G.genOwned, placed: !!G.genPlaced, pos: G.genPos ? { x:+G.genPos.x.toFixed(2), z:+G.genPos.z.toFixed(2), rot:+(G.genPos.rot||0).toFixed(3) } : null, delivery: generatorDeliveryState(), on: G.genOn, starting: G.genStarting, fuel: +G.fuel.toFixed(2), powerOut: G.powerOut }), stockAreaPos: () => ({ ...STOCK_AREA }), posPos: () => serveSpot(), servePos: () => serveSpot(), queuePos: (i = 0) => queueSlot(i),
   checkoutTapPoints: () => { const co = checkoutInst(); if (!co) return null; return {
     items: (G.checkout?.conveyorMeshes || []).map((m, i) => ({ i, ...screenPointOf(m, 0.12) })),
     terminal: screenPointOf(co.group.userData.computer, 0.28),
