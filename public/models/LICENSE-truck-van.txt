@@ -1,0 +1,36 @@
+Delivery box truck and loan-shark mini van in Naija Mart Simulator
+====================================================================
+
+Source: Mint free 3D model library (https://mint.gg/free-3d-models)
+Licence stated by Mint for these models: CC0 1.0 Universal
+(public domain dedication). No attribution required; commercial use allowed.
+Mint describes its free library originals as AI-generated models released
+under CC0. The CC0 grant covers the mesh and its embedded textures.
+
+Models used (downloaded 2026-12-24):
+- White Box Truck -> models/truck-box.glb
+  https://mint.gg/free-3d-models/white-box-truck
+  Download: https://mint.gg/free-3d-models/download/white-box-truck.glb
+  As delivered: 1,842,288 bytes, 19,880 triangles, bounds
+  0.772 x 0.979 x 1.904 (X x Y x Z), front facing -Z.
+- Compact Boxy Minivan -> models/van-mini.glb
+  https://mint.gg/free-3d-models/compact-boxy-minivan
+  Download: https://mint.gg/free-3d-models/download/compact-boxy-minivan.glb
+  As delivered: 1,794,320 bytes, 19,488 triangles, bounds
+  1.229 x 1.335 x 1.905 (X x Y x Z), front facing +Z.
+
+Changes made for the game:
+- Body and wheels split into named nodes (body, wheel-fl, wheel-fr,
+  wheel-rl, wheel-rr), each wheel pivoted at its axle centre so the wheels
+  can spin. The minivan's wheels were separate welded islands; the truck's
+  wheels touch the body, so they were separated by classifying mesh
+  components around the two axle centres.
+- The truck was rotated 180 degrees about Y so both vehicles face +Z,
+  matching the existing street cars (models/cars/, see LICENSE-cars.txt).
+- Geometry welded and simplified (glTF-Transform simplify, ratio 0.25,
+  error 0.003), textures resized from 2048px to 512px and converted to
+  WebP, geometry quantized (KHR_mesh_quantization), unused data pruned.
+- Result: truck-box.glb 338,424 bytes / 8,957 triangles;
+  van-mini.glb 355,960 bytes / 9,672 triangles.
+
+No real-world brand badges are used as gameplay branding.

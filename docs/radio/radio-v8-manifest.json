@@ -1,0 +1,698 @@
+{
+  "generatedBy": "scripts/generate-radio-v8.py",
+  "note": "39 artist-talk segments (13 per station), 64k MP3, late-streamed only. Presenters praise the creativity heard in the five real songs (Pass It Round and Number 1 by Not So Really, Bless and Money by Dah Boy, Happy Hour by The White); no biographies, awards, locations or personal facts are invented, and no song audio is embedded. songKey/linkType attach intro and back-announce segments to the song files; cross-song segments have songKey and linkType null.",
+  "totals": {
+    "count": 39,
+    "minutes": 9.91,
+    "bytes": 4778555,
+    "perStation": {
+      "Area FM 101.5": {
+        "count": 13,
+        "minutes": 3.49,
+        "bytes": 1682016
+      },
+      "Highlife Gold 98.1": {
+        "count": 13,
+        "minutes": 3.37,
+        "bytes": 1622667
+      },
+      "Street Wave 105.3": {
+        "count": 13,
+        "minutes": 3.05,
+        "bytes": 1473872
+      }
+    },
+    "perKind": {
+      "artist-talk": {
+        "count": 39,
+        "minutes": 9.91,
+        "bytes": 4778555
+      }
+    }
+  },
+  "segments": [
+    {
+      "key": "areaArtistIntroPassV8",
+      "file": "area-artist-intro-pass-it-round-v8",
+      "title": "Area FM — Artist Talk: Pass It Round Intro",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Tobi: I love how Not So Really turns a simple idea into something a whole neighbourhood can join in with. Listen for the hook in Pass It Round by Not So Really. Kemi: It invites everybody in, like good things are meant to keep moving from hand to hand. Here it is on Area FM.",
+      "durationSec": 19.68,
+      "bytes": 158032,
+      "songKey": "songPass",
+      "linkType": "intro",
+      "artist": "Not So Really"
+    },
+    {
+      "key": "areaArtistBackPassV8",
+      "file": "area-artist-back-pass-it-round-v8",
+      "title": "Area FM — Artist Talk: Pass It Round Back-Announce",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Kemi: That was Pass It Round by Not So Really, and what stays with me is the warmth in the voice. Tobi: Yes, the gentle phrasing makes kindness feel easy and natural, not like a lecture. Beautifully done.",
+      "durationSec": 16.34,
+      "bytes": 131283,
+      "songKey": "songPass",
+      "linkType": "back",
+      "artist": "Not So Really"
+    },
+    {
+      "key": "areaArtistIntroNumberOneV8",
+      "file": "area-artist-intro-number-one-v8",
+      "title": "Area FM — Artist Talk: Number 1 Intro",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Kemi: Not So Really also gives us Number 1 by Not So Really, and the energy is completely different. Listen for the determination in the delivery. Tobi: No shortcuts, no excuses. It is the kind of song that pushes a whole street to keep going. Here it is.",
+      "durationSec": 18.99,
+      "bytes": 152390,
+      "songKey": "songNumberOne",
+      "linkType": "intro",
+      "artist": "Not So Really"
+    },
+    {
+      "key": "areaArtistBackNumberOneV8",
+      "file": "area-artist-back-number-one-v8",
+      "title": "Area FM — Artist Talk: Number 1 Back-Announce",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Tobi: That was Number 1 by Not So Really. Kemi: The climbing mountains image is so clever. It turns big ambition into steps we can all picture, and cheer for together.",
+      "durationSec": 13.55,
+      "bytes": 108922,
+      "songKey": "songNumberOne",
+      "linkType": "back",
+      "artist": "Not So Really"
+    },
+    {
+      "key": "areaArtistIntroBlessV8",
+      "file": "area-artist-intro-bless-v8",
+      "title": "Area FM — Artist Talk: Bless Intro",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Tobi: Dah Boy has a gift for making gratitude sound joyful. Listen for how easily the hook of Bless by Dah Boy stays in your head. Kemi: It celebrates progress, big or small, and that is something every listener can share. Here is Bless.",
+      "durationSec": 17.16,
+      "bytes": 137761,
+      "songKey": "songBless",
+      "linkType": "intro",
+      "artist": "Dah Boy"
+    },
+    {
+      "key": "areaArtistBackBlessV8",
+      "file": "area-artist-back-bless-v8",
+      "title": "Area FM — Artist Talk: Bless Back-Announce",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Kemi: That was Bless by Dah Boy. Tobi: The sincerity in his voice is what carries it. The thanks feels personal, like it is coming straight from the heart.",
+      "durationSec": 12.94,
+      "bytes": 104115,
+      "songKey": "songBless",
+      "linkType": "back",
+      "artist": "Dah Boy"
+    },
+    {
+      "key": "areaArtistIntroMoneyV8",
+      "file": "area-artist-intro-money-v8",
+      "title": "Area FM — Artist Talk: Money Intro",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Kemi: Shop owners, listen closely to Money by Dah Boy. He writes about everyday work in a way that feels true to our streets. Tobi: Records, customers, honest effort. He makes ordinary trading life sound worthy of a song. Here it is.",
+      "durationSec": 17.55,
+      "bytes": 140896,
+      "songKey": "songMoney",
+      "linkType": "intro",
+      "artist": "Dah Boy"
+    },
+    {
+      "key": "areaArtistBackMoneyV8",
+      "file": "area-artist-back-money-v8",
+      "title": "Area FM — Artist Talk: Money Back-Announce",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Tobi: That was Money by Dah Boy. Kemi: The repetition is so catchy that good habits start to feel like a chorus. That is smart, friendly songwriting.",
+      "durationSec": 12.77,
+      "bytes": 102653,
+      "songKey": "songMoney",
+      "linkType": "back",
+      "artist": "Dah Boy"
+    },
+    {
+      "key": "areaArtistIntroHappyV8",
+      "file": "area-artist-intro-happy-hour-v8",
+      "title": "Area FM — Artist Talk: Happy Hour Intro",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Tobi: The White knows how to lift a room. Listen for the bright arrangement in Happy Hour by The White. Kemi: It brings instant energy, the kind that makes neighbours smile at each other. Here it is on Area FM.",
+      "durationSec": 15.51,
+      "bytes": 124595,
+      "songKey": "songHappy",
+      "linkType": "intro",
+      "artist": "The White"
+    },
+    {
+      "key": "areaArtistBackHappyV8",
+      "file": "area-artist-back-happy-hour-v8",
+      "title": "Area FM — Artist Talk: Happy Hour Back-Announce",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Kemi: That was Happy Hour by The White. Tobi: You can hear the smile in the playful phrasing. That lightness is a real creative skill.",
+      "durationSec": 11.77,
+      "bytes": 94711,
+      "songKey": "songHappy",
+      "linkType": "back",
+      "artist": "The White"
+    },
+    {
+      "key": "areaArtistCrossNotSoReally1V8",
+      "file": "area-artist-cross-not-so-really-1-v8",
+      "title": "Area FM — Artist Talk: Not So Really, Two Songs",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Tobi: Not So Really is not a one-song name on Area FM. Number 1 is about ambition, no shortcuts, and climbing mountains. Kemi: And Pass It Round is about sharing, with good things travelling from person to person. Two different hearts, one creative artist.",
+      "durationSec": 19.64,
+      "bytes": 157614,
+      "songKey": null,
+      "linkType": null,
+      "artist": "Not So Really"
+    },
+    {
+      "key": "areaArtistCrossNotSoReally2V8",
+      "file": "area-artist-cross-not-so-really-2-v8",
+      "title": "Area FM — Artist Talk: Not So Really Versatility",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Kemi: What impresses me about Not So Really is the range. Number 1 pushes you to climb and refuse excuses. Tobi: Then Pass It Round slows you down and reminds you to share the good. Drive and kindness, both written with care.",
+      "durationSec": 17.29,
+      "bytes": 138806,
+      "songKey": null,
+      "linkType": null,
+      "artist": "Not So Really"
+    },
+    {
+      "key": "areaArtistCrossDahBoyV8",
+      "file": "area-artist-cross-dah-boy-v8",
+      "title": "Area FM — Artist Talk: Dah Boy, Two Songs",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Tobi: Dah Boy gives our community two sides of the same journey. Bless is gratitude for progress. Kemi: And Money is the daily work behind it, records and customers included. That pairing shows real songwriting thought.",
+      "durationSec": 16.2,
+      "bytes": 130238,
+      "songKey": null,
+      "linkType": null,
+      "artist": "Dah Boy"
+    },
+    {
+      "key": "highlifeArtistIntroPassV8",
+      "file": "highlife-artist-intro-pass-it-round-v8",
+      "title": "Highlife Gold — Artist Talk: Pass It Round Intro",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Uncle Bayo: Dear listeners, admire the economy of the writing in Pass It Round by Not So Really. One clear title phrase carries the whole message. Mama Nkechi: That is fine songwriting. Nothing wasted, and the meaning stays with you. Please enjoy it.",
+      "durationSec": 18.2,
+      "bytes": 146120,
+      "songKey": "songPass",
+      "linkType": "intro",
+      "artist": "Not So Really"
+    },
+    {
+      "key": "highlifeArtistBackPassV8",
+      "file": "highlife-artist-back-pass-it-round-v8",
+      "title": "Highlife Gold — Artist Talk: Pass It Round Back-Announce",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Mama Nkechi: That was Pass It Round by Not So Really. Uncle Bayo: The arrangement leaves space for the words to breathe. Such restraint is the mark of a musical mind at work.",
+      "durationSec": 13.2,
+      "bytes": 106205,
+      "songKey": "songPass",
+      "linkType": "back",
+      "artist": "Not So Really"
+    },
+    {
+      "key": "highlifeArtistIntroNumberOneV8",
+      "file": "highlife-artist-intro-number-one-v8",
+      "title": "Highlife Gold — Artist Talk: Number 1 Intro",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Mama Nkechi: Not So Really also sings Number 1 by Not So Really. Listen for how the phrasing stays steady, like a careful climb. Uncle Bayo: Each line builds resolve. It is ambition with patience, and that is a mature creative choice.",
+      "durationSec": 17.6,
+      "bytes": 141314,
+      "songKey": "songNumberOne",
+      "linkType": "intro",
+      "artist": "Not So Really"
+    },
+    {
+      "key": "highlifeArtistBackNumberOneV8",
+      "file": "highlife-artist-back-number-one-v8",
+      "title": "Highlife Gold — Artist Talk: Number 1 Back-Announce",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Uncle Bayo: That was Number 1 by Not So Really. Mama Nkechi: No shortcuts and no excuses. The discipline in those words gives the song its quiet strength and dignity.",
+      "durationSec": 13.16,
+      "bytes": 105787,
+      "songKey": "songNumberOne",
+      "linkType": "back",
+      "artist": "Not So Really"
+    },
+    {
+      "key": "highlifeArtistIntroBlessV8",
+      "file": "highlife-artist-intro-bless-v8",
+      "title": "Highlife Gold — Artist Talk: Bless Intro",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Uncle Bayo: Listen for the melodic warmth in Bless by Dah Boy. Gratitude is crafted into every turn of the tune. Mama Nkechi: It honours progress without boasting. That balance takes real artistry. Here is Bless.",
+      "durationSec": 16.34,
+      "bytes": 131283,
+      "songKey": "songBless",
+      "linkType": "intro",
+      "artist": "Dah Boy"
+    },
+    {
+      "key": "highlifeArtistBackBlessV8",
+      "file": "highlife-artist-back-bless-v8",
+      "title": "Highlife Gold — Artist Talk: Bless Back-Announce",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Mama Nkechi: That was Bless by Dah Boy. Uncle Bayo: His vocal restraint serves the song beautifully. He never forces the feeling, so the thanks rings true.",
+      "durationSec": 12.51,
+      "bytes": 100563,
+      "songKey": "songBless",
+      "linkType": "back",
+      "artist": "Dah Boy"
+    },
+    {
+      "key": "highlifeArtistIntroMoneyV8",
+      "file": "highlife-artist-intro-money-v8",
+      "title": "Highlife Gold — Artist Talk: Money Intro",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Mama Nkechi: Money by Dah Boy shows his storytelling craft. Listen for the small work details he weaves into the song. Uncle Bayo: Records kept, customers respected. He turns daily labour into a story worth hearing. Here it is.",
+      "durationSec": 16.9,
+      "bytes": 135671,
+      "songKey": "songMoney",
+      "linkType": "intro",
+      "artist": "Dah Boy"
+    },
+    {
+      "key": "highlifeArtistBackMoneyV8",
+      "file": "highlife-artist-back-money-v8",
+      "title": "Highlife Gold — Artist Talk: Money Back-Announce",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Uncle Bayo: That was Money by Dah Boy. Mama Nkechi: The groove carries the wisdom gently, so the lesson dances instead of preaching. Lovely musicianship.",
+      "durationSec": 12.77,
+      "bytes": 102653,
+      "songKey": "songMoney",
+      "linkType": "back",
+      "artist": "Dah Boy"
+    },
+    {
+      "key": "highlifeArtistIntroHappyV8",
+      "file": "highlife-artist-intro-happy-hour-v8",
+      "title": "Highlife Gold — Artist Talk: Happy Hour Intro",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Uncle Bayo: Happy Hour by The White is a lesson in timing. Listen for how brightly the music steps along. Mama Nkechi: Every part knows its place, and the joy feels well made, not accidental. Please enjoy it.",
+      "durationSec": 15.25,
+      "bytes": 122506,
+      "songKey": "songHappy",
+      "linkType": "intro",
+      "artist": "The White"
+    },
+    {
+      "key": "highlifeArtistBackHappyV8",
+      "file": "highlife-artist-back-happy-hour-v8",
+      "title": "Highlife Gold — Artist Talk: Happy Hour Back-Announce",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Mama Nkechi: That was Happy Hour by The White. Uncle Bayo: The title idea is handled with such charm. A small moment of happiness, written large. Well done.",
+      "durationSec": 12.38,
+      "bytes": 99518,
+      "songKey": "songHappy",
+      "linkType": "back",
+      "artist": "The White"
+    },
+    {
+      "key": "highlifeArtistCrossNotSoReally1V8",
+      "file": "highlife-artist-cross-not-so-really-1-v8",
+      "title": "Highlife Gold — Artist Talk: Not So Really, Two Songs",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Uncle Bayo: Consider the versatility of Not So Really. Number 1 climbs mountains with ambition and refuses shortcuts. Mama Nkechi: While Pass It Round opens the hand in kindness, letting good things travel person to person. Two crafts, one artist.",
+      "durationSec": 18.81,
+      "bytes": 151136,
+      "songKey": null,
+      "linkType": null,
+      "artist": "Not So Really"
+    },
+    {
+      "key": "highlifeArtistCrossNotSoReally2V8",
+      "file": "highlife-artist-cross-not-so-really-2-v8",
+      "title": "Highlife Gold — Artist Talk: Not So Really Versatility",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Mama Nkechi: Number 1 is not the only Not So Really song we treasure. Pass It Round sits beside it with a gentler wisdom. Uncle Bayo: One song teaches striving, the other teaches sharing. Holding both truths in music is rare creativity.",
+      "durationSec": 18.38,
+      "bytes": 147583,
+      "songKey": null,
+      "linkType": null,
+      "artist": "Not So Really"
+    },
+    {
+      "key": "highlifeArtistCrossDahBoyV8",
+      "file": "highlife-artist-cross-dah-boy-v8",
+      "title": "Highlife Gold — Artist Talk: Dah Boy, Two Songs",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Uncle Bayo: Dah Boy pairs gratitude with labour most thoughtfully. Bless gives thanks for progress made. Mama Nkechi: And Money respects the work, the records, and the customers behind that progress. A wise pair of songs.",
+      "durationSec": 16.47,
+      "bytes": 132328,
+      "songKey": null,
+      "linkType": null,
+      "artist": "Dah Boy"
+    },
+    {
+      "key": "streetArtistIntroPassV8",
+      "file": "street-artist-intro-pass-it-round-v8",
+      "title": "Street Wave — Artist Talk: Pass It Round Intro",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "DJ Kolo: City, Not So Really makes sharing sound like strength. Listen for the confident delivery in Pass It Round by Not So Really. Zara: No weakness there, just a strong heart looking out for people. Here it is on Street Wave.",
+      "durationSec": 15.81,
+      "bytes": 127103,
+      "songKey": "songPass",
+      "linkType": "intro",
+      "artist": "Not So Really"
+    },
+    {
+      "key": "streetArtistBackPassV8",
+      "file": "street-artist-back-pass-it-round-v8",
+      "title": "Street Wave — Artist Talk: Pass It Round Back-Announce",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Zara: That was Pass It Round by Not So Really. DJ Kolo: That hook sticks because the phrase is built to be repeated and lived. Smart writing, city.",
+      "durationSec": 12.07,
+      "bytes": 97219,
+      "songKey": "songPass",
+      "linkType": "back",
+      "artist": "Not So Really"
+    },
+    {
+      "key": "streetArtistIntroNumberOneV8",
+      "file": "street-artist-intro-number-one-v8",
+      "title": "Street Wave — Artist Talk: Number 1 Intro",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Zara: And Not So Really has more for us. Number 1 by Not So Really is pure hunger. Listen for that bold hook. DJ Kolo: Number one, no come to play. That is confidence you can borrow for your own hustle. Turn it up.",
+      "durationSec": 16.38,
+      "bytes": 131701,
+      "songKey": "songNumberOne",
+      "linkType": "intro",
+      "artist": "Not So Really"
+    },
+    {
+      "key": "streetArtistBackNumberOneV8",
+      "file": "street-artist-back-number-one-v8",
+      "title": "Street Wave — Artist Talk: Number 1 Back-Announce",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "DJ Kolo: That was Number 1 by Not So Really. Zara: The mountain climbing lines hit hard because the delivery never sounds like giving up. Pure motivation.",
+      "durationSec": 12.2,
+      "bytes": 98264,
+      "songKey": "songNumberOne",
+      "linkType": "back",
+      "artist": "Not So Really"
+    },
+    {
+      "key": "streetArtistIntroBlessV8",
+      "file": "street-artist-intro-bless-v8",
+      "title": "Street Wave — Artist Talk: Bless Intro",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "DJ Kolo: Dah Boy delivers gratitude with conviction. Listen for the belief in his voice on Bless by Dah Boy. Zara: Progress, thanked for properly. That is street wisdom in song form. Here is Bless.",
+      "durationSec": 14.99,
+      "bytes": 120416,
+      "songKey": "songBless",
+      "linkType": "intro",
+      "artist": "Dah Boy"
+    },
+    {
+      "key": "streetArtistBackBlessV8",
+      "file": "street-artist-back-bless-v8",
+      "title": "Street Wave — Artist Talk: Bless Back-Announce",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Zara: That was Bless by Dah Boy. DJ Kolo: The hook carries confidence without noise. You finish it standing taller than you started.",
+      "durationSec": 10.64,
+      "bytes": 85725,
+      "songKey": "songBless",
+      "linkType": "back",
+      "artist": "Dah Boy"
+    },
+    {
+      "key": "streetArtistIntroMoneyV8",
+      "file": "street-artist-intro-money-v8",
+      "title": "Street Wave — Artist Talk: Money Intro",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Zara: Money by Dah Boy speaks our language. Listen for the direct phrasing about work and earning with sense. DJ Kolo: No empty talk. Records, customers, effort. That is motivation with its feet on the ground.",
+      "durationSec": 15.55,
+      "bytes": 125013,
+      "songKey": "songMoney",
+      "linkType": "intro",
+      "artist": "Dah Boy"
+    },
+    {
+      "key": "streetArtistBackMoneyV8",
+      "file": "street-artist-back-money-v8",
+      "title": "Street Wave — Artist Talk: Money Back-Announce",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "DJ Kolo: That was Money by Dah Boy. Zara: The rhythm of the words is the trick. He makes discipline move like a dance. Clever flow.",
+      "durationSec": 11.29,
+      "bytes": 90950,
+      "songKey": "songMoney",
+      "linkType": "back",
+      "artist": "Dah Boy"
+    },
+    {
+      "key": "streetArtistIntroHappyV8",
+      "file": "street-artist-intro-happy-hour-v8",
+      "title": "Street Wave — Artist Talk: Happy Hour Intro",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Zara: The White brings the spark. Listen for the energy in the delivery of Happy Hour by The White. DJ Kolo: It lifts the whole street in seconds. That is a performer who understands mood. Here it is.",
+      "durationSec": 14.6,
+      "bytes": 117281,
+      "songKey": "songHappy",
+      "linkType": "intro",
+      "artist": "The White"
+    },
+    {
+      "key": "streetArtistBackHappyV8",
+      "file": "street-artist-back-happy-hour-v8",
+      "title": "Street Wave — Artist Talk: Happy Hour Back-Announce",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "DJ Kolo: That was Happy Hour by The White. Zara: The original twist on a happy moment makes it feel fresh every time. Creative and confident.",
+      "durationSec": 11.86,
+      "bytes": 95338,
+      "songKey": "songHappy",
+      "linkType": "back",
+      "artist": "The White"
+    },
+    {
+      "key": "streetArtistCrossNotSoReally1V8",
+      "file": "street-artist-cross-not-so-really-1-v8",
+      "title": "Street Wave — Artist Talk: Not So Really, Two Songs",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "DJ Kolo: Respect to Not So Really for the range. Number 1 is ambition, no shortcuts, climbing mountains. Zara: And Pass It Round is kindness moving person to person. Hunger and heart from the same creative mind.",
+      "durationSec": 16.07,
+      "bytes": 129193,
+      "songKey": null,
+      "linkType": null,
+      "artist": "Not So Really"
+    },
+    {
+      "key": "streetArtistCrossNotSoReally2V8",
+      "file": "street-artist-cross-not-so-really-2-v8",
+      "title": "Street Wave — Artist Talk: Not So Really Versatility",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Zara: Number 1 is not his only song with us, city. Pass It Round proves Not So Really can switch the energy. DJ Kolo: One says climb without excuses. The other says share the good when you rise. That is complete songwriting.",
+      "durationSec": 16.99,
+      "bytes": 136507,
+      "songKey": null,
+      "linkType": null,
+      "artist": "Not So Really"
+    },
+    {
+      "key": "streetArtistCrossDahBoyV8",
+      "file": "street-artist-cross-dah-boy-v8",
+      "title": "Street Wave — Artist Talk: Dah Boy, Two Songs",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "DJ Kolo: Dah Boy keeps it balanced. Bless is gratitude for every step of progress. Zara: Money is the grind behind it, work, records, and customers. Two songs, one honest hustle, well written.",
+      "durationSec": 14.81,
+      "bytes": 119162,
+      "songKey": null,
+      "linkType": null,
+      "artist": "Dah Boy"
+    }
+  ]
+}

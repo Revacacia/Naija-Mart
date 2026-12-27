@@ -1,0 +1,25 @@
+Realistic street cars in Naija Mart Simulator
+=============================================
+
+Source: Mint free 3D model library (https://mint.gg/free-3d-models)
+Licence stated by Mint for these models: CC0 1.0 Universal
+(public domain dedication). No attribution required; commercial use allowed.
+
+Models used:
+- Yellow Sedan Car -> models/cars/taxi-yellow.glb
+  https://mint.gg/free-3d-models/yellow-sedan-car
+- Black Sedan Car -> models/cars/sedan-black.glb
+  https://mint.gg/free-3d-models/black-sedan-car
+- Black SUV -> models/cars/suv-black.glb
+  https://mint.gg/free-3d-models/black-suv
+- White Crossover SUV -> models/cars/crossover-white.glb
+  https://mint.gg/free-3d-models/white-crossover-suv
+
+Changes made for the game: body/wheel islands split into named nodes so
+wheels can spin, geometry simplified, textures resized to 512px and
+converted to WebP, geometry quantized for mobile. A TAXI roof sign is
+added in-game to the yellow sedan. No real-world brand badges are used
+as gameplay branding.
+
+Mint describes its free library originals as AI-generated models released
+under CC0.

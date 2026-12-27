@@ -1,0 +1,60 @@
+# First-person hand models — license & inspection notes
+
+Downloaded / derived 2026-12-23 for Naija Mart (Three.js first-person hand).
+**All models below: CC0 1.0 Universal (public domain)** — personal + commercial
+use, modify and redistribute, no attribution required, no royalty.
+License verified on each Mint model page on 2026-12-23 (quotes in README.md).
+
+## Recommended pair (dark skin, ready to use)
+
+| File | Pose | Size | Triangles | Bones / skins / animations |
+|---|---|---|---|---|
+| `hand-gripping-dark-skin-cc0.glb` | Closed grip / fist, forearm stub — holding a product | 1,190,632 B | 18,894 | 0 / 0 / 0 (static) |
+| `hand-reaching-open-palm-dark-skin-cc0.glb` | Open palm, fingers curled — reaching to pick | 1,210,888 B | 19,184 | 0 / 0 / 0 (static) |
+
+These two are **derived copies**: the original Mint diffuse texture (light tan,
+avg ≈ #d0a28b / #d69d8e) was recolored to deep brown skin
+(per-channel `255*(c/255)^1.15 * [0.44, 0.315, 0.25]`) and
+`metallicFactor` set to 0. Geometry, UVs, normal/ORM textures unchanged.
+CC0 permits this modification. Verified loading + rendering in Three.js
+(GLTFLoader, headless Chromium) 2026-12-23.
+
+Swap the two static meshes (reach → grip) to fake a grab; neither is rigged,
+so fingers cannot be animated individually without rigging in Blender.
+
+## Originals (untouched downloads)
+
+| File | Source page | Size | Triangles | Bounds as delivered (m, Y-up, origin centred) |
+|---|---|---|---|---|
+| `hand-gripping-pose-mint-cc0.glb` | https://mint.gg/free-3d-models/hand-gripping-pose | 1,242,548 B | 18,894 | 1.271 × 1.909 × 0.877 |
+| `open-palm-hand-mint-cc0.glb` | https://mint.gg/free-3d-models/open-palm-hand | 1,273,324 B | 19,184 | 0.874 × 1.901 × 0.838 |
+| `realistic-male-hand-mint-cc0.glb` | https://mint.gg/free-3d-models/realistic-male-hand | 1,287,752 B | 19,090 | 0.937 × 1.905 × 0.409 |
+
+Direct GLB URLs used: `https://mint.gg/free-3d-models/download/<slug>.glb`
+(slugs: `hand-gripping-pose`, `open-palm-hand`, `realistic-male-hand`).
+
+Caveat: `realistic-male-hand` has a visible texture artifact at the wrist cut
+in its preview render — prefer the gripping / open-palm pair. It is kept only
+as a flat-hand alternative.
+
+## Inspection (all files)
+
+- glTF binary 2.0, 1 scene, 1 node, 1 mesh, 1 material, 3 embedded JPEG
+  textures (2048×2048 diffuse / ORM / normal), no external files.
+- **No skeleton, no skin weights, no animation clips** in any file
+  (`skins: 0, animations: 0`, attributes only POSITION/NORMAL/TEXCOORD_0).
+- Delivered scale is ~1.9 m tall (not real-world). For a first-person hand
+  ~0.30 m long incl. forearm stub, scale ≈ **0.16**; origin is at the centre
+  of the bounds, Y is along the hand/forearm — offset/rotate on a camera rig.
+- ~19k triangles each is heavy for a phone FPS overlay but fine as a single
+  view-model; consider decimating / resizing textures to 1024 before shipping.
+
+## SHA-256
+
+```
+1e9fdbeca19f2178002dc592a27350703916ab005ebef6030b765f60aec901f3  hand-gripping-dark-skin-cc0.glb
+0df0bba58480298747aaed40a1fcbf6a9dcce716434453043e0dd849da45cd1a  hand-gripping-pose-mint-cc0.glb
+7174679be8595f22db7152caa5e68b3f060b85c7a2a89a4d33630f2e2ead9e54  hand-reaching-open-palm-dark-skin-cc0.glb
+90240dbb2bdbcb09e37c214631667fc9b48adb38a4a85492ee2d4d76932ac0f9  open-palm-hand-mint-cc0.glb
+06bbdfe70c40e7b5885c7778204db0b72c46b3e6e06d98d77e51e019f9f72537  realistic-male-hand-mint-cc0.glb
+```

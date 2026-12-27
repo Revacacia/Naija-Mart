@@ -1,0 +1,341 @@
+{
+  "generatedBy": "scripts/generate-radio-v10.py",
+  "note": "18 artist-talk segments (6 per station), 64k MP3, late-streamed only. Presenters praise the creativity and romantic feel heard in 4U by NUL (a smile and a melody, fire and flame, a heart given for you, following anywhere, forever) and place it among the city's love songs, beside fellow love songs Do or Die and Happy Hour by The White. Presenters pronounce the title as Four You in speech; transcripts and titles show 4U. No biographies, awards, locations or personal facts are invented, and no song audio is embedded. songKey/linkType attach intro and back-announce segments to the song file; pool segments have songKey and linkType null.",
+  "totals": {
+    "count": 18,
+    "minutes": 5.27,
+    "bytes": 2540513,
+    "perStation": {
+      "Area FM 101.5": {
+        "count": 6,
+        "minutes": 1.83,
+        "bytes": 881528
+      },
+      "Highlife Gold 98.1": {
+        "count": 6,
+        "minutes": 1.8,
+        "bytes": 867526
+      },
+      "Street Wave 105.3": {
+        "count": 6,
+        "minutes": 1.64,
+        "bytes": 791459
+      }
+    },
+    "perKind": {
+      "artist-talk": {
+        "count": 18,
+        "minutes": 5.27,
+        "bytes": 2540513
+      }
+    }
+  },
+  "segments": [
+    {
+      "key": "areaArtistIntro4U1V10",
+      "file": "area-artist-intro-4u-1-v10",
+      "title": "Area FM — Artist Talk: 4U Intro 1",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Tobi: Every neighbourhood knows that smile that changes the whole day. Listen for it in 4U by NUL, where a simple melody carries a heart that is completely sure. Kemi: Fire, flame, and a promise to follow anywhere. It is romance spoken plainly and warmly. Here it is on Area FM.",
+      "durationSec": 21.86,
+      "bytes": 175377,
+      "songKey": "song4U",
+      "linkType": "intro",
+      "artist": "NUL"
+    },
+    {
+      "key": "areaArtistIntro4U2V10",
+      "file": "area-artist-intro-4u-2-v10",
+      "title": "Area FM — Artist Talk: 4U Intro 2",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Kemi: NUL writes love like a promise made face to face. Listen for the hook in 4U by NUL and how gently the word forever lands. Tobi: No games, no hiding. Just a heart offered with confidence and care. Here it is.",
+      "durationSec": 17.73,
+      "bytes": 142359,
+      "songKey": "song4U",
+      "linkType": "intro",
+      "artist": "NUL"
+    },
+    {
+      "key": "areaArtistBack4U1V10",
+      "file": "area-artist-back-4u-1-v10",
+      "title": "Area FM — Artist Talk: 4U Back-Announce 1",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Kemi: That was 4U by NUL. Tobi: What I admire is the directness. My heart is for you, follow anywhere, forever. Simple words, honestly delivered.",
+      "durationSec": 13.12,
+      "bytes": 105578,
+      "songKey": "song4U",
+      "linkType": "back",
+      "artist": "NUL"
+    },
+    {
+      "key": "areaArtistBack4U2V10",
+      "file": "area-artist-back-4u-2-v10",
+      "title": "Area FM — Artist Talk: 4U Back-Announce 2",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Tobi: That was 4U by NUL, and the melody does half the talking. Kemi: Yes, it rises like a flame being protected, warm rather than showy. That restraint makes the romance feel real.",
+      "durationSec": 15.38,
+      "bytes": 123550,
+      "songKey": "song4U",
+      "linkType": "back",
+      "artist": "NUL"
+    },
+    {
+      "key": "areaArtistPool4U1V10",
+      "file": "area-artist-pool-4u-1-v10",
+      "title": "Area FM — Artist Talk: 4U Among the City's Love Songs 1",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Tobi: 4U by NUL belongs among the love songs this city keeps close. It sits comfortably beside Do or Die by The White, another promise to stay. Kemi: Different feelings, same devotion. One playful and troubled, one tender and sure. That variety keeps romance on our radio alive.",
+      "durationSec": 21.68,
+      "bytes": 174124,
+      "songKey": null,
+      "linkType": null,
+      "artist": "NUL"
+    },
+    {
+      "key": "areaArtistPool4U2V10",
+      "file": "area-artist-pool-4u-2-v10",
+      "title": "Area FM — Artist Talk: 4U Among the City's Love Songs 2",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Kemi: What impresses me about NUL is the clarity. 4U says heart, flame, and forever without crowding the song. Tobi: Put it beside Happy Hour by The White and you hear two sides of love, bright joy and quiet devotion. Both belong here.",
+      "durationSec": 19.99,
+      "bytes": 160540,
+      "songKey": null,
+      "linkType": null,
+      "artist": "NUL"
+    },
+    {
+      "key": "highlifeArtistIntro4U1V10",
+      "file": "highlife-artist-intro-4u-1-v10",
+      "title": "Highlife Gold — Artist Talk: 4U Intro 1",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Uncle Bayo: Dear listeners, admire the gentle phrasing in 4U by NUL. Listen for how the melody follows the smile in the lyric, soft and assured. Mama Nkechi: There is fire in the words, yet the romance remains tender. That balance is thoughtful writing. Please enjoy it.",
+      "durationSec": 20.51,
+      "bytes": 164719,
+      "songKey": "song4U",
+      "linkType": "intro",
+      "artist": "NUL"
+    },
+    {
+      "key": "highlifeArtistIntro4U2V10",
+      "file": "highlife-artist-intro-4u-2-v10",
+      "title": "Highlife Gold — Artist Talk: 4U Intro 2",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Mama Nkechi: 4U by NUL shows fine songwriting craft. Listen for the arrangement and the space it leaves around the promise of forever. Uncle Bayo: Every part serves the feeling. A heart offered, a flame kept burning, and no need to shout. Here it is on Highlife Gold.",
+      "durationSec": 18.81,
+      "bytes": 151136,
+      "songKey": "song4U",
+      "linkType": "intro",
+      "artist": "NUL"
+    },
+    {
+      "key": "highlifeArtistBack4U1V10",
+      "file": "highlife-artist-back-4u-1-v10",
+      "title": "Highlife Gold — Artist Talk: 4U Back-Announce 1",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Mama Nkechi: That was 4U by NUL. Uncle Bayo: The title idea is handled with such charm. Two small sounds, 4U, and the whole song becomes a gift from one heart to another.",
+      "durationSec": 14.64,
+      "bytes": 117699,
+      "songKey": "song4U",
+      "linkType": "back",
+      "artist": "NUL"
+    },
+    {
+      "key": "highlifeArtistBack4U2V10",
+      "file": "highlife-artist-back-4u-2-v10",
+      "title": "Highlife Gold — Artist Talk: 4U Back-Announce 2",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Uncle Bayo: That was 4U by NUL. Mama Nkechi: The warmth is the secret. Even with fire and flame in the lyric, the voice sounds patient, affectionate, and sure of the love.",
+      "durationSec": 14.55,
+      "bytes": 117072,
+      "songKey": "song4U",
+      "linkType": "back",
+      "artist": "NUL"
+    },
+    {
+      "key": "highlifeArtistPool4U1V10",
+      "file": "highlife-artist-pool-4u-1-v10",
+      "title": "Highlife Gold — Artist Talk: 4U Among the City's Love Songs 1",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Uncle Bayo: Consider where 4U by NUL sits among our love songs. Beside Do or Die by The White, it offers tenderness where that song offers playful endurance. Mama Nkechi: Both promise to remain. One through worry, one through a smile and a melody. Such romance deserves its place.",
+      "durationSec": 21.29,
+      "bytes": 170989,
+      "songKey": null,
+      "linkType": null,
+      "artist": "NUL"
+    },
+    {
+      "key": "highlifeArtistPool4U2V10",
+      "file": "highlife-artist-pool-4u-2-v10",
+      "title": "Highlife Gold — Artist Talk: 4U Among the City's Love Songs 2",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Mama Nkechi: Happy Hour by The White shows how love can raise the mood of a whole room. Uncle Bayo: And 4U by NUL shows the quieter craft, a heart, a flame, and forever held in one gentle song. Together they enrich our city.",
+      "durationSec": 18.16,
+      "bytes": 145911,
+      "songKey": null,
+      "linkType": null,
+      "artist": "NUL"
+    },
+    {
+      "key": "streetArtistIntro4U1V10",
+      "file": "street-artist-intro-4u-1-v10",
+      "title": "Street Wave — Artist Talk: 4U Intro 1",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "DJ Kolo: City, NUL makes romance sound confident. Listen for the bold hook in 4U by NUL, a heart for you and a promise to follow anywhere. Zara: No hesitation there. Smile, melody, fire, flame, all delivered like every word is meant. Here it is on Street Wave.",
+      "durationSec": 20.42,
+      "bytes": 163884,
+      "songKey": "song4U",
+      "linkType": "intro",
+      "artist": "NUL"
+    },
+    {
+      "key": "streetArtistIntro4U2V10",
+      "file": "street-artist-intro-4u-2-v10",
+      "title": "Street Wave — Artist Talk: 4U Intro 2",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Zara: 4U by NUL is romantic talk done right. Listen for the phrasing and the way forever lands with confidence. DJ Kolo: Soft words, strong delivery. That combination is pure creative control. Turn it up.",
+      "durationSec": 16.42,
+      "bytes": 131910,
+      "songKey": "song4U",
+      "linkType": "intro",
+      "artist": "NUL"
+    },
+    {
+      "key": "streetArtistBack4U1V10",
+      "file": "street-artist-back-4u-1-v10",
+      "title": "Street Wave — Artist Talk: 4U Back-Announce 1",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Zara: That was 4U by NUL. DJ Kolo: The hook is the trick. Smile and melody, fire and flame, simple images that stay with you long after the song.",
+      "durationSec": 12.51,
+      "bytes": 100563,
+      "songKey": "song4U",
+      "linkType": "back",
+      "artist": "NUL"
+    },
+    {
+      "key": "streetArtistBack4U2V10",
+      "file": "street-artist-back-4u-2-v10",
+      "title": "Street Wave — Artist Talk: 4U Back-Announce 2",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "DJ Kolo: That was 4U by NUL. Zara: Following anywhere is a strong promise, and the delivery makes it sound certain. Romantic honesty with street confidence. Respect.",
+      "durationSec": 14.29,
+      "bytes": 114982,
+      "songKey": "song4U",
+      "linkType": "back",
+      "artist": "NUL"
+    },
+    {
+      "key": "streetArtistPool4U1V10",
+      "file": "street-artist-pool-4u-1-v10",
+      "title": "Street Wave — Artist Talk: 4U Among the City's Love Songs 1",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "DJ Kolo: Respect to NUL for the feeling in 4U. Among the city's love songs, it stands beside Do or Die by The White with its own tender promise. Zara: One stays through the stress, the other follows the smile anywhere. Two kinds of devotion, both worth hearing.",
+      "durationSec": 18.51,
+      "bytes": 148628,
+      "songKey": null,
+      "linkType": null,
+      "artist": "NUL"
+    },
+    {
+      "key": "streetArtistPool4U2V10",
+      "file": "street-artist-pool-4u-2-v10",
+      "title": "Street Wave — Artist Talk: 4U Among the City's Love Songs 2",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Zara: Happy Hour by The White proves love can move a crowd and lift the whole street. DJ Kolo: 4U by NUL proves the songwriting too, heart, flame, and forever in one confident story. That is complete creativity.",
+      "durationSec": 16.38,
+      "bytes": 131492,
+      "songKey": null,
+      "linkType": null,
+      "artist": "NUL"
+    }
+  ]
+}

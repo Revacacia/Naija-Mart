@@ -1,0 +1,17 @@
+Danfo bus in Naija Mart Simulator
+==================================
+
+Danfo Classic by Melange Studio
+Source: https://huggingface.co/MrMelange/Danfo-Classic-3D
+Licence: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Commercial use allowed with credit: "Danfo Classic by Melange Studio".
+
+Model used: "Danfo Classic.glb" (clean version), original 815,951
+triangles / 17MB. Changes made for the game (mobile): hidden engine,
+chassis and suspension detail removed; static parts merged by material;
+passenger sliding door and wheels kept as pivoted nodes; geometry
+simplified to ~87k triangles and quantized; scaled x1.15 and mirrored
+so the sliding door faces the game's pavement side; window glass made
+clearer so passengers can see outside. Route boards added in-game.
+
+Preparation script: scripts/prepare-danfo-glb.py

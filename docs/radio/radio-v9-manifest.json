@@ -1,0 +1,341 @@
+{
+  "generatedBy": "scripts/generate-radio-v9.py",
+  "note": "18 artist-talk segments (6 per station), 64k MP3, late-streamed only. Presenters praise the creativity heard in Do or Die by The White (playful troubled love: she worries and stresses him, yet the love is double and he is staying forever) and connect it with Happy Hour by The White, which lifts the mood and energy; Do or Die is not The White's only song in the game. No biographies, awards, locations or personal facts are invented, and no song audio is embedded. songKey/linkType attach intro and back-announce segments to the song file; cross-song segments have songKey and linkType null.",
+  "totals": {
+    "count": 18,
+    "minutes": 5.13,
+    "bytes": 2472803,
+    "perStation": {
+      "Area FM 101.5": {
+        "count": 6,
+        "minutes": 1.81,
+        "bytes": 872960
+      },
+      "Highlife Gold 98.1": {
+        "count": 6,
+        "minutes": 1.71,
+        "bytes": 821969
+      },
+      "Street Wave 105.3": {
+        "count": 6,
+        "minutes": 1.61,
+        "bytes": 777874
+      }
+    },
+    "perKind": {
+      "artist-talk": {
+        "count": 18,
+        "minutes": 5.13,
+        "bytes": 2472803
+      }
+    }
+  },
+  "segments": [
+    {
+      "key": "areaArtistIntroDoOrDie1V9",
+      "file": "area-artist-intro-do-or-die-1-v9",
+      "title": "Area FM — Artist Talk: Do or Die Intro 1",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Tobi: Every neighbourhood knows this kind of love story. Listen for the playful delivery in Do or Die by The White, where the worry in the words still comes with a smile. Kemi: She stresses him, yet he is not going anywhere. That honesty will sound familiar to many of us. Here it is on Area FM.",
+      "durationSec": 21.86,
+      "bytes": 175377,
+      "songKey": "songDoOrDie",
+      "linkType": "intro",
+      "artist": "The White"
+    },
+    {
+      "key": "areaArtistIntroDoOrDie2V9",
+      "file": "area-artist-intro-do-or-die-2-v9",
+      "title": "Area FM — Artist Talk: Do or Die Intro 2",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Kemi: The White writes love the way people actually talk about it at home. Listen for the hook in Do or Die by The White and how easily it stays with you. Tobi: Trouble on one side, double love on the other. It is relatable songwriting with real warmth. Here it is.",
+      "durationSec": 19.16,
+      "bytes": 153853,
+      "songKey": "songDoOrDie",
+      "linkType": "intro",
+      "artist": "The White"
+    },
+    {
+      "key": "areaArtistBackDoOrDie1V9",
+      "file": "area-artist-back-do-or-die-1-v9",
+      "title": "Area FM — Artist Talk: Do or Die Back-Announce 1",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Kemi: That was Do or Die by The White. Tobi: What I admire is the humour. He can laugh about being stressed and still sound completely sincere about staying forever.",
+      "durationSec": 13.47,
+      "bytes": 108295,
+      "songKey": "songDoOrDie",
+      "linkType": "back",
+      "artist": "The White"
+    },
+    {
+      "key": "areaArtistBackDoOrDie2V9",
+      "file": "area-artist-back-do-or-die-2-v9",
+      "title": "Area FM — Artist Talk: Do or Die Back-Announce 2",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Tobi: That was Do or Die by The White, and the emotional honesty is what carries it. Kemi: Yes, nothing is hidden. The worry is real, and so is the love. That balance makes the song feel true to everyday relationships.",
+      "durationSec": 17.51,
+      "bytes": 140687,
+      "songKey": "songDoOrDie",
+      "linkType": "back",
+      "artist": "The White"
+    },
+    {
+      "key": "areaArtistCrossTheWhite1V9",
+      "file": "area-artist-cross-the-white-1-v9",
+      "title": "Area FM — Artist Talk: The White, Two Songs 1",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Tobi: Do or Die is not The White's only song with us. Happy Hour lifts the mood and gets the whole community moving. Kemi: And Do or Die slows down for playful, troubled love that still chooses to stay forever. That range is real creativity.",
+      "durationSec": 18.34,
+      "bytes": 147165,
+      "songKey": null,
+      "linkType": null,
+      "artist": "The White"
+    },
+    {
+      "key": "areaArtistCrossTheWhite2V9",
+      "file": "area-artist-cross-the-white-2-v9",
+      "title": "Area FM — Artist Talk: The White, Two Songs 2",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Kemi: What impresses me about The White is the versatility. Happy Hour brings bright energy to any gathering. Tobi: Then Do or Die tells a love story with worry, humour, and a promise to remain. Two different feelings, both written with care.",
+      "durationSec": 18.38,
+      "bytes": 147583,
+      "songKey": null,
+      "linkType": null,
+      "artist": "The White"
+    },
+    {
+      "key": "highlifeArtistIntroDoOrDie1V9",
+      "file": "highlife-artist-intro-do-or-die-1-v9",
+      "title": "Highlife Gold — Artist Talk: Do or Die Intro 1",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Uncle Bayo: Dear listeners, admire the gentle phrasing in Do or Die by The White. Listen for how softly the troubled love is carried, without bitterness. Mama Nkechi: There is worry in the story, yet the romance remains tender. That is thoughtful writing. Please enjoy it.",
+      "durationSec": 19.34,
+      "bytes": 155315,
+      "songKey": "songDoOrDie",
+      "linkType": "intro",
+      "artist": "The White"
+    },
+    {
+      "key": "highlifeArtistIntroDoOrDie2V9",
+      "file": "highlife-artist-intro-do-or-die-2-v9",
+      "title": "Highlife Gold — Artist Talk: Do or Die Intro 2",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Mama Nkechi: Do or Die by The White shows fine songwriting craft. Listen for the arrangement and the space it leaves around the promise to stay forever. Uncle Bayo: Every part serves the feeling. Playful on the surface, devoted underneath. Here it is on Highlife Gold.",
+      "durationSec": 18.73,
+      "bytes": 150300,
+      "songKey": "songDoOrDie",
+      "linkType": "intro",
+      "artist": "The White"
+    },
+    {
+      "key": "highlifeArtistBackDoOrDie1V9",
+      "file": "highlife-artist-back-do-or-die-1-v9",
+      "title": "Highlife Gold — Artist Talk: Do or Die Back-Announce 1",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Mama Nkechi: That was Do or Die by The White. Uncle Bayo: The title idea is handled with such charm. A small wordplay opens into a whole story of love that refuses to leave.",
+      "durationSec": 13.77,
+      "bytes": 110803,
+      "songKey": "songDoOrDie",
+      "linkType": "back",
+      "artist": "The White"
+    },
+    {
+      "key": "highlifeArtistBackDoOrDie2V9",
+      "file": "highlife-artist-back-do-or-die-2-v9",
+      "title": "Highlife Gold — Artist Talk: Do or Die Back-Announce 2",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Uncle Bayo: That was Do or Die by The White. Mama Nkechi: His warmth is the secret. Even while singing about stress, the voice sounds patient, affectionate, and sure of the love.",
+      "durationSec": 13.64,
+      "bytes": 109758,
+      "songKey": "songDoOrDie",
+      "linkType": "back",
+      "artist": "The White"
+    },
+    {
+      "key": "highlifeArtistCrossTheWhite1V9",
+      "file": "highlife-artist-cross-the-white-1-v9",
+      "title": "Highlife Gold — Artist Talk: The White, Two Songs 1",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Uncle Bayo: Consider the versatility of The White. Do or Die is not his only song we treasure; Happy Hour lifts the spirit with bright energy. Mama Nkechi: While Do or Die dwells on playful troubled love, staying forever through the worry. Two crafts, one artist.",
+      "durationSec": 19.38,
+      "bytes": 155524,
+      "songKey": null,
+      "linkType": null,
+      "artist": "The White"
+    },
+    {
+      "key": "highlifeArtistCrossTheWhite2V9",
+      "file": "highlife-artist-cross-the-white-2-v9",
+      "title": "Highlife Gold — Artist Talk: The White, Two Songs 2",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Mama Nkechi: Happy Hour shows how The White can raise the mood of a whole room with a joyful arrangement. Uncle Bayo: And Do or Die shows the romantic craft, humour and devotion held together in one song. Such range deserves admiration.",
+      "durationSec": 17.47,
+      "bytes": 140269,
+      "songKey": null,
+      "linkType": null,
+      "artist": "The White"
+    },
+    {
+      "key": "streetArtistIntroDoOrDie1V9",
+      "file": "street-artist-intro-do-or-die-1-v9",
+      "title": "Street Wave — Artist Talk: Do or Die Intro 1",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "DJ Kolo: City, The White makes troubled love sound confident. Listen for the bold hook in Do or Die by The White, she dey worry me, yet the love is double. Zara: No running away there. He stands by his choice with a smile. Here it is on Street Wave.",
+      "durationSec": 17.55,
+      "bytes": 140896,
+      "songKey": "songDoOrDie",
+      "linkType": "intro",
+      "artist": "The White"
+    },
+    {
+      "key": "streetArtistIntroDoOrDie2V9",
+      "file": "street-artist-intro-do-or-die-2-v9",
+      "title": "Street Wave — Artist Talk: Do or Die Intro 2",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Zara: Do or Die by The White is playful street love talk done right. Listen for the phrasing and the way each line lands with confidence. DJ Kolo: Stress in the story, swagger in the delivery. That combination is pure creative control. Turn it up.",
+      "durationSec": 17.99,
+      "bytes": 144448,
+      "songKey": "songDoOrDie",
+      "linkType": "intro",
+      "artist": "The White"
+    },
+    {
+      "key": "streetArtistBackDoOrDie1V9",
+      "file": "street-artist-back-do-or-die-1-v9",
+      "title": "Street Wave — Artist Talk: Do or Die Back-Announce 1",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Zara: That was Do or Die by The White. DJ Kolo: The humour is the trick. He turns relationship stress into something you can laugh and dance with, without losing the feeling.",
+      "durationSec": 12.6,
+      "bytes": 101399,
+      "songKey": "songDoOrDie",
+      "linkType": "back",
+      "artist": "The White"
+    },
+    {
+      "key": "streetArtistBackDoOrDie2V9",
+      "file": "street-artist-back-do-or-die-2-v9",
+      "title": "Street Wave — Artist Talk: Do or Die Back-Announce 2",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "DJ Kolo: That was Do or Die by The White. Zara: Staying forever is a strong promise, and the delivery makes it sound certain. Emotional honesty with street confidence. Respect.",
+      "durationSec": 14.6,
+      "bytes": 117281,
+      "songKey": "songDoOrDie",
+      "linkType": "back",
+      "artist": "The White"
+    },
+    {
+      "key": "streetArtistCrossTheWhite1V9",
+      "file": "street-artist-cross-the-white-1-v9",
+      "title": "Street Wave — Artist Talk: The White, Two Songs 1",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "DJ Kolo: Respect to The White for the range. Do or Die is not his only song with us, city; Happy Hour lifts the energy of the whole street. Zara: And Do or Die keeps it personal, playful troubled love and a promise to stay forever. Versatility you can hear.",
+      "durationSec": 18.2,
+      "bytes": 146120,
+      "songKey": null,
+      "linkType": null,
+      "artist": "The White"
+    },
+    {
+      "key": "streetArtistCrossTheWhite2V9",
+      "file": "street-artist-cross-the-white-2-v9",
+      "title": "Street Wave — Artist Talk: The White, Two Songs 2",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Zara: Happy Hour proves The White knows how to raise the mood and move a crowd. DJ Kolo: Do or Die proves the songwriting too, worry, humour, and double love in one confident story. That is complete creativity.",
+      "durationSec": 15.9,
+      "bytes": 127730,
+      "songKey": null,
+      "linkType": null,
+      "artist": "The White"
+    }
+  ]
+}

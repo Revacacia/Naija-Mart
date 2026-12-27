@@ -1,0 +1,18 @@
+import { chromium } from 'playwright-core';
+const browser = await chromium.launch({ executablePath:'/home/hatch/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome', args:['--autoplay-policy=no-user-gesture-required','--use-gl=swiftshader'] });
+const page = await browser.newPage({ viewport:{width:1000,height:640} });
+const errors=[]; page.on('pageerror',e=>errors.push(e.message));
+await page.goto('http://localhost:4174/?reset=1');
+await page.waitForFunction(()=>window.__game&&window.__modelsReady,null,{timeout:60000});
+const ev=f=>page.evaluate(f);
+await ev(()=>{const g=window.__game;g.start();g.finishTutorial();g.G.money=900000;g.buyFurniture('checkout');g.setPlacement(6.5,5.2,Math.PI);g.confirmPlacement();g.buyAsset('radio');g.teleport(8,1.6,Math.PI/2);});
+await page.waitForTimeout(2500);
+console.log('area',JSON.stringify(await ev(()=>window.__game.radioInfo())));
+await ev(()=>window.__game.changeRadioChannel(1));
+await page.waitForTimeout(2500);
+console.log('highlife',JSON.stringify(await ev(()=>window.__game.radioInfo())));
+await ev(()=>window.__game.changeRadioChannel(1));
+await page.waitForTimeout(2500);
+console.log('street',JSON.stringify(await ev(()=>window.__game.radioInfo())));
+console.log('errors',errors);
+await browser.close();

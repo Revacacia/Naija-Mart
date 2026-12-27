@@ -1,0 +1,1267 @@
+{
+  "generatedBy": "scripts/generate-radio-v7.py",
+  "note": "72 short timeless segments (24 per station), 64k MP3, late-streamed only. songKey/linkType attach song intro and back-announce segments to the existing real song files; no song audio is embedded in these segments.",
+  "before": {
+    "files": 101,
+    "durationSec": 3598.97,
+    "minutes": 59.98,
+    "bytes": 45993442
+  },
+  "after": {
+    "files": 173,
+    "durationSec": 4554.13,
+    "minutes": 75.9,
+    "bytes": 53654317
+  },
+  "renamedExisting": [
+    {
+      "oldFile": "show-morning-cruise-001-opening",
+      "newFile": "show-morning-cruise-opening"
+    },
+    {
+      "oldFile": "show-morning-cruise-001-gist",
+      "newFile": "show-morning-cruise-gist"
+    },
+    {
+      "oldFile": "show-morning-cruise-001-advert",
+      "newFile": "show-morning-cruise-advert"
+    },
+    {
+      "oldFile": "show-morning-cruise-001-conversation",
+      "newFile": "show-morning-cruise-conversation"
+    },
+    {
+      "oldFile": "show-morning-cruise-001-news",
+      "newFile": "show-morning-cruise-news"
+    },
+    {
+      "oldFile": "show-morning-cruise-001-music",
+      "newFile": "show-morning-cruise-music"
+    },
+    {
+      "oldFile": "show-morning-cruise-001-shoutouts",
+      "newFile": "show-morning-cruise-shoutouts"
+    },
+    {
+      "oldFile": "show-morning-cruise-001-weather-signoff",
+      "newFile": "show-morning-cruise-weather-signoff"
+    }
+  ],
+  "regeneratedExisting": [
+    {
+      "oldFile": "show-morning-cruise-001-opening",
+      "newFile": "show-morning-cruise-opening",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "reason": "timeless welcome wording; renamed with the cruise set"
+    },
+    {
+      "oldFile": "show-morning-cruise-001-weather-signoff",
+      "newFile": "show-morning-cruise-weather-signoff",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "reason": "timeless sign-off wording; renamed with the cruise set"
+    },
+    {
+      "oldFile": "show-street-wave-morning-opening",
+      "newFile": "show-street-wave-morning-opening",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "reason": "timeless welcome wording"
+    },
+    {
+      "oldFile": "show-street-wave-morning-shoutouts-signoff",
+      "newFile": "show-street-wave-morning-shoutouts-signoff",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "reason": "timeless sign-off wording"
+    },
+    {
+      "oldFile": "show-highlife-golden-morning-opening",
+      "newFile": "show-highlife-golden-morning-opening",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "reason": "timeless welcome wording"
+    }
+  ],
+  "segments": [
+    {
+      "key": "areaIntroPassV7",
+      "file": "area-intro-pass-it-round-v7",
+      "title": "Area FM — Pass It Round Intro",
+      "kind": "song-intro",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Tobi: Here is a song about sharing good things with the people around you. Kemi: Please enjoy Pass It Round by Not So Really, here on Area FM, one zero one point five.",
+      "durationSec": 13.55,
+      "bytes": 108922,
+      "songKey": "songPass",
+      "linkType": "intro"
+    },
+    {
+      "key": "areaBackPassV7",
+      "file": "area-back-pass-it-round-v7",
+      "title": "Area FM — Pass It Round Back-Announce",
+      "kind": "song-back",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Kemi: That was Pass It Round by Not So Really. Tobi: A good reminder that kindness travels from person to person. Thank you for listening to Area FM.",
+      "durationSec": 12.34,
+      "bytes": 99309,
+      "songKey": "songPass",
+      "linkType": "back"
+    },
+    {
+      "key": "areaIntroBlessV7",
+      "file": "area-intro-bless-v7",
+      "title": "Area FM — Bless Intro",
+      "kind": "song-intro",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Kemi: This next song is for everyone who is working hard and giving thanks for small progress. Tobi: Here is Bless by Dah Boy, on Area FM.",
+      "durationSec": 11.99,
+      "bytes": 96383,
+      "songKey": "songBless",
+      "linkType": "intro"
+    },
+    {
+      "key": "areaBackBlessV7",
+      "file": "area-back-bless-v7",
+      "title": "Area FM — Bless Back-Announce",
+      "kind": "song-back",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Tobi: You have been listening to Bless by Dah Boy. Kemi: Wherever you are working today, we wish you strength, patience, and a reason to smile.",
+      "durationSec": 11.73,
+      "bytes": 94293,
+      "songKey": "songBless",
+      "linkType": "back"
+    },
+    {
+      "key": "areaIntroMoneyV7",
+      "file": "area-intro-money-v7",
+      "title": "Area FM — Money Intro",
+      "kind": "song-intro",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Tobi: For the shop owners, the traders, and everyone counting the day with care, this one is for you. Kemi: Here is Money by Dah Boy, on Area FM, one zero one point five.",
+      "durationSec": 14.03,
+      "bytes": 112893,
+      "songKey": "songMoney",
+      "linkType": "intro"
+    },
+    {
+      "key": "areaBackMoneyV7",
+      "file": "area-back-money-v7",
+      "title": "Area FM — Money Back-Announce",
+      "kind": "song-back",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Kemi: That was Money by Dah Boy. Tobi: Keep your records clear, treat your customers well, and stay with us for more music on Area FM.",
+      "durationSec": 11.38,
+      "bytes": 91577,
+      "songKey": "songMoney",
+      "linkType": "back"
+    },
+    {
+      "key": "areaIntroHappyV7",
+      "file": "area-intro-happy-hour-v7",
+      "title": "Area FM — Happy Hour Intro",
+      "kind": "song-intro",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Kemi: It is time to lift the mood a little. Put a smile on your face and move with the music. Tobi: Here is Happy Hour by The White, on Area FM.",
+      "durationSec": 11.81,
+      "bytes": 95129,
+      "songKey": "songHappy",
+      "linkType": "intro"
+    },
+    {
+      "key": "areaBackHappyV7",
+      "file": "area-back-happy-hour-v7",
+      "title": "Area FM — Happy Hour Back-Announce",
+      "kind": "song-back",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Tobi: That was Happy Hour by The White. Kemi: We hope it gave you a little energy. More music and friendly conversation are coming up on Area FM.",
+      "durationSec": 11.9,
+      "bytes": 95756,
+      "songKey": "songHappy",
+      "linkType": "back"
+    },
+    {
+      "key": "areaJingleCityV7",
+      "file": "area-jingle-city-day-v7",
+      "title": "Area FM — City Day Jingle",
+      "kind": "jingle",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "morning",
+        "afternoon"
+      ],
+      "transcript": "Announcer: Area FM, one zero one point five! Music, market news, and the voices of your city, all through the day.",
+      "durationSec": 9.69,
+      "bytes": 77993,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "areaJingleNightV7",
+      "file": "area-jingle-gentle-night-v7",
+      "title": "Area FM — Gentle Night Jingle",
+      "kind": "jingle",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "evening",
+        "night"
+      ],
+      "transcript": "Announcer: Area FM at night. Soft music and friendly voices to keep you company, on one zero one point five.",
+      "durationSec": 9.73,
+      "bytes": 78411,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "areaAdvertSpiceV7",
+      "file": "area-advert-pepper-pot-v7",
+      "title": "Area FM — Pepper Pot Spice Advert",
+      "kind": "advert",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Advert announcer: Pepper Pot Spice Mix! One spoon brings warmth and rich flavour to soup, rice, and grilled meat. Pepper Pot Spice Mix. Cook with confidence, and serve with pride.",
+      "durationSec": 12.78,
+      "bytes": 102861,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "areaAdvertUmbrellaV7",
+      "file": "area-advert-coolshade-v7",
+      "title": "Area FM — CoolShade Umbrella Advert",
+      "kind": "advert",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Advert announcer: Rain or sunshine, carry a CoolShade umbrella. It opens quickly, folds neatly, and keeps you comfortable on the road. CoolShade. Ready for every weather.",
+      "durationSec": 12.6,
+      "bytes": 101399,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "areaNewsV7",
+      "file": "area-news-crossing-guards-v7",
+      "title": "Area FM — City News: Crossing Guards",
+      "kind": "news",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "morning",
+        "afternoon"
+      ],
+      "transcript": "News reader: City news. Crossing guards will help children cross safely near busy schools during the morning and afternoon. Drivers are asked to slow down near school gates and to watch for young pedestrians. Kemi: Please take extra care near schools, and allow children enough time to cross the road.",
+      "durationSec": 19.03,
+      "bytes": 152808,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "areaWeatherV7",
+      "file": "area-weather-afternoon-clouds-v7",
+      "title": "Area FM — Weather: Afternoon Clouds",
+      "kind": "weather",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "morning",
+        "afternoon"
+      ],
+      "transcript": "Tobi: Here is the weather. The day will be warm, with clouds gathering later and a chance of light rain in some areas. Kemi: Keep an umbrella nearby, protect goods displayed outside, and drive carefully if the roads become wet.",
+      "durationSec": 16.47,
+      "bytes": 132328,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "areaTrafficV7",
+      "file": "area-traffic-market-road-v7",
+      "title": "Area FM — Traffic: Market Road",
+      "kind": "traffic",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "morning",
+        "evening"
+      ],
+      "transcript": "Kemi: Traffic is moving slowly along the market road, and buses are stopping often near the main bus stop. Tobi: Please be patient, keep the walkways clear, and allow extra time for your journey.",
+      "durationSec": 14.29,
+      "bytes": 114982,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "areaLinkShopMorningV7",
+      "file": "area-link-shop-morning-v7",
+      "title": "Area FM — Opening the Shop Link",
+      "kind": "presenter-link",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "morning"
+      ],
+      "transcript": "Tobi: Good morning to everyone opening a shop, sweeping the front step, and arranging goods on the shelf. Kemi: A clean shop and a friendly greeting can make a customer feel welcome. We wish you a busy and honest day of trade.",
+      "durationSec": 16.73,
+      "bytes": 134417,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "areaLinkEveningHomeV7",
+      "file": "area-link-evening-home-v7",
+      "title": "Area FM — Evening Journey Home Link",
+      "kind": "presenter-link",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "evening"
+      ],
+      "transcript": "Kemi: As the evening comes, many of us are closing the shop, counting the day, and travelling home. Tobi: Travel safely, greet your family warmly, and rest well. Area FM will keep you company on the way.",
+      "durationSec": 15.68,
+      "bytes": 126058,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "areaCallerTraderV7",
+      "file": "area-caller-trader-v7",
+      "title": "Area FM — Caller: Market Trader",
+      "kind": "caller",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "morning",
+        "afternoon"
+      ],
+      "transcript": "Tobi: We have a caller from the market. Please tell us your name and your message. Caller: Good day, Tobi and Kemi. I sell vegetables, and my message is simple. Give correct change, smile at your customers, and they will come back.",
+      "durationSec": 16.81,
+      "bytes": 135044,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "areaTimeMorningV7",
+      "file": "area-time-check-morning-v7",
+      "title": "Area FM — Morning Time Check",
+      "kind": "time-check",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "morning"
+      ],
+      "transcript": "Kemi: It is morning in the city. Children are on their way to school, buses are filling, and shops are opening. Tobi: Wherever you are going, please leave in good time and travel safely with Area FM.",
+      "durationSec": 14.9,
+      "bytes": 119789,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "areaPowerV7",
+      "file": "area-power-nepa-gist-v7",
+      "title": "Area FM — Power and Generator Gist",
+      "kind": "power",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Tobi: When the power goes off, please keep fridge doors closed, charge your phone when you can, and use a lamp with care. Kemi: If you use a generator, keep it outside in fresh air, away from windows, and be kind to neighbours who are trying to rest.",
+      "durationSec": 17.47,
+      "bytes": 140269,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "areaMarketV7",
+      "file": "area-market-prices-gist-v7",
+      "title": "Area FM — Market Prices Gist",
+      "kind": "market",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "morning",
+        "afternoon"
+      ],
+      "transcript": "Kemi: Market prices can move from day to day, so it helps to walk around, compare stalls, and ask questions politely. Tobi: Buy what you need, support honest traders, and remember that a fair price keeps both sides happy.",
+      "durationSec": 16.77,
+      "bytes": 134626,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "areaCommunityV7",
+      "file": "area-community-cleanup-v7",
+      "title": "Area FM — Community Clean-Up",
+      "kind": "community",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "morning",
+        "afternoon"
+      ],
+      "transcript": "Tobi: Neighbours are working together to sweep the street, clear the gutters, and plant flowers near the community hall. Kemi: Small efforts by many hands can make a whole street look bright. Thank you to everyone who helps.",
+      "durationSec": 15.64,
+      "bytes": 125640,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "areaSchoolV7",
+      "file": "area-school-reading-v7",
+      "title": "Area FM — School Reading Message",
+      "kind": "school",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "afternoon",
+        "evening"
+      ],
+      "transcript": "Kemi: A message for students. Read a little every day, finish your homework early, and ask your teacher when you do not understand. Tobi: And parents, please encourage your children and praise their effort. Learning grows with patience.",
+      "durationSec": 17.38,
+      "bytes": 139642,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "areaSportV7",
+      "file": "area-sport-viewing-centre-v7",
+      "title": "Area FM — Sport: Viewing Centre",
+      "kind": "sport",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "afternoon",
+        "evening"
+      ],
+      "transcript": "Tobi: At the viewing centre, supporters are debating the weekend matches in a friendly way. Kemi: Cheer for your team, respect other supporters, and remember that good sport brings people together.",
+      "durationSec": 14.2,
+      "bytes": 114146,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "highlifeIntroPassV7",
+      "file": "highlife-intro-pass-it-round-v7",
+      "title": "Highlife Gold — Pass It Round Intro",
+      "kind": "song-intro",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Uncle Bayo: Dear listeners, here is a song with a kind heart, about passing good things from hand to hand. Mama Nkechi: Please enjoy Pass It Round by Not So Really, here on Highlife Gold, ninety eight point one.",
+      "durationSec": 15.51,
+      "bytes": 124595,
+      "songKey": "songPass",
+      "linkType": "intro"
+    },
+    {
+      "key": "highlifeBackPassV7",
+      "file": "highlife-back-pass-it-round-v7",
+      "title": "Highlife Gold — Pass It Round Back-Announce",
+      "kind": "song-back",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Mama Nkechi: That was Pass It Round by Not So Really. Uncle Bayo: A gentle lesson for every home. Share what you can, and the whole street will feel richer.",
+      "durationSec": 11.86,
+      "bytes": 95338,
+      "songKey": "songPass",
+      "linkType": "back"
+    },
+    {
+      "key": "highlifeIntroBlessV7",
+      "file": "highlife-intro-bless-v7",
+      "title": "Highlife Gold — Bless Intro",
+      "kind": "song-intro",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Mama Nkechi: This song speaks of gratitude, honest work, and remembering the people who raised us. Uncle Bayo: Here is Bless by Dah Boy, on Highlife Gold.",
+      "durationSec": 12.03,
+      "bytes": 96801,
+      "songKey": "songBless",
+      "linkType": "intro"
+    },
+    {
+      "key": "highlifeBackBlessV7",
+      "file": "highlife-back-bless-v7",
+      "title": "Highlife Gold — Bless Back-Announce",
+      "kind": "song-back",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Uncle Bayo: You have been listening to Bless by Dah Boy. Mama Nkechi: May your home be peaceful, and may your work bring you quiet joy.",
+      "durationSec": 10.47,
+      "bytes": 84262,
+      "songKey": "songBless",
+      "linkType": "back"
+    },
+    {
+      "key": "highlifeIntroMoneyV7",
+      "file": "highlife-intro-money-v7",
+      "title": "Highlife Gold — Money Intro",
+      "kind": "song-intro",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Uncle Bayo: Money matters in every home, but wisdom matters even more. Listen to the words of this song. Mama Nkechi: Here is Money by Dah Boy, on Highlife Gold, ninety eight point one.",
+      "durationSec": 13.81,
+      "bytes": 111012,
+      "songKey": "songMoney",
+      "linkType": "intro"
+    },
+    {
+      "key": "highlifeBackMoneyV7",
+      "file": "highlife-back-money-v7",
+      "title": "Highlife Gold — Money Back-Announce",
+      "kind": "song-back",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Mama Nkechi: That was Money by Dah Boy. Uncle Bayo: Spend with care, save a little when you can, and keep family at the centre of every plan.",
+      "durationSec": 11.42,
+      "bytes": 91995,
+      "songKey": "songMoney",
+      "linkType": "back"
+    },
+    {
+      "key": "highlifeIntroHappyV7",
+      "file": "highlife-intro-happy-hour-v7",
+      "title": "Highlife Gold — Happy Hour Intro",
+      "kind": "song-intro",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Mama Nkechi: Now a bright song to lift the spirits and bring a smile to the room. Uncle Bayo: Here is Happy Hour by The White, on Highlife Gold.",
+      "durationSec": 10.9,
+      "bytes": 87815,
+      "songKey": "songHappy",
+      "linkType": "intro"
+    },
+    {
+      "key": "highlifeBackHappyV7",
+      "file": "highlife-back-happy-hour-v7",
+      "title": "Highlife Gold — Happy Hour Back-Announce",
+      "kind": "song-back",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Uncle Bayo: That was Happy Hour by The White. Mama Nkechi: We hope your heart feels lighter. Stay with us for more golden music and warm conversation.",
+      "durationSec": 11.9,
+      "bytes": 95756,
+      "songKey": "songHappy",
+      "linkType": "back"
+    },
+    {
+      "key": "highlifeJingleAfternoonV7",
+      "file": "highlife-jingle-golden-afternoon-v7",
+      "title": "Highlife Gold — Golden Afternoon Jingle",
+      "kind": "jingle",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "afternoon"
+      ],
+      "transcript": "Announcer: Highlife Gold in the afternoon. Golden guitars, warm memories, and music with a story, on ninety eight point one.",
+      "durationSec": 10.21,
+      "bytes": 82173,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "highlifeJingleEveningV7",
+      "file": "highlife-jingle-evening-memories-v7",
+      "title": "Highlife Gold — Evening Memories Jingle",
+      "kind": "jingle",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "evening",
+        "night"
+      ],
+      "transcript": "Announcer: Highlife Gold in the evening. Gentle music for quiet rooms and grateful hearts, on ninety eight point one.",
+      "durationSec": 9.17,
+      "bytes": 73813,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "highlifeAdvertChinChinV7",
+      "file": "highlife-advert-coconut-bay-v7",
+      "title": "Highlife Gold — Coconut Bay Chin Chin Advert",
+      "kind": "advert",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Advert announcer: Coconut Bay Chin Chin! Crisp, golden, and lightly sweet, perfect with tea when family comes to visit. Coconut Bay Chin Chin. Share the taste of home.",
+      "durationSec": 12.43,
+      "bytes": 99936,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "highlifeAdvertFabricV7",
+      "file": "highlife-advert-rainbow-ankara-v7",
+      "title": "Highlife Gold — Rainbow Ankara Advert",
+      "kind": "advert",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Advert announcer: Rainbow Ankara Fabrics! Bright colours and strong cloth for celebrations, church, and everyday elegance. Visit Rainbow Ankara, and dress with pride.",
+      "durationSec": 12.38,
+      "bytes": 99727,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "highlifeNewsV7",
+      "file": "highlife-news-community-hall-v7",
+      "title": "Highlife Gold — City News: Community Hall",
+      "kind": "news",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "morning",
+        "afternoon"
+      ],
+      "transcript": "News reader: City news. Workers are repairing the roof and chairs at the community hall so that meetings, classes, and celebrations can continue in comfort. Mama Nkechi: A well-kept hall serves the whole neighbourhood. Thank you to everyone doing the work.",
+      "durationSec": 16.94,
+      "bytes": 136089,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "highlifeWeatherV7",
+      "file": "highlife-weather-garden-breeze-v7",
+      "title": "Highlife Gold — Weather: Garden Breeze",
+      "kind": "weather",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "morning",
+        "afternoon"
+      ],
+      "transcript": "Uncle Bayo: The weather will be warm and bright, with a gentle breeze later in the day. Mama Nkechi: Water your garden plants early, rest in the shade at midday, and drink enough water.",
+      "durationSec": 13.29,
+      "bytes": 106832,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "highlifeTrafficV7",
+      "file": "highlife-traffic-patience-v7",
+      "title": "Highlife Gold — Traffic: Patience on the Road",
+      "kind": "traffic",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "morning",
+        "evening"
+      ],
+      "transcript": "Mama Nkechi: Traffic is slow near the market, and many older passengers are waiting at the bus stop. Uncle Bayo: Drivers, please be patient, and offer a seat to an older person when you can.",
+      "durationSec": 14.07,
+      "bytes": 113101,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "highlifeLinkRecordsV7",
+      "file": "highlife-link-record-shop-v7",
+      "title": "Highlife Gold — Record Shop Memories Link",
+      "kind": "presenter-link",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "afternoon"
+      ],
+      "transcript": "Uncle Bayo: I still remember the record shop where customers listened quietly and chose their music with care. Mama Nkechi: Those shops taught us patience. A good song deserves time, just like a good friendship.",
+      "durationSec": 15.03,
+      "bytes": 120834,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "highlifeLinkTeaV7",
+      "file": "highlife-link-evening-tea-v7",
+      "title": "Highlife Gold — Evening Tea Link",
+      "kind": "presenter-link",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "evening"
+      ],
+      "transcript": "Mama Nkechi: Evening is a good time for tea, a quiet chair, and a call to an old friend. Uncle Bayo: Keep the music soft, the conversation warm, and the heart grateful. You are listening to Highlife Gold.",
+      "durationSec": 15.07,
+      "bytes": 121252,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "highlifeMessageTeacherV7",
+      "file": "highlife-message-thank-teacher-v7",
+      "title": "Highlife Gold — Listener Message: Thank a Teacher",
+      "kind": "caller",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "morning",
+        "afternoon"
+      ],
+      "transcript": "Mama Nkechi: A listener has sent us a kind message for a former teacher. Caller: Good day, Uncle Bayo and Mama Nkechi. I thank my old teacher for believing in me. Because of her, I learned to read with confidence.",
+      "durationSec": 15.2,
+      "bytes": 122297,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "highlifeTimeAfternoonV7",
+      "file": "highlife-time-check-afternoon-v7",
+      "title": "Highlife Gold — Afternoon Time Check",
+      "kind": "time-check",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "afternoon"
+      ],
+      "transcript": "Uncle Bayo: It is afternoon in the city. Shops are busy, children are returning from school, and the sun is still warm. Mama Nkechi: Take a short rest if you can, and let Highlife Gold keep you company.",
+      "durationSec": 14.34,
+      "bytes": 115191,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "highlifePowerV7",
+      "file": "highlife-power-lamp-gist-v7",
+      "title": "Highlife Gold — Power and Lamp Gist",
+      "kind": "power",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Mama Nkechi: When the light goes off, keep a torch or lamp where you can find it easily, and check on older neighbours. Uncle Bayo: Keep your radio close, save phone battery, and remember that calm voices help the whole house.",
+      "durationSec": 15.6,
+      "bytes": 125431,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "highlifeMarketV7",
+      "file": "highlife-market-basket-v7",
+      "title": "Highlife Gold — Market Basket Gist",
+      "kind": "market",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "morning",
+        "afternoon"
+      ],
+      "transcript": "Uncle Bayo: At the market, greet the traders warmly and choose fresh food with care for your family. Mama Nkechi: Carry a strong basket, compare prices politely, and thank the people who serve you.",
+      "durationSec": 14.38,
+      "bytes": 115609,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "highlifeCommunityV7",
+      "file": "highlife-community-storytelling-v7",
+      "title": "Highlife Gold — Community Storytelling",
+      "kind": "community",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "afternoon",
+        "evening"
+      ],
+      "transcript": "Mama Nkechi: Elders in the neighbourhood are sharing stories with young people at the community hall. Uncle Bayo: When the young listen to the old, the city remembers where it came from.",
+      "durationSec": 12.99,
+      "bytes": 104533,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "highlifeSchoolV7",
+      "file": "highlife-school-grandchildren-v7",
+      "title": "Highlife Gold — School: Reading with Grandchildren",
+      "kind": "school",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "afternoon",
+        "evening"
+      ],
+      "transcript": "Uncle Bayo: Grandparents, reading aloud with your grandchildren is a gift that costs nothing and lasts for years. Mama Nkechi: Ask them questions about the story, praise their effort, and enjoy the time together.",
+      "durationSec": 14.73,
+      "bytes": 118326,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "highlifeSportV7",
+      "file": "highlife-sport-walking-group-v7",
+      "title": "Highlife Gold — Sport: Morning Walking Group",
+      "kind": "sport",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "morning"
+      ],
+      "transcript": "Mama Nkechi: The neighbourhood walking group meets in the cool of the morning for gentle exercise and good conversation. Uncle Bayo: Walk at a comfortable pace, wear good shoes, and look after one another along the way.",
+      "durationSec": 14.81,
+      "bytes": 119162,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "streetIntroPassV7",
+      "file": "street-intro-pass-it-round-v7",
+      "title": "Street Wave — Pass It Round Intro",
+      "kind": "song-intro",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "DJ Kolo: City, this song is about looking out for your people and sharing the good things. Zara: Here is Pass It Round by Not So Really, on Street Wave, one zero five point three.",
+      "durationSec": 13.07,
+      "bytes": 105160,
+      "songKey": "songPass",
+      "linkType": "intro"
+    },
+    {
+      "key": "streetBackPassV7",
+      "file": "street-back-pass-it-round-v7",
+      "title": "Street Wave — Pass It Round Back-Announce",
+      "kind": "song-back",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Zara: That was Pass It Round by Not So Really. DJ Kolo: Pass the kindness round your street today. Stay locked to Street Wave.",
+      "durationSec": 10.07,
+      "bytes": 81128,
+      "songKey": "songPass",
+      "linkType": "back"
+    },
+    {
+      "key": "streetIntroBlessV7",
+      "file": "street-intro-bless-v7",
+      "title": "Street Wave — Bless Intro",
+      "kind": "song-intro",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Zara: For everyone hustling with a clean heart and giving thanks for every small win, this is yours. DJ Kolo: Here is Bless by Dah Boy, on Street Wave.",
+      "durationSec": 11.9,
+      "bytes": 95756,
+      "songKey": "songBless",
+      "linkType": "intro"
+    },
+    {
+      "key": "streetBackBlessV7",
+      "file": "street-back-bless-v7",
+      "title": "Street Wave — Bless Back-Announce",
+      "kind": "song-back",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "DJ Kolo: You just heard Bless by Dah Boy. Zara: Keep working, keep believing, and keep it locked to Street Wave, one zero five point three.",
+      "durationSec": 11.25,
+      "bytes": 90532,
+      "songKey": "songBless",
+      "linkType": "back"
+    },
+    {
+      "key": "streetIntroMoneyV7",
+      "file": "street-intro-money-v7",
+      "title": "Street Wave — Money Intro",
+      "kind": "song-intro",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "DJ Kolo: Barbers, tailors, riders, traders, this song understands the daily hustle. Zara: Here is Money by Dah Boy, on Street Wave.",
+      "durationSec": 11.29,
+      "bytes": 90950,
+      "songKey": "songMoney",
+      "linkType": "intro"
+    },
+    {
+      "key": "streetBackMoneyV7",
+      "file": "street-back-money-v7",
+      "title": "Street Wave — Money Back-Announce",
+      "kind": "song-back",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Zara: That was Money by Dah Boy. DJ Kolo: Chase the goal, respect the process, and stay with us for more music on Street Wave.",
+      "durationSec": 10.42,
+      "bytes": 83844,
+      "songKey": "songMoney",
+      "linkType": "back"
+    },
+    {
+      "key": "streetIntroHappyV7",
+      "file": "street-intro-happy-hour-v7",
+      "title": "Street Wave — Happy Hour Intro",
+      "kind": "song-intro",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Zara: Turn the volume up a little. It is time for a song that lifts the whole street. DJ Kolo: Here is Happy Hour by The White, on Street Wave, one zero five point three.",
+      "durationSec": 12.81,
+      "bytes": 103070,
+      "songKey": "songHappy",
+      "linkType": "intro"
+    },
+    {
+      "key": "streetBackHappyV7",
+      "file": "street-back-happy-hour-v7",
+      "title": "Street Wave — Happy Hour Back-Announce",
+      "kind": "song-back",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "DJ Kolo: That was Happy Hour by The White. Zara: The energy is up and the music keeps coming. Stay locked to Street Wave.",
+      "durationSec": 10.38,
+      "bytes": 83635,
+      "songKey": "songHappy",
+      "linkType": "back"
+    },
+    {
+      "key": "streetJingleAfternoonV7",
+      "file": "street-jingle-afternoon-requests-v7",
+      "title": "Street Wave — Afternoon Requests Jingle",
+      "kind": "jingle",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "afternoon"
+      ],
+      "transcript": "Announcer: Street Wave in the afternoon! Your requests, your shout-outs, and your music, on one zero five point three!",
+      "durationSec": 8.82,
+      "bytes": 71097,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "streetJingleEveningV7",
+      "file": "street-jingle-evening-drive-v7",
+      "title": "Street Wave — Evening Drive Jingle",
+      "kind": "jingle",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "evening"
+      ],
+      "transcript": "Announcer: Street Wave Evening Drive! We ride home with you through the city lights, on one zero five point three!",
+      "durationSec": 8.21,
+      "bytes": 66290,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "streetAdvertClippersV7",
+      "file": "street-advert-freshfade-v7",
+      "title": "Street Wave — FreshFade Clippers Advert",
+      "kind": "advert",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Advert announcer: FreshFade clippers! Sharp, steady, and gentle on the skin, for a clean cut every time. FreshFade. Look sharp, feel confident.",
+      "durationSec": 11.51,
+      "bytes": 92621,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "streetAdvertPhoneV7",
+      "file": "street-advert-quickfix-v7",
+      "title": "Street Wave — QuickFix Phone Advert",
+      "kind": "advert",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Advert announcer: Cracked phone screen? QuickFix repairs screens, batteries, and charging ports while you wait. QuickFix. Your phone, working again.",
+      "durationSec": 10.56,
+      "bytes": 85098,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "streetNewsV7",
+      "file": "street-news-coding-club-v7",
+      "title": "Street Wave — City News: Coding Club",
+      "kind": "news",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "morning",
+        "afternoon"
+      ],
+      "transcript": "News reader: City news. A free coding club for young people will meet at the central library, where students can learn computer skills and build small projects together. Zara: Bring a notebook, bring your questions, and come ready to learn with other young builders.",
+      "durationSec": 17.12,
+      "bytes": 137552,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "streetWeatherV7",
+      "file": "street-weather-hot-afternoon-v7",
+      "title": "Street Wave — Weather: Hot Afternoon",
+      "kind": "weather",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "morning",
+        "afternoon"
+      ],
+      "transcript": "DJ Kolo: The afternoon will be hot and bright, with clouds building later in the day. Zara: Drink water, find shade when you can, and keep an umbrella close in case rain arrives.",
+      "durationSec": 13.29,
+      "bytes": 106832,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "streetTrafficV7",
+      "file": "street-traffic-junction-v7",
+      "title": "Street Wave — Traffic: Busy Junction",
+      "kind": "traffic",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "morning",
+        "evening"
+      ],
+      "transcript": "Zara: Traffic is heavy at the main junction, and riders are moving slowly between the buses. DJ Kolo: Riders and drivers, please be patient, watch for pedestrians, and keep everyone safe.",
+      "durationSec": 14.25,
+      "bytes": 114564,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "streetLinkBarbershopV7",
+      "file": "street-link-barbershop-v7",
+      "title": "Street Wave — Barbershop Link",
+      "kind": "presenter-link",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "afternoon"
+      ],
+      "transcript": "DJ Kolo: In the barbershops this afternoon, the debate is friendly and the music is loud. Zara: Tell us which song your barber plays most, and we may shout out your street on Street Wave.",
+      "durationSec": 13.64,
+      "bytes": 109758,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "streetLinkNightV7",
+      "file": "street-link-city-night-v7",
+      "title": "Street Wave — City Night Link",
+      "kind": "presenter-link",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "night"
+      ],
+      "transcript": "Zara: The stalls are closing, the street lights are on, and the city is settling down for the night. DJ Kolo: Wherever you are, travel safely and keep Street Wave with you until you reach home.",
+      "durationSec": 13.42,
+      "bytes": 107877,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "streetCallerTailorV7",
+      "file": "street-caller-tailor-v7",
+      "title": "Street Wave — Caller: Young Tailor",
+      "kind": "caller",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "morning",
+        "afternoon"
+      ],
+      "transcript": "Zara: We have a caller who runs a small tailoring shop. Please share your message with the city. Caller: Good day, Kolo and Zara. My message to young people is this. Learn a skill, practise every day, and your hands will open doors for you.",
+      "durationSec": 16.55,
+      "bytes": 132955,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "streetTimeEveningV7",
+      "file": "street-time-check-evening-v7",
+      "title": "Street Wave — Evening Time Check",
+      "kind": "time-check",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "evening"
+      ],
+      "transcript": "DJ Kolo: It is evening in the city. Buses are full, shops are closing, and everyone is heading home. Zara: Keep your change ready, hold your bag carefully, and ride home with Street Wave.",
+      "durationSec": 14.16,
+      "bytes": 113937,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "streetPowerV7",
+      "file": "street-power-charge-up-v7",
+      "title": "Street Wave — Power and Charging Gist",
+      "kind": "power",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Zara: When the power goes off, save your phone battery, use a small lamp, and check on your neighbours. DJ Kolo: And if a generator is running late, remember that people nearby are trying to sleep. Be considerate.",
+      "durationSec": 15.03,
+      "bytes": 120834,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "streetTransportV7",
+      "file": "street-transport-bus-queue-v7",
+      "title": "Street Wave — Transport: Bus Queue",
+      "kind": "transport",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "morning",
+        "evening"
+      ],
+      "transcript": "DJ Kolo: At the bus stop, please queue in order, let older passengers board safely, and keep your fare ready. Zara: A little patience at the bus stop makes the journey easier for everyone.",
+      "durationSec": 13.68,
+      "bytes": 109967,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "streetCommunityV7",
+      "file": "street-community-court-v7",
+      "title": "Street Wave — Community Court Clean-Up",
+      "kind": "community",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "morning",
+        "afternoon"
+      ],
+      "transcript": "Zara: Young people are cleaning the community court and repainting the lines for games and dance practice. DJ Kolo: When we care for shared spaces, the whole street wins. Thank you to everyone helping.",
+      "durationSec": 14.16,
+      "bytes": 113937,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "streetSchoolV7",
+      "file": "street-school-study-group-v7",
+      "title": "Street Wave — School: Study Group",
+      "kind": "school",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "afternoon",
+        "evening"
+      ],
+      "transcript": "DJ Kolo: Students, a small study group can help you understand hard topics and stay focused before examinations. Zara: Teach one another, rest your mind, and believe in the work you have done.",
+      "durationSec": 14.16,
+      "bytes": 113937,
+      "songKey": null,
+      "linkType": null
+    },
+    {
+      "key": "streetSportV7",
+      "file": "street-sport-street-football-v7",
+      "title": "Street Wave — Sport: Street Football",
+      "kind": "sport",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "afternoon",
+        "evening"
+      ],
+      "transcript": "Zara: Street football brings neighbours together, with friendly rivalry and plenty of laughter. DJ Kolo: Play hard, play fair, and shake hands when the game is done. That is the Street Wave way.",
+      "durationSec": 13.25,
+      "bytes": 106623,
+      "songKey": null,
+      "linkType": null
+    }
+  ]
+}

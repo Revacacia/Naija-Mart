@@ -1,0 +1,341 @@
+{
+  "generatedBy": "scripts/generate-radio-v11.py",
+  "note": "18 artist-talk segments (6 per station), 64k MP3, late-streamed only. Presenters praise the creativity and romantic feel heard in Burst Brain by NUL (love that bursts the brain, calms the storm, brings peace and tribe, and promises no retreat and no surrender). Burst Brain is a separate song from NUL's 4U, which is already in the game; cross-song links connect the two, compliment NUL's versatility and creativity, and note that Burst Brain is not NUL's only song here. Presenters pronounce the other title as Four You in speech; transcripts and titles show 4U. No biographies, awards, locations or personal facts are invented, and no song audio is embedded. songKey/linkType attach intro and back-announce segments to the song file; cross-song segments have songKey and linkType null.",
+  "totals": {
+    "count": 18,
+    "minutes": 5.43,
+    "bytes": 2619298,
+    "perStation": {
+      "Area FM 101.5": {
+        "count": 6,
+        "minutes": 1.89,
+        "bytes": 909949
+      },
+      "Highlife Gold 98.1": {
+        "count": 6,
+        "minutes": 1.85,
+        "bytes": 891768
+      },
+      "Street Wave 105.3": {
+        "count": 6,
+        "minutes": 1.7,
+        "bytes": 817581
+      }
+    },
+    "perKind": {
+      "artist-talk": {
+        "count": 18,
+        "minutes": 5.43,
+        "bytes": 2619298
+      }
+    }
+  },
+  "segments": [
+    {
+      "key": "areaArtistIntroBurstBrain1V11",
+      "file": "area-artist-intro-burst-brain-1-v11",
+      "title": "Area FM — Artist Talk: Burst Brain Intro 1",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Tobi: Some love does not knock quietly, it takes over your thoughts. Listen for the hook in Burst Brain by NUL, where love is so strong it seems to burst the brain. Kemi: Then comes the calm after the storm, peace, and finding your tribe. Strong feeling, gently held. Here it is on Area FM.",
+      "durationSec": 22.68,
+      "bytes": 182065,
+      "songKey": "songBurstBrain",
+      "linkType": "intro",
+      "artist": "NUL"
+    },
+    {
+      "key": "areaArtistIntroBurstBrain2V11",
+      "file": "area-artist-intro-burst-brain-2-v11",
+      "title": "Area FM — Artist Talk: Burst Brain Intro 2",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Kemi: NUL sings devotion like a promise neighbours can understand. Listen for the phrasing in Burst Brain by NUL, especially the vow of no retreat and no surrender. Tobi: It is not love running away when things get hard. It stays, it protects, it chooses peace. Here it is.",
+      "durationSec": 20.6,
+      "bytes": 165346,
+      "songKey": "songBurstBrain",
+      "linkType": "intro",
+      "artist": "NUL"
+    },
+    {
+      "key": "areaArtistBackBurstBrain1V11",
+      "file": "area-artist-back-burst-brain-1-v11",
+      "title": "Area FM — Artist Talk: Burst Brain Back-Announce 1",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Kemi: That was Burst Brain by NUL. Tobi: What stays with me is the emotional effect. One moment love overwhelms the mind, the next it brings calm like a storm settling.",
+      "durationSec": 14.16,
+      "bytes": 113937,
+      "songKey": "songBurstBrain",
+      "linkType": "back",
+      "artist": "NUL"
+    },
+    {
+      "key": "areaArtistBackBurstBrain2V11",
+      "file": "area-artist-back-burst-brain-2-v11",
+      "title": "Area FM — Artist Talk: Burst Brain Back-Announce 2",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Tobi: That was Burst Brain by NUL, and the voice carries real tenderness. Kemi: Yes, peace and tribe make the romance feel like home, not just excitement. That warmth is beautifully written.",
+      "durationSec": 15.16,
+      "bytes": 121879,
+      "songKey": "songBurstBrain",
+      "linkType": "back",
+      "artist": "NUL"
+    },
+    {
+      "key": "areaArtistCrossBurstBrain4U1V11",
+      "file": "area-artist-cross-burst-brain-4u-1-v11",
+      "title": "Area FM — Artist Talk: Burst Brain and 4U Link 1",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Tobi: Burst Brain is not the only song by NUL you will hear here. 4U gives us the smile and the melody, with a heart ready to follow anywhere. Kemi: One song calms the storm, the other carries fire and flame. That versatility shows a creative romantic writer.",
+      "durationSec": 20.16,
+      "bytes": 161794,
+      "songKey": null,
+      "linkType": null,
+      "artist": "NUL"
+    },
+    {
+      "key": "areaArtistCrossBurstBrain4U2V11",
+      "file": "area-artist-cross-burst-brain-4u-2-v11",
+      "title": "Area FM — Artist Talk: Burst Brain and 4U Link 2",
+      "kind": "artist-talk",
+      "channel": 0,
+      "station": "Area FM 101.5",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Kemi: Listen to NUL across both songs and the range is clear. 4U promises forever with fire in the heart. Tobi: Burst Brain answers with peace, tribe, and no surrender. Burst Brain is not NUL's only song here, and both sides of that creative devotion belong on Area FM.",
+      "durationSec": 20.55,
+      "bytes": 164928,
+      "songKey": null,
+      "linkType": null,
+      "artist": "NUL"
+    },
+    {
+      "key": "highlifeArtistIntroBurstBrain1V11",
+      "file": "highlife-artist-intro-burst-brain-1-v11",
+      "title": "Highlife Gold — Artist Talk: Burst Brain Intro 1",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Uncle Bayo: Dear listeners, admire the calm-storm imagery in Burst Brain by NUL. Listen for how the arrangement leaves room for love to overwhelm, then settle into peace. Mama Nkechi: There is devotion without noise, a tribe found and a promise kept. That is thoughtful romantic writing. Please enjoy it.",
+      "durationSec": 21.81,
+      "bytes": 175168,
+      "songKey": "songBurstBrain",
+      "linkType": "intro",
+      "artist": "NUL"
+    },
+    {
+      "key": "highlifeArtistIntroBurstBrain2V11",
+      "file": "highlife-artist-intro-burst-brain-2-v11",
+      "title": "Highlife Gold — Artist Talk: Burst Brain Intro 2",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Mama Nkechi: Burst Brain by NUL shows fine control of feeling. Listen for the voice as it moves from love bursting the brain to peace that steadies the heart. Uncle Bayo: No retreat, no surrender, yet never harsh. The tenderness inside that resolve is the craft. Here it is on Highlife Gold.",
+      "durationSec": 21.12,
+      "bytes": 169526,
+      "songKey": "songBurstBrain",
+      "linkType": "intro",
+      "artist": "NUL"
+    },
+    {
+      "key": "highlifeArtistBackBurstBrain1V11",
+      "file": "highlife-artist-back-burst-brain-1-v11",
+      "title": "Highlife Gold — Artist Talk: Burst Brain Back-Announce 1",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Mama Nkechi: That was Burst Brain by NUL. Uncle Bayo: The title idea is handled with charm. A playful burst of feeling becomes a serious promise to remain through every storm.",
+      "durationSec": 13.77,
+      "bytes": 110803,
+      "songKey": "songBurstBrain",
+      "linkType": "back",
+      "artist": "NUL"
+    },
+    {
+      "key": "highlifeArtistBackBurstBrain2V11",
+      "file": "highlife-artist-back-burst-brain-2-v11",
+      "title": "Highlife Gold — Artist Talk: Burst Brain Back-Announce 2",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Uncle Bayo: That was Burst Brain by NUL. Mama Nkechi: I admire the phrasing most. Peace and tribe are sung like belonging, so the romance feels mature, warm, and deeply human.",
+      "durationSec": 14.94,
+      "bytes": 120207,
+      "songKey": "songBurstBrain",
+      "linkType": "back",
+      "artist": "NUL"
+    },
+    {
+      "key": "highlifeArtistCrossBurstBrain4U1V11",
+      "file": "highlife-artist-cross-burst-brain-4u-1-v11",
+      "title": "Highlife Gold — Artist Talk: Burst Brain and 4U Link 1",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Uncle Bayo: Burst Brain is not the only song by NUL on our radio. 4U offers a smile, a melody, and a flame kept burning forever. Mama Nkechi: One brings calm after the storm, the other follows the heart anywhere. Such versatility deserves appreciation.",
+      "durationSec": 18.81,
+      "bytes": 151136,
+      "songKey": null,
+      "linkType": null,
+      "artist": "NUL"
+    },
+    {
+      "key": "highlifeArtistCrossBurstBrain4U2V11",
+      "file": "highlife-artist-cross-burst-brain-4u-2-v11",
+      "title": "Highlife Gold — Artist Talk: Burst Brain and 4U Link 2",
+      "kind": "artist-talk",
+      "channel": 1,
+      "station": "Highlife Gold 98.1",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Mama Nkechi: Consider NUL's creativity across both love songs. 4U gives the heart openly, with fire and a promise of forever. Uncle Bayo: Burst Brain deepens that promise with peace, tribe, and no surrender. It is not NUL's only song here, and together they enrich Highlife Gold.",
+      "durationSec": 20.55,
+      "bytes": 164928,
+      "songKey": null,
+      "linkType": null,
+      "artist": "NUL"
+    },
+    {
+      "key": "streetArtistIntroBurstBrain1V11",
+      "file": "street-artist-intro-burst-brain-1-v11",
+      "title": "Street Wave — Artist Talk: Burst Brain Intro 1",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "DJ Kolo: City, NUL makes devotion sound bold. Listen for the hook in Burst Brain by NUL, love so strong it bursts the brain, then calms the storm. Zara: Peace, tribe, no retreat, no surrender. Soft heart, strong promise. Here it is on Street Wave.",
+      "durationSec": 19.07,
+      "bytes": 153226,
+      "songKey": "songBurstBrain",
+      "linkType": "intro",
+      "artist": "NUL"
+    },
+    {
+      "key": "streetArtistIntroBurstBrain2V11",
+      "file": "street-artist-intro-burst-brain-2-v11",
+      "title": "Street Wave — Artist Talk: Burst Brain Intro 2",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Zara: Burst Brain by NUL is romantic talk with confidence. Listen for the emotional effect as overwhelming love turns into peace and belonging. DJ Kolo: The phrasing is clean, the promise is direct, and the feeling lands. Turn it up.",
+      "durationSec": 17.38,
+      "bytes": 139642,
+      "songKey": "songBurstBrain",
+      "linkType": "intro",
+      "artist": "NUL"
+    },
+    {
+      "key": "streetArtistBackBurstBrain1V11",
+      "file": "street-artist-back-burst-brain-1-v11",
+      "title": "Street Wave — Artist Talk: Burst Brain Back-Announce 1",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Zara: That was Burst Brain by NUL. DJ Kolo: The calm-storm image is the trick. Love shakes your thoughts, then steadies you. Simple, memorable, and full of heart.",
+      "durationSec": 13.12,
+      "bytes": 105578,
+      "songKey": "songBurstBrain",
+      "linkType": "back",
+      "artist": "NUL"
+    },
+    {
+      "key": "streetArtistBackBurstBrain2V11",
+      "file": "street-artist-back-burst-brain-2-v11",
+      "title": "Street Wave — Artist Talk: Burst Brain Back-Announce 2",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "DJ Kolo: That was Burst Brain by NUL. Zara: No retreat and no surrender could sound hard, but the voice keeps it tender. That balance is creative control. Respect.",
+      "durationSec": 13.86,
+      "bytes": 111430,
+      "songKey": "songBurstBrain",
+      "linkType": "back",
+      "artist": "NUL"
+    },
+    {
+      "key": "streetArtistCrossBurstBrain4U1V11",
+      "file": "street-artist-cross-burst-brain-4u-1-v11",
+      "title": "Street Wave — Artist Talk: Burst Brain and 4U Link 1",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "DJ Kolo: Respect to NUL for the range. Burst Brain is not the only NUL song here, because 4U brings the smile, melody, fire, and flame. Zara: One calms the storm, the other follows anywhere forever. Two promises, one versatile romantic writer.",
+      "durationSec": 18.47,
+      "bytes": 148210,
+      "songKey": null,
+      "linkType": null,
+      "artist": "NUL"
+    },
+    {
+      "key": "streetArtistCrossBurstBrain4U2V11",
+      "file": "street-artist-cross-burst-brain-4u-2-v11",
+      "title": "Street Wave — Artist Talk: Burst Brain and 4U Link 2",
+      "kind": "artist-talk",
+      "channel": 2,
+      "station": "Street Wave 105.3",
+      "dayparts": [
+        "all"
+      ],
+      "transcript": "Zara: 4U by NUL proves a heart can speak plainly and still sound powerful, forever with no hesitation. DJ Kolo: Burst Brain proves the other side, peace, tribe, and no surrender. It is not NUL's only song on Street Wave, and that versatility is complete creativity.",
+      "durationSec": 19.86,
+      "bytes": 159495,
+      "songKey": null,
+      "linkType": null,
+      "artist": "NUL"
+    }
+  ]
+}

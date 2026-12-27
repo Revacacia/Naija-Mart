@@ -1,0 +1,10 @@
+Product models: CC0 1.0 Universal (public domain, commercial use, no attribution required).
+Sources checked 2026-12-23: Mint catalog https://mint.gg/free-3d-models/catalog.json
+(chip bag, stand-up pouch, bread loaf, steel tin, milk carton) and Poly Haven
+https://polyhaven.com/license (cement_bag sack shape, croissant).
+Labels are original fictional artwork generated for Naija Mart; no real trademarks.
+Licence-line models checked 2026-12-25: Mint CC0 backpack, handbag, tote bag,
+teddy bear, toy car, earbuds case, lotion bottle, shampoo bottle (optimized
+locally, lazy-loaded). Hangtags/packaging are original fictional artwork.
+Staff humans: Microsoft Rocketbox Female_Adult_07 + Male_Adult_05, MIT
+license, optimized locally; distinct from customer avatars.

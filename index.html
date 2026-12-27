@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b3d24">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>NAIJA MART — Supermarket Simulator</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b3d24'/><text x='50' y='68' font-size='52' font-weight='900' fill='%23facc15' text-anchor='middle' font-family='sans-serif'>N</text></svg>">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<div id="app"></div>
+<div id="dark-overlay"></div>
+<div id="travel-fade" aria-hidden="true"><span id="travel-label">🚪</span></div>
+<div id="crosshair" class="hidden"></div>
+
+<!-- HUD top bar (reference style, compact) -->
+<div id="hud" class="hidden">
+  <div id="hud-left">
+    <button id="btn-sound" class="icon-btn" title="Sound on — tap to mute" aria-pressed="false">♪</button>
+    <button id="btn-rotate" class="rotate-btn icon-btn" title="Auto-rotate off — tap to turn landscape itself" aria-label="Auto-rotate">⟳</button>
+    <button id="btn-cart" class="icon-btn" title="Build / order">▦</button>
+    <div id="day-chip" title="Day and time"><span id="day-name">D1</span><span id="clock">08:00 AM</span></div>
+  </div>
+  <div id="hud-right">
+    <div id="level-chip"><span id="level-text">Store<br>level 1</span><div id="level-bar-wrap"><div id="level-bar"></div></div></div>
+    <div id="energy-chip">⚡ <span id="energy">0</span></div>
+    <div id="fuel-chip">⛽ <span id="fuel">no gen</span></div>
+    <div id="clean-chip" title="Shop cleanliness — pick trash, sweep dust, mop water, wipe freezer glass">🧹 100%</div>
+    <div id="money-chip" title="Cash at hand"><span id="money-label">CASH</span><span id="money-amount">₦70,000</span></div>
+  </div>
+  <div id="hud-actions">
+    <button id="btn-menu" class="hud-btn menu-btn" title="More actions" aria-expanded="false">☰</button>
+    <button id="btn-build" class="hud-btn secondary">BUILD</button>
+    <button id="btn-order" class="hud-btn secondary">ORDER</button>
+    <button id="btn-prices" class="hud-btn secondary">PRICES</button>
+    <button id="btn-staff" class="hud-btn secondary" title="Hire / assign / pay staff">STAFF</button>
+    <button id="btn-lights" class="hud-btn secondary" title="Master + zone light switches">LIGHTS</button>
+    <button id="btn-life" class="hud-btn secondary" title="Regulars, weather, supplier, marketing, house, reviews, save">LIFE</button>
+    <button id="btn-loan" class="hud-btn secondary hidden">LOAN</button>
+    <button id="btn-open" class="hud-btn open-btn">OPEN</button>
+    <button id="btn-endday" class="hud-btn secondary hidden">END</button>
+  </div>
+  <div id="home-status" class="hidden" title="Energy, hunger and freshness"></div>
+  <div id="carrying" class="hidden"></div>
+  <div id="radio-chip" class="hidden">
+    <button id="radio-channel" title="Tap to change channel">📻 Area FM</button>
+    <button id="radio-vol" title="Radio volume">♪ 85%</button>
+  </div>
+  <div id="objective" class="hidden"><div id="objective-title">Objective</div><div id="objective-text"></div><div id="objective-list"></div></div>
+  <div id="closed-hint" class="hidden">⚠ <b>Store is closed — time dey move slow.</b><br>Prep well: build, stock shelves, then OPEN to sell.</div>
+  <div id="target-chip">Target ₦0 / ₦15,000</div>
+  <button id="life-chip" title="Today weather/event + reviews — tap for Life panel">☀️ ⭐—</button>
+</div>
+
+<div id="tutorial" class="hidden"><div id="tutorial-head"><span id="tutorial-title">Welcome</span><span id="tutorial-step">1/9</span></div><div id="tutorial-text"></div><div id="tutorial-actions"><button id="tutorial-skip">SKIP</button><button id="tutorial-next">NEXT →</button></div></div>
+<div id="toasts"></div>
+<div id="checkout-alert" class="hidden" role="status"></div>
+<div id="nepa-alert" class="hidden" role="alert">
+  <span id="nepa-alert-text">💡 NEPA don come back — gen still dey run</span>
+  <button id="nepa-gen-off">⚡ GEN OFF</button>
+  <button id="nepa-alert-dismiss" aria-label="Dismiss NEPA alert">✕</button>
+</div>
+<div id="closing-guide" class="hidden"><div id="closing-guide-head"><button id="closing-guide-toggle" aria-expanded="false">🌙 NEXT STEP ▾</button><button id="closing-guide-skip">SKIP GUIDE</button></div><div id="closing-guide-now"></div><div id="closing-guide-steps"></div><div id="closing-guide-note">🟡 Yellow marker = where to go next. 🔑 Key for hand = padlock key. Your choice always — skip or do am your way, consequence na yours.</div></div>
+<div id="guide-marker" class="hidden"></div>
+<button id="bike-chip" class="hidden" title="Ring bicycle bell">🚲 0 km/h · 🔔 BELL</button>
+<div id="prompt" class="hidden"></div>
+<div id="bubbles"></div>
+
+<!-- Panels -->
+<div id="panel" class="hidden">
+  <div id="panel-head"><span id="panel-title">Build</span><button id="panel-close" aria-label="Close panel" style="width:auto;padding:0 14px;height:38px;font-size:16px">✕ CLOSE</button></div>
+  <div id="panel-tabs">
+    <button data-tab="build">🔨 Build</button>
+    <button data-tab="order">📦 Order</button>
+    <button data-tab="prices">🏷 Prices</button>
+    <button data-tab="staff">👥 Staff</button>
+    <button data-tab="goals">🎯 Goals</button>
+    <button data-tab="lights">💡 Lights</button>
+    <button data-tab="life">🌟 Life</button>
+  </div>
+  <div id="panel-body"></div>
+</div>
+
+<!-- Wardrobe outfit choices -->
+<div id="wardrobe-panel" class="hidden" role="dialog" aria-label="Wardrobe outfit choices">
+  <div id="wardrobe-card">
+    <div id="wardrobe-title">👕 Wardrobe open</div>
+    <div id="wardrobe-sub">Choose outfit — doors and clothes dey show</div>
+    <div id="wardrobe-options"></div>
+    <button id="wardrobe-close">Close wardrobe</button>
+  </div>
+</div>
+
+<!-- Loan shark -->
+<div id="loan" class="hidden">
+  <div id="loan-card">
+    <div id="loan-title">🦈 Quick Loan!</div>
+    <div id="loan-body"></div>
+    <div id="loan-actions"></div>
+  </div>
+</div>
+
+<!-- Checkout payment / give-change -->
+<div id="pay" class="hidden">
+  <div id="pay-card">
+    <div id="pay-title">💵 Cash payment</div>
+    <div id="pay-items"></div>
+    <div id="pay-rows"></div>
+    <div id="pay-denoms"></div>
+    <div id="pay-actions">
+      <button id="pay-undo" aria-label="Undo">↩</button>
+      <button id="pay-clear">C</button>
+      <button id="pay-ok">OK</button>
+      <button id="pay-later">LATER</button>
+    </div>
+    <div id="pay-msg"></div>
+  </div>
+</div>
+
+<!-- Placement controls -->
+<div id="place-bar" class="hidden">
+  <span id="place-text">Place shelf</span>
+  <button id="place-next">↻ ROTATE</button>
+  <button id="place-confirm">✓ PLACE</button>
+  <button id="place-cancel">✕</button>
+</div>
+
+<!-- Long-press furniture move menu -->
+<div id="hold-ring" class="hidden" aria-hidden="true"><span>↔</span></div>
+<div id="furniture-menu" class="hidden" role="menu" aria-label="Furniture move menu">
+  <div id="furniture-menu-title">Shelf</div>
+  <div id="furniture-menu-sub">Stock rows go stay</div>
+  <button id="furniture-menu-move">↔ MOVE / REARRANGE</button>
+  <button id="furniture-menu-cancel">✕ Cancel</button>
+</div>
+
+<!-- Touch controls -->
+<div id="joystick"><div id="joystick-knob"></div></div>
+<button id="btn-interact" aria-label="Interact">USE</button>
+<button id="btn-sprint" aria-label="Sprint">RUN</button>
+<button id="btn-gen" class="hidden">⚡ GEN</button>
+<button id="btn-drop" class="hidden">📦 DROP</button>
+<button id="btn-exit-lock" class="hidden">🔓 EXIT LOCK</button>
+
+<!-- Title -->
+<div id="title">
+  <div id="title-card">
+    <div id="title-sign">NAIJA MART</div>
+    <div id="title-sub">SUPERMARKET SIMULATOR</div>
+    <p id="title-tag">Your store starts <b>empty</b>. Buy the terminal, place furniture, stock up, set prices, flip <b>OPEN</b>. Your choice always — every choice get consequence.</p>
+    <div id="howto">
+      <div><b>🧾 Terminal first</b><span>Buy terminal, then shelf/fridge/crate. Walk + ROTATE to place anywhere. Long-press furniture to move am.</span></div>
+      <div><b>📦 Stock rows</b><span>Truck delivers outside in under 1 minute. Carry boxes in, stock 3 rows x 10, mix products row by row.</span></div>
+      <div><b>🏷 Price</b><span>Fair prices sell. Too high and customers go vex comot</span></div>
+    </div>
+    <details id="howto-more"><summary>How to play — checkout, staff, city, gen + controls</summary><div id="howto-extra">
+      <div><b>🧾 Checkout</b><span>Customer puts purchases on conveyor themselves. Low counter/handheld scanner no block face. Customer checkout na notification, no force: finish shelf/stocking/cleaning first if you like — patience go drain and sale fit loss. For terminal, tap each product to scan into Naija Mart carrier bag, collect payment; walk away anytime. Cash notes start ₦10 — no coins</span></div>
+      <div><b>👥 Staff</b><span>Hire cashier, stocker, cleaner, security — assign role + shift, dem go work real: scan, stock, clean, catch thief. Wages due at shift end; work alongside dem or leave shop for their hands</span></div>
+      <div><b>🏗 City dey grow</b><span>Workers build across the street over days — new house = more customers, but competitor fit open too 😩</span></div>
+      <div><b>⚡ Gen + fuel</b><span>NEPA random every day: steady, short, long, multiple or flicker. Generator no free; truck delivers am in crate — set up anywhere, move anytime; fuel burns while gen runs</span></div>
+    </div></details>
+    <button id="btn-play">▶ &nbsp;ENTER STORE</button>
+    <button id="btn-rotate-title" class="rotate-btn" title="Auto-rotate: game turns landscape itself">⟳ AUTO-ROTATE OFF</button>
+    <div id="title-rotate-note">Play vertical or horizontal — either way works. Turn AUTO-ROTATE on and the game go turn landscape itself.</div>
+    <details id="title-controls-wrap"><summary>Controls</summary><div id="title-controls">First-person, hand only: WASD move · mouse drag look · Shift sprint · centre dot focus + E interact · walk into boxes to nudge/kick them · X drop box · F / long-press hold furniture to rearrange · R rotate · G generator · tap computer/items at checkout<br>Phone: joystick move · drag right side to look · centre dot picks what ✋ acts on · big ✋ button · DROP button · long-press hold shelf/furniture to move (or MOVE in BUILD) · tap computer/items</div></details>
+    <div id="loading">Loading shop…</div>
+  </div>
+</div>
+
+<!-- Day summary -->
+<div id="summary" class="hidden">
+  <div id="summary-card">
+    <h2 id="summary-title">Day 1 done!</h2>
+    <div id="summary-rows"></div>
+    <button id="btn-nextday">START NEXT DAY →</button>
+  </div>
+</div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
