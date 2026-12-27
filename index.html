@@ -35,12 +35,14 @@
     <div id="money-chip" title="Cash at hand"><span id="money-label">CASH</span><span id="money-amount">₦70,000</span></div>
   </div>
   <div id="hud-actions">
-    <button id="btn-menu" class="hud-btn menu-btn" title="More actions" aria-expanded="false">☰</button>
-    <button id="btn-build" class="hud-btn secondary">BUILD</button>
+    <button id="btn-menu" class="hud-btn menu-btn" title="Phone — Build, Order, Pay, Lights, Life, End" aria-label="Open phone" aria-expanded="false">📱</button>
+    <button id="btn-build" class="hud-btn secondary ctx-hidden">BUILD</button>
     <button id="btn-order" class="hud-btn secondary">ORDER</button>
     <button id="btn-prices" class="hud-btn secondary">PRICES</button>
     <button id="btn-staff" class="hud-btn secondary" title="Hire / assign / pay staff">STAFF</button>
+    <button id="btn-expansion" class="hud-btn secondary" title="Expansion / superstore progress">EXPANSION</button>
     <button id="btn-lights" class="hud-btn secondary" title="Master + zone light switches">LIGHTS</button>
+    <button id="btn-radio" class="hud-btn secondary" title="Radio remote — tap change channel, hold idea: on/off in Life">RADIO</button>
     <button id="btn-life" class="hud-btn secondary" title="Regulars, weather, supplier, marketing, house, reviews, save">LIFE</button>
     <button id="btn-loan" class="hud-btn secondary hidden">LOAN</button>
     <button id="btn-open" class="hud-btn open-btn">OPEN</button>
@@ -97,6 +99,16 @@
   </div>
 </div>
 
+<!-- Bicycle buy/rent choice -->
+<div id="bike-choice" class="hidden" role="dialog" aria-label="Bicycle buy or rent">
+  <div id="bike-card">
+    <div id="bike-title">🚲 Bicycle — your choice</div>
+    <div id="bike-body">Buy your own once, or rent for today only.</div>
+    <button id="bike-buy">💰 BUY OWN — ₦15,000</button>
+    <button id="bike-rent">🕐 RENT TODAY — ₦1,500/day</button>
+    <button id="bike-cancel">✕ Not now</button>
+  </div>
+</div>
 <!-- Loan shark -->
 <div id="loan" class="hidden">
   <div id="loan-card">
@@ -137,6 +149,7 @@
   <div id="furniture-menu-title">Shelf</div>
   <div id="furniture-menu-sub">Stock rows go stay</div>
   <button id="furniture-menu-move">↔ MOVE / REARRANGE</button>
+  <button id="furniture-menu-sell">💸 SELL (50% back)</button>
   <button id="furniture-menu-cancel">✕ Cancel</button>
 </div>
 

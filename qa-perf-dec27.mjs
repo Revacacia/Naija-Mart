@@ -1,0 +1,33 @@
+import { chromium } from 'playwright-core';
+const exe='/home/hatch/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome';
+const browser=await chromium.launch({executablePath:exe,args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']});
+let pass=0,fail=0;const errors=[];
+const check=(n,ok,x='')=>{console.log(`${ok?'PASS':'FAIL'} ${n} ${x}`);ok?pass++:fail++;if(!ok)process.exitCode=1;};
+const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+const page=await ctx.newPage();
+page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+page.on('pageerror',e=>errors.push(String(e)));
+const ev=(fn,arg)=>page.evaluate(fn,arg);
+await page.goto('http://localhost:5173/?reset=1',{waitUntil:'domcontentloaded'});
+await page.waitForFunction(()=>window.__game?.state().modelsReady,null,{timeout:240000});
+await ev(()=>{const g=window.__game;g.start();g.finishTutorial?.();g.setHour(10);g.teleport(0,5,0);});
+await page.waitForTimeout(4000);
+let perf=await ev(()=>window.__game.perfState());
+console.log('PERF',JSON.stringify(perf));
+check('perf stats exposed',perf.calls>0&&perf.tris>0,JSON.stringify(perf));
+for(const lvl of [4,2,0]){
+  await ev((l)=>window.__game.applyQuality(l),lvl);
+  await page.waitForTimeout(900);
+  perf=await ev(()=>window.__game.perfState());
+  console.log('LEVEL',lvl,JSON.stringify(perf));
+  check('quality level '+lvl+' applied/adapting',perf.qualityLevel>=lvl);
+}
+check('rain scales with level',perf.rainMul>=0.5);
+await ev(()=>window.__game.applyQuality(4));await page.waitForTimeout(600);
+perf=await ev(()=>window.__game.perfState());
+check('L4 lean',perf.pixelRatio<=0.72&&perf.shadow===0&&perf.rainMul<0.25&&perf.cameraFar<=56,JSON.stringify(perf));
+await page.screenshot({path:'screenshots/perf-l4-portrait.png'});
+console.log(`RESULT ${pass} PASS ${fail} FAIL`);
+console.log('ERRORS',errors.length,errors.slice(0,5).join(' | '));
+check('zero console errors',errors.length===0);
+await browser.close();

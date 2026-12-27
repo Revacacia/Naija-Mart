@@ -617,7 +617,7 @@ function save() {
       trash:G.trash.map(t=>({x:t.x,z:t.z,type:t.type})), trashCarry:G.trashCarry,
       shopLock:['locked','shutterDown','unlockedDown','closing','lowering','locking','unlocking','raising'].includes(G.shopLock)?G.shopLock:'unlocked', landlordLocked:!!G.landlordLocked,
       lightsOn:G.lightsOn!==false, lightZones:{...G.lightZones},
-      doors:{...G.doors}, closingGuide:{...G.closingGuide}, bike:{x:G.bike.x,z:G.bike.z,heading:G.bike.heading,owned:!!G.bike.owned,condition:G.bike.condition??100,km:G.bike.km||0}, danfoFarePaid:G.danfoFarePaid||0, danfoRides:G.danfoRides||0, danfoDebt:G.danfoDebt||0,
+      doors:{...G.doors}, closingGuide:{...G.closingGuide}, bike:{x:G.bike.x,z:G.bike.z,heading:G.bike.heading,owned:!!G.bike.owned,rentedDay:G.bike.rentedDay||0,usable:bikeUsable(),rent:BIKE_RENT,condition:G.bike.condition??100,km:G.bike.km||0}, danfoFarePaid:G.danfoFarePaid||0, danfoRides:G.danfoRides||0, danfoDebt:G.danfoDebt||0,
       staff:(typeof ensureStaffState==='function'?ensureStaffState():G.staff),
       licences:(typeof ensureLicenceState==='function'?ensureLicenceState():G.licences),
       progress:(typeof ensureProgressState==='function'?ensureProgressState():G.progress),
@@ -974,7 +974,7 @@ function downloadSave() {
   toast('💾 Save exported — keep am safe. Import fit restore am anytime.', 'good');
 }
 // ---- visuals: signboard / promo / road closure / house props / rain ----
-let lifeVisuals = null, rainPoints = null, rainDrops = null, rainSplash = null,
+let lifeVisuals = null, rainPoints = null, rainDrops = null, rainSplash = null, rainMul = 1,
   puddleGroup = null, puddleMat = null, wetness = 0, lifeChatterT = 6;
 // Rain must never fall through a roof (Shem phone bug): house, shop and
 // the Danfo interior are dry. Points whose world x/z lands under a roof
@@ -1000,7 +1000,9 @@ function rainState() {
   let visiblePts = 0, indoorPts = 0;
   if (rainPoints?.visible && rainDrops) {
     const arr = rainPoints.geometry.attributes.position.array;
-    rainDrops.forEach((d, i) => {
+    const rainN = Math.floor(rainDrops.length * rainMul);
+    rainPoints.geometry.setDrawRange(0, rainN * 2);
+    rainDrops.slice(0, rainN).forEach((d, i) => {
       const renderedY = arr[i * 6 + 1]; // under-roof drops are parked at -5
       if (renderedY > -1) visiblePts++;
       if (renderedY > -1 && rainUnderRoof(rainPoints.position.x + d.x, rainPoints.position.z + d.z)) indoorPts++;
@@ -1110,7 +1112,9 @@ function updateLife(dt) {
     const t = performance.now() / 1000;
     const gust = 0.55 + 0.45 * Math.sin(t * 0.45) + 0.25 * Math.sin(t * 1.7); // wind sheets
     const arr = rainPoints.geometry.attributes.position.array;
-    rainDrops.forEach((d, i) => {
+    const rainN = Math.floor(rainDrops.length * rainMul);
+    rainPoints.geometry.setDrawRange(0, rainN * 2);
+    rainDrops.slice(0, rainN).forEach((d, i) => {
       d.y -= dt * d.v; d.x += dt * gust * 1.6;
       if (d.y < 0) { d.y = 13 + Math.random() * 3; d.x = (Math.random() - 0.5) * 38; d.z = (Math.random() - 0.5) * 38; }
       if (d.x > 19) d.x -= 38;
@@ -1122,7 +1126,9 @@ function updateLife(dt) {
     });
     rainPoints.geometry.attributes.position.needsUpdate = true;
     const sarr = rainSplash.geometry.attributes.position.array, life = rainSplash.userData.life;
-    for (let i = 0; i < life.length; i++) {
+    const splashN = Math.floor(life.length * rainMul);
+    rainSplash.geometry.setDrawRange(0, splashN);
+    for (let i = 0; i < splashN; i++) {
       life[i] -= dt * 2.6;
       if (life[i] <= 0) {
         life[i] = 0.35 + Math.random() * 0.8;
@@ -1223,9 +1229,9 @@ function renderLifePanel(body) {
   head(`🏠 House progression — level ${houseLevel()}`);
   for (const [k, def] of Object.entries(HOUSE_UPGRADES)) row(`${def.icon} ${def.name}${L.house[k] ? ' ✓' : ''}`, `${def.blurb} · ${fmt(def.cost)}`, L.house[k] ? 'OWNED ✓' : 'BUY ' + fmt(def.cost), () => buyHouseUpgrade(k), !!L.house[k] || G.money < def.cost);
   head('🚌 Transport — Danfo fare vs bicycle');
-  row('🚌 Danfo fares', 'Short hop ₦200 · full House↔Mart ₦500 · fuel scarcity +20% · rain +10%. No money = fare debt, no softlock. Danfo Classic by Melange Studio (CC BY 4.0).', null);
+  row('🚌 Danfo fares', 'Short hop ₦200 · full House↔Mart ₦500 · fuel scarcity +20% · rain +10%. No money = fare debt, no softlock. Danfo Classic by Melange Studio (CC BY 4.0). Street layout inspired by OpenStreetMap Nigerian street structure; © OpenStreetMap contributors, ODbL — no map data copied.', null);
   row(`🚲 Bicycle ${G.bike.owned ? 'owned · condition ' + Math.round(G.bike.condition ?? 100) + '% · ' + (G.bike.km || 0).toFixed(1) + 'km' : 'not owned'}`,
-    G.bike.owned ? 'Wear slows you down. Service restores condition.' : 'Buy once, ride free after. Danfo ₦500/trip vs bicycle ₦15,000 + repairs.',
+    G.bike.owned ? 'Wear slows you down. Service restores condition.' : 'Choice: BUY OWN ₦15,000 once (ride free after, repairs ₦1,500) or RENT ₦1,500/day at the bicycle. Danfo ₦500/trip.',
     G.bike.owned ? '🔧 REPAIR ₦1,500' : 'BUY ₦15,000', () => { G.bike.owned ? repairBicycle() : buyBicycle(); renderPanel(); });
   head('💾 Save safety — export / import');
   row('Export save file', 'Download JSON backup. Import fit restore am for another phone/browser.', '⬇ EXPORT', downloadSave);
@@ -1490,6 +1496,43 @@ function buildStore() {
     new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.95 }));
   street.rotation.x = -Math.PI / 2; street.position.set(6, -0.02, 17.2);
   street.receiveShadow = true; scene.add(street);
+  { // tarred road markings + kerbs: centre dashes, edge lines, zebra, painted kerb
+    const mark=(w,d,x,z,color=0xf8fafc)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),
+      new THREE.MeshStandardMaterial({color,roughness:.85}));m.rotation.x=-Math.PI/2;
+      m.position.set(x,0.005,z);m.receiveShadow=true;scene.add(m);};
+    for(let x=-40;x<54;x+=4) mark(2.2,0.16,x,17.2,0xfacc15); // centre line
+    mark(96,0.14,6,13.75); mark(96,0.14,6,20.65); // edge lines
+    for(let i=0;i<6;i++) mark(0.55,6.4,-2.2+i*0.95,17.2); // zebra at shop crossing
+    for(let x=-18;x<20;x+=2){ // black/white painted kerb, shop side + far side
+      box(2,0.16,0.28,(x/2)%2?0x111827:0xf8fafc,x+1,0.08,13.32,{cast:false});
+      box(2,0.16,0.28,(x/2)%2?0xf8fafc:0x111827,x+1,0.08,21.08,{cast:false});
+    }
+    box(96,0.14,0.3,6,0.07,13.32,{cast:false}); // kerb base under paint gaps
+  }
+  { // OSM-inspired Nigerian street grid (reference structure only, no OSM
+    // data copied): main road + named side streets, blocks, set-back
+    // frontages, junction boards — clean, readable layout.
+    const sideRoad=(x,name)=>{
+      const tar=new THREE.Mesh(new THREE.PlaneGeometry(6.4,34),
+        new THREE.MeshStandardMaterial({color:0x2b2f36,roughness:.95}));
+      tar.rotation.x=-Math.PI/2;tar.position.set(x,-0.015,34);tar.receiveShadow=true;scene.add(tar);
+      for(let z=22;z<50;z+=4){const m=new THREE.Mesh(new THREE.PlaneGeometry(0.16,2.2),
+        new THREE.MeshStandardMaterial({color:0xfacc15,roughness:.85}));
+        m.rotation.x=-Math.PI/2;m.position.set(x,0.005,z);scene.add(m);}
+      for(const dx of [-3.35,3.35]) box(0.28,0.16,34,0x9ca3af,x+dx,0.08,34,{cast:false}); // kerbs
+      const board=signPlane(2.6,0.55,(c,w,h)=>{c.fillStyle='#0b3d24';c.fillRect(0,0,w,h);
+        c.fillStyle='#fff';c.font='900 44px sans-serif';c.textAlign='center';c.textBaseline='middle';
+        c.fillText(name,w/2,h/2);});
+      board.position.set(x-3.9,2.1,21.6);board.rotation.y=0.35;scene.add(board);
+      box(0.09,2.1,0.09,0x4b5563,x-3.9,1.05,21.6,{cast:false});
+    };
+    sideRoad(-28,'ADEOLA CLOSE'); sideRoad(28,'MARKET ROAD');
+    const mainBoard=signPlane(3.2,0.6,(c,w,h)=>{c.fillStyle='#0b3d24';c.fillRect(0,0,w,h);
+      c.fillStyle='#facc15';c.font='900 46px sans-serif';c.textAlign='center';c.textBaseline='middle';
+      c.fillText('NAIJA MART STREET',w/2,h/2);});
+    mainBoard.position.set(-13.5,2.2,12.6);mainBoard.rotation.y=0.25;scene.add(mainBoard);
+    box(0.09,2.2,0.09,0x4b5563,-13.5,1.1,12.6,{cast:false});
+  }
   // One big ground under mart + house + corridor so no street ever ends
   // against sky at the horizon.
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(560, 440), MAT(0x8b9a6d));
@@ -8830,7 +8873,7 @@ function placeHeroAsset(k) {
     wrap.onBeforeRender = () => { wrap.visible = camera.position.z > 6; };
   }
   if (k === 'hero-gondola') {
-    heroPlaced[k].stocked = stockHeroShelf(wrap,[[0.16,'rice',4],[0.66,'garri',5],[1.16,'noodles',7],[1.64,'sausage',7]],0.92,0.2)*3;
+    heroPlaced[k].stocked = 0; // no fake goods: hero shelves stay empty until real stock system owns them
     // one steel unit is only ~1m wide: run three as a real aisle wall
     for (const dz of [-1.08, 1.08]) {
       const extra = wrap.clone(true);
@@ -8840,9 +8883,9 @@ function placeHeroAsset(k) {
     heroPlaced[k].tris *= 3;
   }
   if (k === 'hero-display-shelves')
-    heroPlaced[k].stocked = stockHeroShelf(wrap,[[0.72,'plantain',6],[1.22,'sausage',6],[1.68,'bread',4]],0.95,0.18,-Math.PI/2);
+    heroPlaced[k].stocked = 0;
   if (k === 'hero-shelf')
-    heroPlaced[k].stocked = stockHeroShelf(wrap,[[0.34,'soap',7],[0.86,'lotion',6],[1.36,'shampoo',6]],1.05,0.18);
+    heroPlaced[k].stocked = 0;
   if (d[4]) addCollider(d[0] - d[4], d[1] - d[5], d[0] + d[4], d[1] + d[5]);
 }
 window.__heroAssets = () => ({ sections: window.__sections||[], hangingSigns: window.__hangingSigns??null, placed: { ...heroPlaced },
@@ -9690,9 +9733,9 @@ function updateFpBody(dt, moving){
   if(!fpBody.group.visible) return;
   const sitting = homePosture.kind==='sitting';
   const fx = Math.sin(player.yaw), fz = -Math.cos(player.yaw);
-  fpBody.group.position.set(player.pos.x - fx*0.20, sitting ? -0.42 : 0, player.pos.z - fz*0.20);
+  fpBody.group.position.set(player.pos.x - fx*0.30, sitting ? -0.42 : 0, player.pos.z - fz*0.30);
   fpBody.group.rotation.y = -player.yaw;
-  fpBody.clip.constant = fpBody.group.position.y + 0.90;
+  fpBody.clip.constant = fpBody.group.position.y + 0.76; // below hips: trouser legs only, no pelvis/butt shell
   const speed = moving ? clamp(player.speed,0,6) : 0;
   const ch = fpBody.ch;
   poseHuman(ch, dt, moving && !sitting, Math.max(speed,0.01));
@@ -10024,6 +10067,19 @@ $('furniture-menu-move')?.addEventListener('click', () => {
   if (inst) startRearrange(inst);
 });
 $('furniture-menu-cancel')?.addEventListener('click', closeFurnitureMenu);
+$('furniture-menu-sell')?.addEventListener('click', () => {
+  const inst = furnitureMenuInst; closeFurnitureMenu();
+  if (!inst || !G.furniture.includes(inst)) return;
+  if (inst.type === 'checkout') { toast('🧾 Checkout terminal no fit sell — na shop heart','bad'); return; }
+  if (instStock(inst) > 0) { toast('📦 Shelf still get stock — sell/clear stock first, then sell shelf','bad'); return; }
+  if ((inst.stored || []).length) { toast('📦 Storage rack still hold boxes — take dem out first','bad'); return; }
+  const refund = Math.round((FURNITURE[inst.type]?.cost || 0) * 0.5);
+  scene.remove(inst.group);
+  G.furniture = G.furniture.filter((f) => f !== inst);
+  G.money += refund; SFX.cash();
+  toast(`💸 ${FURNITURE[inst.type].name} sold — +${fmt(refund)} (50% back)`,'good');
+  updateHUD(); save();
+});
 // Unified controls for EVERY device (Shem: "someone said control isn't
 // working" — unknown phone/browser, so cover all the failure modes):
 //  - Pointer Events where available, Touch Events fallback for older
@@ -10082,7 +10138,7 @@ function resetControls() {
 // Real UI (buttons/panels) is filtered out.
 const isUiTarget = (t) => t instanceof Element && !!t.closest(
   'button, input, select, textarea, a, #panel, #pay-card, #loan-card, #title, #summary, ' +
-  '#furniture-menu, #tutorial-actions, #hud-actions, #hud-left, #place-bar');
+  '#furniture-menu, #tutorial-actions, #hud-actions, #hud-left, #place-bar, #wardrobe-panel');
 // One handler set fed by pointer events, touch events and mouse alike.
 // id is namespaced per source so the two systems can never collide.
 function controlDown(src, id, x, y, pointerType, target, button = 0) {
@@ -10109,7 +10165,7 @@ function controlMove(src, id, x, y) {
   const inDanfo = typeof danfo !== 'undefined' && (danfo.riding || danfo.boarding || danfo.alighting);
   const sens = (lookTouch.mouse ? 0.0042 : 0.0038) * (inDanfo ? 1.35 : 1);
   player.yaw += (x - lookTouch.x) * sens;
-  player.pitch = clamp(player.pitch - (y - lookTouch.y) * sens * 0.82, -1.45, 1.05);
+  player.pitch = clamp(player.pitch - (y - lookTouch.y) * sens * 0.82, -1.22, 1.05);
   lookTouch.x = x; lookTouch.y = y;
 }
 function controlUp(src, id) {
@@ -10201,7 +10257,7 @@ function pollGamepad(dt) {
   const rx = dz(pad.axes[2] || 0), ry = dz(pad.axes[3] || 0);
   {
     player.yaw += rx * dt * 2.4;
-    player.pitch = clamp(player.pitch - ry * dt * 1.9, -1.45, 1.05);
+    player.pitch = clamp(player.pitch - ry * dt * 1.9, -1.22, 1.05);
   }
   const interactBtn = !!(pad.buttons[0]?.pressed);
   if (interactBtn && !padInteractWas) interact();
@@ -10263,10 +10319,11 @@ function syncBicycle(){
   bikeGroup.rotation.z=G.bike.riding?clamp(-(G.bike.steer||0)*.16,-.18,.18):.07;
   if(bikeGroup.userData.sign)bikeGroup.userData.sign.visible=!G.bike.riding;
 }
-const BIKE_PRICE=15000, BIKE_REPAIR=1500;
+const BIKE_PRICE=15000, BIKE_REPAIR=1500, BIKE_RENT=1500;
+const bikeUsable=()=>!!G.bike.owned||G.bike.rentedDay===G.day;
 function bikeState(){return {x:+G.bike.x.toFixed(2),z:+G.bike.z.toFixed(2),heading:+G.bike.heading.toFixed(2),
   riding:!!G.bike.riding,speed:+G.bike.speed.toFixed(2),kmh:Math.round(Math.abs(G.bike.speed)*3.6),
-  owned:!!G.bike.owned,condition:Math.round(G.bike.condition??100),km:+(G.bike.km||0).toFixed(2),price:BIKE_PRICE,repair:BIKE_REPAIR};}
+  owned:!!G.bike.owned,rentedDay:G.bike.rentedDay||0,usable:bikeUsable(),rent:BIKE_RENT,condition:Math.round(G.bike.condition??100),km:+(G.bike.km||0).toFixed(2),price:BIKE_PRICE,repair:BIKE_REPAIR};}
 function buyBicycle(){
   if(G.bike.owned){toast('🚲 Bicycle already yours');return false;}
   if(G.money<BIKE_PRICE){toast(`🚲 Bicycle na ${fmt(BIKE_PRICE)} — money no reach. Danfo ${fmt(DANFO_FARE)} full route or walk.`, 'bad');SFX.error();return false;}
@@ -10282,9 +10339,21 @@ function repairBicycle(){
   toast(`🔧 Bicycle serviced ${fmt(BIKE_REPAIR)} — tyre, chain, brake correct again`,'good');
   SFX.cash();updateHUD();save();return true;
 }
+function rentBicycle(){
+  if(G.bike.owned){toast('🚲 Bicycle already yours — no rent');return false;}
+  if(G.bike.rentedDay===G.day){toast('🚲 Rent don cover today already');return true;}
+  if(G.money<BIKE_RENT){toast(`🚲 Rent na ${fmt(BIKE_RENT)}/day — money no reach. Danfo ${fmt(DANFO_FARE)} or walk.`,'bad');SFX.error();return false;}
+  G.money-=BIKE_RENT;G.bike.rentedDay=G.day;G.bike.condition=Math.max(G.bike.condition??100,80);
+  toast(`🚲 Bicycle rented ${fmt(BIKE_RENT)} for today only — tomorrow rent again or buy own ${fmt(BIKE_PRICE)}`,'good');
+  SFX.cash();updateHUD();save();return true;
+}
+function openBikeChoice(){ $('bike-choice')?.classList.remove('hidden'); return true; }
+$('bike-buy')?.addEventListener('click',()=>{$('bike-choice')?.classList.add('hidden'); if(buyBicycle())mountBicycle();});
+$('bike-rent')?.addEventListener('click',()=>{$('bike-choice')?.classList.add('hidden'); if(rentBicycle())mountBicycle();});
+$('bike-cancel')?.addEventListener('click',()=>$('bike-choice')?.classList.add('hidden'));
 function mountBicycle(){
   buildRideableBicycle();
-  if(!G.bike.owned)return buyBicycle();
+  if(!bikeUsable())return openBikeChoice();
   if((G.bike.condition??100)<=15)return repairBicycle();
   if(G.carrying||G.carryingCrate){toast('🚲 Drop box/crate first before bicycle','bad');return false;}
   if(insideShopAt(player.pos)||insideHouseAt(player.pos)){toast('🚲 Bicycle na outside — push am street first','bad');return false;}
@@ -10342,6 +10411,7 @@ function updateBicycle(dt,fx,fz){
 }
 
 function updatePlayer(dt) {
+  player.pitch = clamp(player.pitch, -1.22, 1.35); // shoe tips bottom edge, no pelvis shell
   if (typeof danfo !== 'undefined' && (danfo.riding || danfo.boarding || danfo.alighting)) {
     // Seated/boarding: Danfo carries you; look around freely, E alights.
     player.velX = 0; player.velZ = 0;
@@ -10349,7 +10419,7 @@ function updatePlayer(dt) {
     if (keys.ArrowLeft) player.yaw -= dt * 1.9;
     if (keys.ArrowRight) player.yaw += dt * 1.9; // E stays interact/alight
     if (keys.ArrowUp) player.pitch = clamp(player.pitch + dt * 1.4, -1.05, 1.05);
-    if (keys.ArrowDown) player.pitch = clamp(player.pitch - dt * 1.4, -1.45, 1.05);
+    if (keys.ArrowDown) player.pitch = clamp(player.pitch - dt * 1.4, -1.22, 1.05);
     const seated = danfo.riding && !danfo.alighting;
     const bob = seated && danfo.speed > 0.25 ? Math.sin(danfo.bob) * 0.01 : 0;
     const animK = clamp(danfo.animT || 0, 0, 1), smoothK = animK * animK * (3 - 2 * animK);
@@ -10654,6 +10724,19 @@ function hornBlast(kind, pos, when, dur) {
   }
   noiseSfx({ dur: Math.min(dur, 0.16), gain: g * 0.25, when, pan: s.pan, f: 1800, q: 0.6, priority: 2, amb: true });
 }
+const footstepState = { count:0, lastSurface:null, lastFoot:null, lastSpeed:0, lastVolume:0, lastAt:0, cadence:0, stride:0, mutedSteps:0 };
+function footstepSurface(pos = player.pos) {
+  if (insideShopAt(pos) || (typeof rivalAt === 'function' && rivalAt(pos))) return 'tile';
+  if (insideHouseAt(pos)) return 'wood';
+  if (inCompoundAt(pos)) return 'gravel';
+  // Shop forecourt / pavement apron is poured concrete.
+  if (pos.x > -15 && pos.x < 15 && pos.z >= 8.35 && pos.z < 15.5) return 'concrete';
+  // West side alley beside the shop is loose gravel/dirt.
+  if (pos.x < -11.05 && pos.x > -16 && pos.z > -9 && pos.z < 10) return 'gravel';
+  const roadD = typeof danfoCorridorDistance === 'function' ? danfoCorridorDistance(pos) : 99;
+  if (roadD < 6.15) return 'concrete'; // carriageway + pavement
+  return 'gravel'; // verge / unpaved plot / compound edge
+}
 const SFX = {
   // --- vehicles ---
   horn: (kind = 'truck', pos = null) => { // double honk: "pa-pa!" before parking
@@ -10789,10 +10872,43 @@ const SFX = {
   mop: () => { countSfx('mop'); noiseSfx({ dur: 0.36, gain: 0.06, filter: 'lowpass', f: 950, f2: 620, attack: 0.09, priority: 1 }); tone({ f: 420, f2: 240, dur: 0.16, type: 'sine', gain: 0.025, when: 0.08, priority: 0 }); },
   wipe: () => { countSfx('wipe'); tone({ f: 1750, f2: 2350, dur: 0.22, type: 'sine', gain: 0.022, attack: 0.06, priority: 1 }); noiseSfx({ dur: 0.24, gain: 0.03, f: 3600, attack: 0.08, priority: 0 }); },
   bin: () => { countSfx('bin'); tone({ f: 740, f2: 520, dur: 0.28, type: 'triangle', gain: 0.07, priority: 1 }); noiseSfx({ dur: 0.18, gain: 0.09, filter: 'bandpass', f: 1500, q: 2.4, attack: 0.004, priority: 1 }); },
-  step: (inside) => {
-    countSfx('step');
-    if (inside) { noiseSfx({ dur: 0.07, gain: 0.028, filter: 'lowpass', f: 1100, attack: 0.004, priority: 0 }); tone({ f: 190, f2: 130, dur: 0.07, type: 'sine', gain: 0.022, priority: 0 }); }
-    else noiseSfx({ dur: 0.1, gain: 0.04, f: 900, q: 0.7, attack: 0.006, priority: 0 }); // gravel/pavement crunch
+  step: (surface = 'concrete', opts = {}) => {
+    // Back-compat: old callers passed a boolean for inside.
+    if (typeof surface === 'boolean') surface = surface ? 'tile' : 'concrete';
+    if (!['tile','wood','concrete','gravel'].includes(surface)) surface = 'concrete';
+    countSfx('step'); countSfx('step:' + surface);
+    const speed = clamp(opts.speed ?? player.speed ?? 3.6, 0.5, 6);
+    const run = speed > 4.5;
+    const pan = (opts.foot === 'R' ? 0.14 : -0.14);
+    const shoeMul = { sneaker:0.9, loafer:1.12, slides:0.72, boot:1.25 }[opts.shoe || fpBody.shoeKind] || 1;
+    const vol = clamp((run ? 0.19 : 0.135) * shoeMul * (0.88 + Math.random() * 0.24), 0.05, 0.26);
+    const vary = 0.92 + Math.random() * 0.16;
+    if (surface === 'tile') {
+      // Hard shop tile: bright heel tap + short roomy body knock.
+      noiseSfx({ dur:0.055, gain:vol*0.72, pan, filter:'bandpass', f:2850*vary, q:1.5, attack:0.002, priority:1 });
+      tone({ f:235*vary, f2:150, dur:0.09, type:'sine', gain:vol*0.55, pan, priority:1 });
+      noiseSfx({ dur:0.11, gain:vol*0.22, pan, when:0.018, filter:'bandpass', f:1250*vary, q:0.8, attack:0.004, priority:0 });
+    } else if (surface === 'wood') {
+      // House boards: hollow low knock, softer top, faint board creak.
+      tone({ f:132*vary, f2:82, dur:0.16, type:'sine', gain:vol*0.95, pan, priority:1 });
+      noiseSfx({ dur:0.09, gain:vol*0.42, pan, filter:'lowpass', f:760*vary, attack:0.004, priority:1 });
+      tone({ f:390*vary, f2:310, dur:0.11, type:'triangle', gain:vol*0.13, pan, when:0.025, priority:0 });
+    } else if (surface === 'gravel') {
+      // Compound/alley/verge: several tiny stone crunches, no clean tap.
+      for (let i=0;i<4;i++) noiseSfx({ dur:0.045+Math.random()*0.035, gain:vol*(0.34+Math.random()*0.24), pan:pan+(Math.random()-0.5)*0.12,
+        when:i*0.018, filter:'bandpass', f:(1500+Math.random()*2100)*vary, q:0.75, attack:0.002, priority:1 });
+      noiseSfx({ dur:0.13, gain:vol*0.3, pan, filter:'lowpass', f:520*vary, attack:0.006, priority:0 });
+    } else {
+      // Concrete pavement/forecourt/asphalt: dull slap + low thud.
+      noiseSfx({ dur:0.075, gain:vol*0.68, pan, filter:'bandpass', f:980*vary, q:0.75, attack:0.003, priority:1 });
+      tone({ f:104*vary, f2:66, dur:0.13, type:'sine', gain:vol*0.72, pan, priority:1 });
+      noiseSfx({ dur:0.05, gain:vol*0.2, pan, when:0.012, filter:'highpass', f:3200*vary, attack:0.002, priority:0 });
+    }
+    footstepState.count++; footstepState.lastSurface = surface;
+    footstepState.lastFoot = opts.foot || footstepState.lastFoot;
+    footstepState.lastSpeed = +speed.toFixed(2); footstepState.lastVolume = +vol.toFixed(3);
+    footstepState.lastAt = performance.now();
+    return surface;
   },
   hammer: (pos) => {
     countSfx('hammer');
@@ -10828,13 +10944,23 @@ const SFX = {
 };
 // Ambience mixer, ~8Hz. Street muffles indoors; fridge/AC/store bed and
 // generator follow game state; footsteps by distance travelled.
-let audioT = 0, stepAcc = 0, hammerT = 6;
+let audioT = 0, stepAcc = 0, stepFoot = 'L', hammerT = 6;
 function updateAudio(dt) {
-  if (G.mode === 'playing' && player.speed > 0.6 && !G.lockedCheckout) {
+  const onFoot = G.mode === 'playing' && player.speed > 0.6 && !G.lockedCheckout && !homePosture.kind &&
+    !(typeof danfo !== 'undefined' && (danfo.riding || danfo.boarding || danfo.alighting)) && !G.bike?.riding;
+  if (onFoot) {
     stepAcc += player.speed * dt;
-    const stride = player.speed > 4.5 ? 2.7 : 2.15;
-    if (stepAcc >= stride) { stepAcc = 0; if (audioCtx && !G.muted) SFX.step(player.pos.z < 8.2 && Math.abs(player.pos.x) < 11.5); }
-  }
+    // Distance cadence: walk ~2.7 steps/s at 3.6m/s, run ~3.0/s at 5.6m/s.
+    const stride = player.speed > 4.5 ? 1.85 : player.speed > 2.8 ? 1.32 : 0.82;
+    footstepState.stride = stride;
+    footstepState.cadence = +(player.speed / stride).toFixed(2);
+    if (stepAcc >= stride) {
+      stepAcc %= stride;
+      stepFoot = stepFoot === 'L' ? 'R' : 'L';
+      if (G.muted) footstepState.mutedSteps++;
+      else if (audioCtx) SFX.step(footstepSurface(), { speed:player.speed, foot:stepFoot, shoe:fpBody.shoeKind });
+    }
+  } else { stepAcc = Math.min(stepAcc, 0.35); footstepState.cadence = 0; }
   audioT += dt;
   if (audioT < 0.12) return;
   const stepDt = audioT; audioT = 0;
@@ -10875,6 +11001,7 @@ function audioState() {
     passBys: audioStats.passBys, honks: audioStats.honks,
     counts: { ...audioStats.counts }, events: [...audioStats.events],
     loops: Object.keys(audioLoops).length,
+    footsteps: { ...footstepState, surface: footstepSurface(), muted:G.muted },
     streetGain: audioLoops.street ? +audioLoops.street.g.gain.value.toFixed(4) : 0,
     ambFilterHz: ambFilter ? Math.round(ambFilter.frequency.value) : 0,
   };
@@ -10986,37 +11113,63 @@ function competitorState(){
     prices:idx>=0?competitorPrices():null,
     browsers:compBrowsers.length, owner:!!compOwner, ownerName:compOwner?'Mama T':null,
     ownerPos:compOwner?{x:+compOwner.pos.x.toFixed(2),z:+compOwner.pos.z.toFixed(2)}:null,
-    ownerAtCounter:!!compOwner, greeted:compGreetedDay===G.day, talkCount:compTalkCount,
+    ownerAtCounter:!!compOwner, ownerModel:compOwner?.modelName||null, ownerOutfit:compOwner?.outfit||null, ownerFacing:compOwner?+compOwner.obj.rotation.y.toFixed(2):null, ownerBehindTerminal:!!compOwner&&Math.abs(compOwner.pos.x-(CITY_PLOTS[idx].x+1.02))<0.05&&compOwner.pos.z>CITY_PLOTS[idx].z-0.58, greeted:compGreetedDay===G.day, talkCount:compTalkCount,
     productSlots:slots.length,
     realProducts:slots.filter(sl=>sl.mesh?.userData?.realProduct).length,
     productKinds:[...new Set(slots.map(sl=>sl.productId))]};
 }
 function dressMamaT(ch) {
-  const g = new THREE.Group(); ch.obj.add(g);
-  const add = (geo, color, x, y, z, o = {}) => {
-    const m = new THREE.Mesh(geo, MAT(color, { roughness: o.rough ?? 0.9 }));
-    m.position.set(x, y, z);
-    if (o.rx) m.rotation.x = o.rx; if (o.rz) m.rotation.z = o.rz;
-    m.castShadow = !LOW_END; g.add(m); return m;
-  };
-  const dress = add(new THREE.CylinderGeometry(0.20, 0.31, 0.78, 24), 0x9d174d, 0, 0.98, 0);
-  dress.scale.set(1.08, 1, 0.76); // fitted wrapper, elliptical not a drum
-  const sash = add(new THREE.CylinderGeometry(0.215, 0.235, 0.13, 24, 1, true), 0xfacc15, 0, 1.36, 0);
-  sash.scale.set(1.08, 1, 0.76);
-  const apron = add(new THREE.CylinderGeometry(0.225, 0.27, 0.46, 24, 1, true, -0.75, 1.5), 0xfff7ed, 0, 1.04, 0);
-  apron.scale.set(1.08, 1, 0.76); apron.material.side = THREE.DoubleSide; // curved apron
-  add(new RoundedBoxGeometry(0.22, 0.15, 0.02, 2, 0.01), 0x0b6e3c, 0, 0.9, 0.21);
-  add(new THREE.TorusGeometry(0.11, 0.035, 10, 24), 0xfacc15, 0, 1.68, 0, { rx: Math.PI / 2.25 }); // gele/head tie
-  add(new THREE.SphereGeometry(0.075, 14, 10), 0xdc2626, 0.07, 1.76, 0);
-  const sign = signPlane(0.44, 0.15, (c, w, h) => {
-    c.fillStyle = '#0b3d24'; c.fillRect(0, 0, w, h);
-    c.strokeStyle = '#facc15'; c.lineWidth = 10; c.strokeRect(6, 6, w - 12, h - 12);
-    c.fillStyle = '#fff'; c.font = '900 64px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText('MAMA T', w / 2, h / 2 + 2);
-  }, { emissive: true });
-  sign.position.set(0, 1.27, 0.24); g.add(sign);
-  const signBack = sign.clone(); signBack.position.z = -0.24; signBack.rotation.y = Math.PI; g.add(signBack);
-  ch.outfit = 'mama-t';
+  // Real woman model (Rocketbox Female_Adult_06) in Ankara outfit + gele.
+  // No cylinder dress over her: patterned wrapper skirt (lathe, follows
+  // hips), matching headwrap (wrapped torus + knot + tail), gold earrings.
+  const ankara = canvasTex(256, 256, (c,w,h)=>{
+    c.fillStyle='#9d174d';c.fillRect(0,0,w,h);
+    for(let y=0;y<4;y++)for(let x=0;x<4;x++){
+      const cx=x*64+32,cy=y*64+32;
+      c.fillStyle=(x+y)%2?'#facc15':'#0b6e3c';
+      c.beginPath();c.arc(cx,cy,20,0,7);c.fill();
+      c.fillStyle='#fff7ed';c.beginPath();c.arc(cx,cy,9,0,7);c.fill();
+      c.strokeStyle='#facc15';c.lineWidth=4;
+      c.beginPath();c.moveTo(cx-30,cy+30);c.lineTo(cx,cy-30);c.lineTo(cx+30,cy+30);c.closePath();c.stroke();
+    }
+  });
+  ankara.tex.wrapS=ankara.tex.wrapT=THREE.RepeatWrapping;ankara.tex.repeat.set(3,1.4);
+  const ankaraMat=new THREE.MeshStandardMaterial({map:ankara.tex,roughness:.88,side:THREE.DoubleSide});
+  const g=new THREE.Group();g.name='mama-t-outfit';ch.obj.add(g);
+  // Wrapper skirt: lathe profile waist->hips->hem, elliptical like a body.
+  const pts=[[0.185,1.18],[0.225,1.05],[0.255,0.88],[0.275,0.68],[0.29,0.48],[0.30,0.34]]
+    .map(([r,y])=>new THREE.Vector2(r,y));
+  const skirt=new THREE.Mesh(new THREE.LatheGeometry(pts,28),ankaraMat);
+  skirt.scale.set(1.08,1,0.78);skirt.castShadow=!LOW_END;g.add(skirt);
+  // Waist sash + front apron panel with pocket (flat against skirt front, -z local = facing)
+  const sash=new THREE.Mesh(new THREE.CylinderGeometry(0.20,0.215,0.11,28,1,true),
+    new THREE.MeshStandardMaterial({color:0xfacc15,roughness:.8,side:THREE.DoubleSide}));
+  sash.scale.set(1.08,1,0.78);sash.position.y=1.17;g.add(sash);
+  const apron=new THREE.Mesh(new THREE.CylinderGeometry(0.265,0.295,0.52,28,1,true,Math.PI-0.62,1.24),
+    new THREE.MeshStandardMaterial({color:0xfff7ed,roughness:.92,side:THREE.DoubleSide}));
+  apron.scale.set(1.08,1,0.78);apron.position.y=0.82;g.add(apron);
+  // Gele headwrap: wrapped band + crown folds + side knot + tail.
+  const gele=new THREE.Group();gele.name='mama-t-gele';gele.position.y=1.66;g.add(gele);
+  const band=new THREE.Mesh(new THREE.TorusGeometry(0.115,0.045,12,28),ankaraMat);
+  band.rotation.x=Math.PI/2-0.18;band.scale.set(1,0.88,1.15);gele.add(band);
+  const crown=new THREE.Mesh(new THREE.SphereGeometry(0.125,20,14),ankaraMat);
+  crown.scale.set(1.05,0.72,0.95);crown.position.y=0.055;gele.add(crown);
+  for(let i=0;i<3;i++){
+    const fold=new THREE.Mesh(new THREE.TorusGeometry(0.105-i*0.014,0.02,8,24),ankaraMat);
+    fold.rotation.x=Math.PI/2-0.25+i*0.16;fold.rotation.y=i*0.5;
+    fold.position.y=0.035+i*0.032;gele.add(fold);
+  }
+  const knot=new THREE.Mesh(new THREE.SphereGeometry(0.055,14,10),ankaraMat);
+  knot.scale.set(1.25,0.8,0.9);knot.position.set(0.13,0.06,0.02);gele.add(knot);
+  const tail=new THREE.Mesh(new THREE.BoxGeometry(0.09,0.24,0.018),ankaraMat);
+  tail.position.set(0.16,-0.08,0.05);tail.rotation.z=0.22;gele.add(tail);
+  for(const sx of [-1,1]){
+    const ear=new THREE.Mesh(new THREE.TorusGeometry(0.022,0.006,8,16),
+      new THREE.MeshStandardMaterial({color:0xfacc15,metalness:.85,roughness:.25}));
+    ear.position.set(sx*0.105,1.52,0);g.add(ear);
+  }
+  ch.outfit='mama-t-ankara-gele';
+  ch.isRealWomanModel=ch.modelName==='human-female-adult-06';
   return ch;
 }
 function talkToMamaT() {
@@ -11581,9 +11734,9 @@ function updateCity(dt, advance, clockDt = dt) {
     if(sIdx>=0&&HUMAN_MODELS.some((m)=>modelCache[m])){
       const plot=CITY_PLOTS[sIdx];
       if(!compOwner){
-        compOwner=dressMamaT(makeCharacter(0x9d174d,1));compOwner.pos=compOwner.obj.position;compOwner.name='Mama T';compOwner.vel={x:0,z:0};
+        compOwner=dressMamaT(makeCharacter(0x9d174d,1,'human-female-adult-06'));compOwner.pos=compOwner.obj.position;compOwner.name='Mama T';compOwner.vel={x:0,z:0};
         compOwner.bubbleEl=null;compOwner.bubbleT=0;compOwner.basketMesh.visible=false;
-        compOwner.obj.position.set(plot.x+1.15,0.34,plot.z-0.25);compOwner.obj.rotation.y=Math.PI;
+        compOwner.obj.position.set(plot.x+1.02,0.34,plot.z-0.16);compOwner.obj.rotation.y=Math.PI; // BEHIND checkout terminal (counter z-0.95, till x+1.55), facing customers/door (-z)
         scene.add(compOwner.obj);
         for(let i=0;i<3;i++){
           const ch=makeCharacter(SKIN_TINTS[i%SKIN_TINTS.length],i+2);
@@ -11594,10 +11747,15 @@ function updateCity(dt, advance, clockDt = dt) {
       }
       poseHuman(compOwner,dt,false,0);
       const insideNow=competitorInside();
-      if(insideNow||dist(player.pos,compOwner.pos)<5){
-        const face=Math.atan2(player.pos.x-compOwner.pos.x,player.pos.z-compOwner.pos.z);
-        compOwner.obj.rotation.y+=angDiff(face,compOwner.obj.rotation.y)*Math.min(1,dt*7);
-      } else compOwner.obj.rotation.y+=angDiff(Math.PI,compOwner.obj.rotation.y)*Math.min(1,dt*4);
+      // Behind the terminal, facing the customer side (-z). She turns
+      // toward a customer in front of the counter, never turns her back
+      // to them to track someone behind her.
+      compOwner.obj.position.set(plot.x+1.02,0.34,plot.z-0.16);
+      const customerSide=player.pos.z<plot.z-0.58;
+      const face=customerSide&&dist(player.pos,compOwner.pos)<6
+        ? clamp(Math.atan2(player.pos.x-compOwner.pos.x,player.pos.z-compOwner.pos.z),Math.PI-0.85,Math.PI+0.85)
+        : Math.PI;
+      compOwner.obj.rotation.y+=angDiff(face,compOwner.obj.rotation.y)*Math.min(1,dt*7);
       if(insideNow&&!compWasInside){
         compGreetedDay=G.day;
         setBubble(compOwner,'Welcome o! Na me be Mama T 😊',false,3.8);
@@ -12388,7 +12546,7 @@ function proximityInteractTarget() {
   if (G.bike?.riding) return {kind:'bikeDismount',prompt:`🚲 ${Math.round(Math.abs(G.bike.speed)*3.6)} km/h · pedal/steer · S/down brake · <b>B</b> 🔔 bell · <b>E</b> park/dismount`};
   buildRideableBicycle();
   if (Math.hypot(player.pos.x-G.bike.x,player.pos.z-G.bike.z)<2.1&&!insideShopAt(player.pos)&&!insideHouseAt(player.pos))
-    return {kind:'bikeMount',obj:bikeGroup,prompt:G.bike.owned?`🚲 <b>${actLabel()}</b> Mount bicycle · condition ${Math.round(G.bike.condition??100)}%${(G.bike.condition??100)<=15?' · 🔧 repair ₦1,500 first':''}`:`🚲 <b>${actLabel()}</b> Buy bicycle ₦15,000 — then no Danfo fare, repair ₦1,500 when worn`};
+    return {kind:'bikeMount',obj:bikeGroup,prompt:bikeUsable()?`🚲 <b>${actLabel()}</b> Mount bicycle${G.bike.owned?'':' (rented today)'} · condition ${Math.round(G.bike.condition??100)}%${(G.bike.condition??100)<=15?' · 🔧 repair ₦1,500 first':''}`:`🚲 <b>${actLabel()}</b> Bicycle: BUY OWN ₦15,000 or RENT ₦1,500/day — tap choose`};
   if (G.placing) return { kind: 'placing', obj: G.placing.ghost, prompt: G.placing.valid ? (G.placing.type === 'speaker' ? '🔊 Walk anywhere · <b>ROTATE</b> · <b>PLACE SPEAKER</b>' : G.placing.type === 'generator' ? '⚡ Walk anywhere valid · <b>ROTATE</b> · <b>PLACE GEN</b>' : G.placing.moving ? 'Rearrange: walk · <b>ROTATE</b> · <b>MOVE HERE</b> (stock stays)' : 'Walk to position · <b>ROTATE</b> anyhow · <b>PLACE</b>') : '🚫 No fit there — collision! Move / rotate' };
   // CHOICE RULE (Shem): checkout is a notification, never a forced task.
   // It only owns the prompt when the player is actually at the terminal
@@ -14451,7 +14609,24 @@ $('panel-close').addEventListener('click', closePanel);
 $('btn-sound').addEventListener('click', () => setMuted(!G.muted, true));
 $('radio-channel')?.addEventListener('click', () => changeRadioChannel(1));
 $('radio-vol')?.addEventListener('click', () => cycleRadioVolume());
-$('wardrobe-close')?.addEventListener('click', () => setWardrobeOpen(false));
+pressBtn($('wardrobe-close'), () => setWardrobeOpen(false));
+// Wardrobe panel: tap Close, swipe right/down on the card, or Escape.
+// (Panel is taller than small phones — card scrolls, Close stays sticky.)
+{
+  const card = $('wardrobe-card');
+  let swipeStart = null;
+  const swipeDown = (x, y, target) => { if (!target.closest('button')) swipeStart = { x, y }; };
+  const swipeUp = (x, y) => {
+    if (!swipeStart) return;
+    const dx = x - swipeStart.x, dy = y - swipeStart.y; swipeStart = null;
+    if (dx > 70 || dy > 80) setWardrobeOpen(false);
+  };
+  card?.addEventListener('pointerdown', (e) => { e.stopPropagation(); swipeDown(e.clientX, e.clientY, e.target); });
+  card?.addEventListener('pointerup', (e) => { e.stopPropagation(); swipeUp(e.clientX, e.clientY); });
+  card?.addEventListener('touchstart', (e) => { e.stopPropagation(); const t = e.changedTouches[0]; swipeDown(t.clientX, t.clientY, e.target); }, { passive: true });
+  card?.addEventListener('touchend', (e) => { e.stopPropagation(); const t = e.changedTouches[0]; swipeUp(t.clientX, t.clientY); }, { passive: true });
+  addEventListener('keydown', (e) => { if (e.code === 'Escape' && G.home.wardrobeOpen) setWardrobeOpen(false); });
+}
 setMuted(G.muted);
 
 // ---- open / closed: interactive closing simulation (Shem) -----------------
@@ -17432,6 +17607,8 @@ function renderStaffPanel(body) {
 }
 $('btn-staff')?.addEventListener('click', () => togglePanel('staff'));
 $('btn-lights')?.addEventListener('click', () => togglePanel('lights'));
+$('btn-expansion')?.addEventListener('click', () => togglePanel('goals'));
+$('btn-radio')?.addEventListener('click', () => { if (!G.assets.radio) { toast('📻 No radio yet — buy radio + speakers for ORDER app assets','bad'); togglePanel('order'); } else if (!G.assets.radioOn) toggleRadio(); else changeRadioChannel(1); });
 $('btn-life')?.addEventListener('click', () => togglePanel('life'));
 $('life-chip')?.addEventListener('click', () => togglePanel('life'));
 
@@ -17464,7 +17641,7 @@ function updateHUD() {
   const ctx = hudContext();
   document.body.dataset.hudContext = ctx;
   const shopCtx = ctx === 'shop';
-  for (const id of ['btn-build', 'btn-order', 'btn-prices', 'btn-loan'])
+  for (const id of ['btn-order', 'btn-prices', 'btn-loan']) // Build app removed (phone HUD): btn-build stays ctx-hidden
     $(id)?.classList.toggle('ctx-hidden', !shopCtx);
   $('btn-open')?.classList.toggle('ctx-hidden', ctx === 'danfo' || ctx === 'house');
   if (!shopCtx) $('objective')?.classList.add('hidden');
@@ -17536,7 +17713,7 @@ function updateHUD() {
   const sb = $('btn-staff');
   if (sb) {
     const due = staffWageDueTotal();
-    setHudText('btn-staff', due > 0 ? `👥 PAY ${fmt(due)}` : '👥 STAFF');
+    setHudText('btn-staff', due > 0 ? `PAY ${fmt(due)}` : 'STAFF WAGES');
     sb.classList.toggle('contextual', due > 0);
     sb.title = due > 0 ? `Staff wages owed ${fmt(due)}` : 'Hire / assign / pay staff';
   }
@@ -17659,25 +17836,40 @@ let hudT = 1;
 // Adaptive quality ladder. Low-end phones start partway down it; any phone
 // that still struggles steps down every 2s, and steps back up if it recovers
 // (thermal dip, busy moment passed). Ladder: pixel ratio -> shadow size -> off.
-const quality = { level: LOW_END ? 3 : TOUCH_EARLY ? 1 : 0, fpsEma: 60, checkT: 0, upT: 0, told: false };
+const quality = { level: LOW_END ? 3 : TOUCH_EARLY ? 1 : 0, fpsEma: 60, checkT: 0, upT: 0, told: false, frame: 0 };
 function applyQuality(level) {
-  quality.level = level;
-  const pr = [Math.min(devicePixelRatio, 1.5), Math.min(devicePixelRatio, 1.25), 1, 0.85, 0.75][level];
+  quality.level = clamp(level, 0, 4);
+  const pr = [Math.min(devicePixelRatio, 1.5), Math.min(devicePixelRatio, 1.1), 1, 0.85, 0.72][quality.level];
   renderer.setPixelRatio(pr);
-  const shadowSize = level >= 3 ? 0 : level >= 1 || TOUCH_EARLY ? 512 : 1024;
+  renderer.setSize(innerWidth, innerHeight);
+  const shadowSize = quality.level >= 3 ? 0 : quality.level >= 1 || TOUCH_EARLY ? 512 : 1024;
   sun.castShadow = shadowSize > 0;
+  renderer.shadowMap.autoUpdate = quality.level < 2; // L2: shadow refresh every 2nd frame (tick)
   if (shadowSize > 0 && sun.shadow.mapSize.x !== shadowSize) {
     sun.shadow.mapSize.set(shadowSize, shadowSize);
     if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   }
+  rainMul = [1, 0.75, 0.5, 0.32, 0.18][quality.level];
+  camera.far = [95, 88, 78, 66, 56][quality.level];
+  camera.updateProjectionMatrix();
+  if (scene.fog) { scene.fog.near = [58, 52, 44, 36, 30][quality.level]; scene.fog.far = camera.far; }
+  interiorLights.forEach((pl, i) => { pl.visible = quality.level < 3 || i === 0; });
+}
+function perfState() {
+  const info = renderer.info;
+  return { fps: Math.round(quality.fpsEma), qualityLevel: quality.level, lowEnd: LOW_END, touch: TOUCH_EARLY,
+    pixelRatio: renderer.getPixelRatio(), shadow: sun.castShadow ? sun.shadow.mapSize.x : 0,
+    rainMul, cameraFar: camera.far, calls: info.render.calls, tris: info.render.triangles,
+    geometries: info.memory.geometries, textures: info.memory.textures,
+    deviceMemory: DEVICE_MEMORY || null, cores: CORES };
 }
 function adaptQuality(dt) {
   if (dt > 0) quality.fpsEma = quality.fpsEma * 0.92 + (1 / clamp(dt, 1 / 240, 0.5)) * 0.08; // clamp: tab-switch gap counts once, real 2fps lag still adapts
   if (G.mode !== 'playing') return;
   quality.checkT += dt;
-  if (quality.checkT < 0.8) return;
+  if (quality.checkT < 0.5) return;
   quality.checkT = 0;
-  if (quality.fpsEma < 30 && quality.level < 4) {
+  if (quality.fpsEma < 32 && quality.level < 4) {
     applyQuality(quality.level + 1);
     quality.upT = 0;
     if (!quality.told && quality.level >= 2) { quality.told = true; toast('Performance mode on — smooth play for your phone 📱'); }
@@ -17686,6 +17878,7 @@ function adaptQuality(dt) {
     if (quality.upT >= 10) { applyQuality(quality.level - 1); quality.upT = 0; }
   } else quality.upT = 0;
 }
+applyQuality(quality.level);
 addEventListener('contextmenu', (e) => e.preventDefault());
 // Playable either way (Shem): vertical portrait AND horizontal landscape,
 // no forced rotate gate, game never pauses for orientation. Optional
@@ -17724,9 +17917,15 @@ function setAutoRotate(on, announce = true) {
 for (const id of ['btn-rotate', 'btn-rotate-title']) $(id)?.addEventListener('click', () => setAutoRotate(!autoRotate));
 $('btn-menu')?.addEventListener('click', () => {
   const open = document.body.classList.toggle('hud-menu-open');
-  $('btn-menu').textContent = open ? '✕' : '☰';
+  $('btn-menu').textContent = open ? '✕' : '📱';
   $('btn-menu').setAttribute('aria-expanded', String(open));
+  $('btn-menu').setAttribute('aria-label', open ? 'Close phone' : 'Open phone');
 });
+// Tapping a phone app closes the phone, panel opens clean.
+document.querySelectorAll('#hud-actions .secondary').forEach((b) => b.addEventListener('click', () => {
+  document.body.classList.remove('hud-menu-open');
+  const m = $('btn-menu'); if (m) { m.textContent = '📱'; m.setAttribute('aria-expanded', 'false'); }
+}));
 renderRotateButtons();
 // Autosave everything: every 3s while playing + on close/hide, so
 // closing the link and reopening resumes the exact state. Registered
@@ -17763,7 +17962,7 @@ function tick(now) {
     G.spawnT -= clockDt; // footfall per game day stays balanced
     if (G.spawnT <= 0) {
       const hr=hourOfDay();
-      G.spawnT = (21 + Math.random() * 14) / (cityDemandMul()*assetDemandMul()) * (hr>=20?1.8:hr>=18?1.25:1);
+      G.spawnT = (9 + Math.random() * 7) / (cityDemandMul()*assetDemandMul()) * (hr>=20?1.8:hr>=18?1.25:1); // ~13-23 real sec at open clock (was 30-50s: shop felt empty)
       const eveningChance=hr>=22?0:hr>=21?0.3:hr>=20?0.55:1;
       if (G.ambient && G.open && (!G.atHome || staffOnDuty('cashier')) && G.customers.length < cityMaxCustomers() && Math.random()<eveningChance) spawnCustomer();
     }
@@ -17813,6 +18012,7 @@ function tick(now) {
   updateTraffic(dt); // street stays alive on title screen too
   updateAudio(dt);
   updateBubbles(dt);
+  if (quality.level === 2) renderer.shadowMap.needsUpdate = (quality.frame++ % 2 === 0);
   renderer.render(scene, camera);
 }
 
@@ -18021,7 +18221,7 @@ window.__game = {
   staffActors: () => staffActors, setQaFreeze: (on) => { G.qaFreeze = !!on; return G.qaFreeze; }, staffProtestState, checkStaffProtest, toggleTrustedKey, staffTrust, trustedStaffOpen, generatePowerProfile, payPartWages, negotiateWages, promiseWages, ignoreProtest, forceStaffAbsence, callInBackup,
   staffTeleport: (role, x, z, face = 0) => { const a = staffActors.find((v) => v.rec.role === role); if (!a) return false; a.pos.set(x, 0, z); a.path = []; a.obj.rotation.y = face; a.faceTarget = face; return true; },
   addDeliveryBox: (id, opts) => addDeliveryBox(id, opts || {}),
-  audioState, setMuted, unlockAudio, playSfx: (name, arg) => { unlockAudio(); return SFX[name] ? (SFX[name](arg), true) : false; },
+  audioState, perfState, applyQuality, setMuted, unlockAudio, playSfx: (name, arg) => { unlockAudio(); return SFX[name] ? (SFX[name](arg), true) : false; },
   handsRef: () => ({ handR, handL, hands }),
   handsState: () => ({ leftVisible: handL.visible, rightVisible: handR.visible, carrying: !!G.carrying,
     leftReach: handReachL ? handReachL.visible : null, leftGrip: handGripL ? handGripL.visible : null,
