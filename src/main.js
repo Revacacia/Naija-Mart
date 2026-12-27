@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -6189,11 +6190,18 @@ function tube(a, b, r, color, parent) {
   parent.add(m); return m;
 }
 function buildExterior() {
-  const brick = new THREE.TextureLoader().load('textures/brick-base.jpg');
-  brick.wrapS = brick.wrapT = THREE.RepeatWrapping; brick.colorSpace = THREE.SRGBColorSpace;
+  // ambientCG Bricks097 CC0 PBR set (scripts/fetch-assets.mjs fetch-texture)
+  const tl = new THREE.TextureLoader();
+  const brick = tl.load('textures/pbr/bricks097/Bricks097_1K-JPG_Color.jpg');
+  const brickNor = tl.load('textures/pbr/bricks097/Bricks097_1K-JPG_NormalGL.jpg');
+  const brickRgh = tl.load('textures/pbr/bricks097/Bricks097_1K-JPG_Roughness.jpg');
+  for (const t of [brick, brickNor, brickRgh]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  brick.colorSpace = THREE.SRGBColorSpace;
   const brickMat = (rx, ry, tint) => {
     const t = brick.clone(); t.needsUpdate = true; t.repeat.set(rx, ry);
-    return new THREE.MeshStandardMaterial({ map: t, color: tint, roughness: 0.95 });
+    const n = brickNor.clone(); n.needsUpdate = true; n.repeat.set(rx, ry);
+    const r = brickRgh.clone(); r.needsUpdate = true; r.repeat.set(rx, ry);
+    return new THREE.MeshStandardMaterial({ map: t, normalMap: n, roughnessMap: r, color: tint, roughness: 1 });
   };
   const FRAME = 0x9aa0a6, DARK = 0x2b2f33;
   // upper brick facade (above sign) + parapet
@@ -8567,6 +8575,7 @@ function fastForwardDelivery() {
 
 // ---------------------------------------------------------------- GLB models
 const loader = new GLTFLoader();
+loader.setMeshoptDecoder(MeshoptDecoder); // hero GLBs are meshopt-compressed (scripts/fetch-assets.mjs)
 const modelCache = {};
 function loadModel(url, attempt = 0) {
   return new Promise((res, rej) => loader.load(url, res, undefined, (err) => {
@@ -8617,8 +8626,24 @@ async function loadModels() {
     ['truck-box', 'models/truck-box.glb'],
     ['van-mini', 'models/van-mini.glb'],
     ['fridge', 'models/fridge-display.glb'],
+    // Photoreal hero props (Poly Haven CC0, scripts/fetch-assets.mjs,
+    // assets-manifest.json). Deferred + optional: procedural game never
+    // waits on them, they stream in and dress the store/street.
+    ['hero-gondola', 'models/hero/gondola-real.glb'],
+    ['hero-display-shelves', 'models/hero/display-shelves-real.glb'],
+    ['hero-checkout-desk', 'models/hero/checkout-desk-real.glb'],
+    ['hero-cash-register', 'models/hero/cash-register-real.glb'],
+    ['hero-jacaranda', 'models/hero/jacaranda-real.glb'],
+    ['hero-shutter', 'models/hero/shutter-real.glb'],
+    ['hero-monobloc', 'models/hero/monobloc-chair-real.glb'],
+    ['hero-generator', 'models/hero/generator-real.glb'],
+    ['hero-street-lamp', 'models/hero/street-lamp-real.glb'],
+    ['hero-storage-cart', 'models/hero/storage-cart-real.glb'],
   ]; // Rocketbox humans MIT; hands/cars/truck/van CC0 (LICENSE-*.txt)
-  const OPTIONAL = new Set(['fridge', 'truck-box', 'van-mini', 'danfo-classic']);
+  const OPTIONAL = new Set(['fridge', 'truck-box', 'van-mini', 'danfo-classic',
+    'hero-gondola', 'hero-display-shelves', 'hero-checkout-desk', 'hero-cash-register',
+    'hero-jacaranda', 'hero-shutter', 'hero-monobloc', 'hero-generator',
+    'hero-street-lamp', 'hero-storage-cart']);
   let loadedCount = 0;
   const total = essential.length; // progress = playable load, deferred streams behind
   const loadOne = async ([k, url], countProgress = false) => {
@@ -8637,6 +8662,7 @@ async function loadModels() {
     if (k === 'fridge') refreshFridgeVisuals();
     if (k.startsWith('human-')) { spawnCityWorkers(); if (typeof danfo !== 'undefined' && danfo.group) ensureDanfoPeople(); }
     if (k === 'danfo-classic' && typeof danfo !== 'undefined' && danfo.attachModel) danfo.attachModel(modelCache[k].scene);
+    if (k.startsWith('hero-')) placeHeroAsset(k);
   };
   // batches of 2-3: never decode everything in one frame burst
   const batch = async (defs, n) => {
@@ -8675,6 +8701,86 @@ function refreshFridgeVisuals() {
     inst.items = []; refreshInstVisual(inst);
   }
 }
+// Photoreal hero props (Poly Haven CC0): normalised to real-world size,
+// grounded, centred. Proof placements dress the store/street without
+// touching gameplay furniture/stock logic.
+const heroPlaced = {};
+function placeHeroAsset(k) {
+  if (heroPlaced[k] || !modelCache[k]) return;
+  const defs = {
+    // key: [x, z, rotY, targetHeight, colliderHalfW, colliderHalfD]
+    'hero-gondola': [-10.35, -5.4, Math.PI / 2, 2.05, 0.45, 1.7],
+    'hero-display-shelves': [10.35, -6.2, 0, 1.9, 0.4, 1.1],
+    'hero-checkout-desk': [10.15, 1.6, -Math.PI / 2, 0.8, 0.55, 1.05],
+    'hero-jacaranda': [-14.5, 11.3, 0.4, 7.5, 0.5, 0.5],
+    'hero-shutter': [-16.35, 9.62, 0, 2.6, 0, 0], // real roller shutter on neighbour shopfront
+    'hero-generator': [-12.6, 0.5, Math.PI / 2, 0.62, 0.55, 0.4],
+    'hero-street-lamp': [13.5, 12.6, Math.PI, 4.6, 0.25, 0.25],
+    'hero-storage-cart': [-9.6, -6.9, 0.15, 1.35, 0.7, 0.55],
+  };
+  const place = (key, x, y, z, ry, targetH) => {
+    const obj = modelCache[key].scene.clone(true);
+    const bb = new THREE.Box3().setFromObject(obj);
+    const size = bb.getSize(new THREE.Vector3());
+    const s = targetH / Math.max(size.y, 0.001);
+    obj.scale.setScalar(s);
+    const bb2 = new THREE.Box3().setFromObject(obj);
+    const c = bb2.getCenter(new THREE.Vector3());
+    const wrap = new THREE.Group();
+    obj.position.set(-c.x, -bb2.min.y, -c.z);
+    wrap.add(obj);
+    wrap.position.set(x, y, z); wrap.rotation.y = ry;
+    wrap.name = key;
+    let tris = 0;
+    wrap.traverse((o) => { if (o.isMesh) {
+      o.castShadow = !LOW_END; o.receiveShadow = true;
+      const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
+    } });
+    scene.add(wrap);
+    heroPlaced[key] = { tris: Math.round(tris), size: [+(size.x * s).toFixed(2), +(size.y * s).toFixed(2), +(size.z * s).toFixed(2)] };
+    return wrap;
+  };
+  if (k === 'hero-cash-register') {
+    // sits on the express-till desk once both have streamed in
+    if (!heroPlaced['hero-checkout-desk']) { setTimeout(() => placeHeroAsset(k), 1500); return; }
+    place(k, 10.15, 0.8, 1.6, Math.PI, 0.42);
+    return;
+  }
+  if (k === 'hero-monobloc') {
+    place(k, 8.4, 0.14, 10.2, -0.5, 0.82);
+    const second = modelCache[k].scene.clone(true);
+    heroPlaced[k + '-2'] = true;
+    const bb = new THREE.Box3().setFromObject(second);
+    const s = 0.82 / Math.max(bb.getSize(new THREE.Vector3()).y, 0.001);
+    second.scale.setScalar(s);
+    const bb2 = new THREE.Box3().setFromObject(second);
+    const c = bb2.getCenter(new THREE.Vector3());
+    second.position.set(9.3 - c.x, 0.14 - bb2.min.y, 10.5 - c.z);
+    second.rotation.y = 0.35;
+    second.traverse((o) => { if (o.isMesh) { o.castShadow = !LOW_END; o.receiveShadow = true; } });
+    scene.add(second);
+    return;
+  }
+  const d = defs[k];
+  if (!d) return;
+  const wrap = place(k, d[0], k === 'hero-jacaranda' || k === 'hero-street-lamp' ? 0.14 : 0, d[1], d[2], d[3]);
+  if (k === 'hero-jacaranda') {
+    // heavy street backdrop: never render from inside the shop (mobile FPS)
+    wrap.onBeforeRender = () => { wrap.visible = camera.position.z > 6; };
+  }
+  if (k === 'hero-gondola') {
+    // one steel unit is only ~1m wide: run three as a real aisle wall
+    for (const dz of [-1.08, 1.08]) {
+      const extra = wrap.clone(true);
+      extra.position.z += dz;
+      scene.add(extra);
+    }
+    heroPlaced[k].tris *= 3;
+  }
+  if (d[4]) addCollider(d[0] - d[4], d[1] - d[5], d[0] + d[4], d[1] + d[5]);
+}
+window.__heroAssets = () => ({ placed: { ...heroPlaced },
+  totalTris: Object.values(heroPlaced).reduce((s, v) => s + (v.tris || 0), 0) });
 let _outsidePropsBuilt = false;
 function buildOutsideProps() {
   if (_outsidePropsBuilt) return; _outsidePropsBuilt = true;
