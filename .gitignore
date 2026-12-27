@@ -1,0 +1,14 @@
+node_modules/
+dist/
+screenshots/
+public/models/*.glb
+public/models/products/*.glb
+public/textures/*.jpg
+public/textures/*.png
+*.muse-github-snapshot-sync.json
+assets-research/
+__pycache__/
+public/**/*.mp3
+public/**/*.glb
+public/**/*.jpg
+public/**/*.png
