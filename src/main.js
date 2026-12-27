@@ -1804,7 +1804,7 @@ function buildAssetVisuals(){
   box(1.7,.55,.28,0xf8fafc,0,0,0,{parent:ac});for(let i=0;i<4;i++)box(1.45,.045,.03,0x9aa0a6,0,-.16+i*.1,.16,{parent:ac,cast:false});box(.22,.12,.03,0x38bdf8,.62,.14,.16,{parent:ac,cast:false,emissive:0x38bdf8,emissiveIntensity:.8});
   const cctv=new THREE.Group();cctv.visible=false;scene.add(cctv);assetGroups.cctv=cctv;cctvLeds=[];
   for(const [x,z,ry] of [[-10.6,-7.6,.7],[10.6,-7.6,-.7],[-10.6,7.6,2.4],[10.6,7.6,-2.4]]){const g=new THREE.Group();g.position.set(x,3.35,z);g.rotation.y=ry;cctv.add(g);box(.16,.16,.42,0xf8fafc,0,0,0,{parent:g});box(.1,.1,.04,0x111827,0,0,.23,{parent:g,cast:false});const led=box(.045,.045,.02,0xef4444,.05,.09,.12,{parent:g,cast:false,emissive:0xef4444,emissiveIntensity:1.8});cctvLeds.push(led);}
-  neonMesh=signPlane(3.6,.62,(c,w,h)=>{c.fillStyle='#111827';c.fillRect(0,0,w,h);c.strokeStyle='#22ff88';c.lineWidth=8;c.strokeRect(8,8,w-16,h-16);c.fillStyle='#facc15';c.font='900 58px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('OPEN LATE ★',w/2,h/2);});
+  neonMesh=signPlane(3.6,.62,(c,w,h)=>{c.fillStyle='#1a0f0d';c.fillRect(0,0,w,h);c.strokeStyle='#ff3b30';c.lineWidth=8;c.strokeRect(8,8,w-16,h-16);c.fillStyle='#ffb020';c.font='900 58px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('OPEN LATE ★',w/2,h/2);});
   neonMesh.material.emissive=new THREE.Color(0xffffff);neonMesh.material.emissiveMap=neonMesh.material.map;neonMesh.material.emissiveIntensity=.85;
   neonMesh.position.set(7.2,3.62,8.58);neonMesh.visible=false;scene.add(neonMesh);
 }
@@ -6461,7 +6461,7 @@ function syncLightSwitchVisual(){
   const toggles=lightSwitchGroup?.userData.toggles; if(!toggles)return;
   for(const [id,lever] of Object.entries(toggles)){
     const on=id==='master'?G.lightsOn!==false:lightZoneOn(id);
-    lever.material=MAT(on?0xffffff:0xe5e7eb,{cast:false,emissive:on?0x22ff88:0x000000,emissiveIntensity:on?.35:0});
+    lever.material=MAT(on?0xfff7e8:0xe5e7eb,{cast:false,emissive:on?0xffb020:0x000000,emissiveIntensity:on?.35:0});
     lever.rotation.x=on?-.28:.28;
   }
 }
@@ -13525,16 +13525,21 @@ function ensureNightSky(){
   const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
   _stars=new THREE.Points(geo,new THREE.PointsMaterial({color:0xffffff,size:0.55,sizeAttenuation:false,transparent:true,opacity:0,fog:false}));
   _stars.name='night-stars'; scene.add(_stars);
-  // Neon trim around main sign + forecourt wash light
+  // Warm-white neon trim around the red main sign + a soft amber
+  // forecourt wash. Keep this neutral: saturated green light turned
+  // the whole storefront/forecourt green in phone screenshots.
   _neonTrim=new THREE.Group(); _neonTrim.name='neon-sign-trim';
-  const tubeM=new THREE.MeshStandardMaterial({color:0x22ff88,emissive:0x22ff88,emissiveIntensity:0,roughness:.4});
+  const tubeM=new THREE.MeshStandardMaterial({color:0xfff1d6,emissive:0xfff1d6,emissiveIntensity:0,roughness:.4});
   const mk=(w,h,x,y)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,.06),tubeM);m.position.set(x,y,8.52);_neonTrim.add(m);};
   mk(16.7,.09,0,4.88); mk(16.7,.09,0,3.22); mk(.09,1.66,-8.35,4.05); mk(.09,1.66,8.35,4.05);
   scene.add(_neonTrim);
-  _neonLight=new THREE.PointLight(0x7dffb0,0,26,1.6);
+  _neonLight=new THREE.PointLight(0xffd9a0,0,24,1.7);
   _neonLight.position.set(0,4.1,11.5); _neonLight.name='neon-forecourt-light'; scene.add(_neonLight);
   window.__nightSky=()=>({sunset:+sunsetHour().toFixed(2),stars:!!_stars?.visible,starOpacity:+(_stars?.material.opacity||0).toFixed(2),
-    neonLight:+(_neonLight?.intensity||0).toFixed(1),bgIntensity:+(scene.backgroundIntensity??1).toFixed(2)});
+    neonLight:+(_neonLight?.intensity||0).toFixed(1),
+    neonLightColor:_neonLight?('#'+_neonLight.color.getHexString()):null,
+    neonTrimColor:_neonTrim?.children[0]?('#'+_neonTrim.children[0].material.emissive.getHexString()):null,
+    bgIntensity:+(scene.backgroundIntensity??1).toFixed(2)});
 }
 function updateLighting() {
   const h = hourOfDay();
@@ -13580,8 +13585,8 @@ function updateLighting() {
     neonMesh.visible = !!G.assets.neon;
     neonMesh.material.emissiveIntensity = (G.assets.neon && neonOn) ? 1.6 : 0.04;
   }
-  if(_neonTrim) _neonTrim.children.forEach(m=>m.material.emissiveIntensity=neonOn?2.4:0.02);
-  if(_neonLight) _neonLight.intensity = neonOn ? 30*night : 0;
+  if(_neonTrim) _neonTrim.children.forEach(m=>m.material.emissiveIntensity=neonOn?1.9:0.02);
+  if(_neonLight) _neonLight.intensity = neonOn ? 16*night : 0;
   // CCTV stays powered for security, but its red LEDs dim in darkness:
   // cameras see less, theft detection drops (see maybeTheft/security).
   cctvLeds.forEach((l, i) => {
