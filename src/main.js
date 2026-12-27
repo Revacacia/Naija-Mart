@@ -973,7 +973,8 @@ function downloadSave() {
   toast('💾 Save exported — keep am safe. Import fit restore am anytime.', 'good');
 }
 // ---- visuals: signboard / promo / road closure / house props / rain ----
-let lifeVisuals = null, rainPoints = null, lifeChatterT = 6;
+let lifeVisuals = null, rainPoints = null, rainDrops = null, rainSplash = null,
+  puddleGroup = null, puddleMat = null, wetness = 0, lifeChatterT = 6;
 // Rain must never fall through a roof (Shem phone bug): house, shop and
 // the Danfo interior are dry. Points whose world x/z lands under a roof
 // are parked below the floor; rain outside stays visible through
@@ -996,17 +997,50 @@ function playerUnderRoof() {
 }
 function rainState() {
   let visiblePts = 0, indoorPts = 0;
-  if (rainPoints?.visible) {
+  if (rainPoints?.visible && rainDrops) {
     const arr = rainPoints.geometry.attributes.position.array;
-    for (let i = 0; i < arr.length; i += 3) {
-      if (arr[i+1] > -1) visiblePts++;
-      if (arr[i+1] > -1 && rainUnderRoof(rainPoints.position.x + arr[i], rainPoints.position.z + arr[i+2])) indoorPts++;
-    }
+    rainDrops.forEach((d, i) => {
+      const renderedY = arr[i * 6 + 1]; // under-roof drops are parked at -5
+      if (renderedY > -1) visiblePts++;
+      if (renderedY > -1 && rainUnderRoof(rainPoints.position.x + d.x, rainPoints.position.z + d.z)) indoorPts++;
+    });
   }
   return { weather: ensureLifeState().weather, pointsVisible: !!rainPoints?.visible,
     visiblePts, indoorPts, playerUnderRoof: playerUnderRoof(),
+    streaks: rainDrops ? rainDrops.length : 0,
+    splashesVisible: !!rainSplash?.visible,
+    puddlesVisible: !!puddleGroup?.visible,
+    wetness: +wetness.toFixed(3),
+    fog: scene?.fog ? [Math.round(scene.fog.near), Math.round(scene.fog.far)] : null,
+    sunIntensity: typeof sun !== 'undefined' ? +sun.intensity.toFixed(3) : null,
     rainGain: audioLoops.rain ? +audioLoops.rain.g.gain.value.toFixed(4) : null,
     rainFilterHz: audioLoops.rain?.f ? Math.round(audioLoops.rain.f.frequency.value) : null };
+}
+function buildPuddles() {
+  // Standing water where rain actually collects: carriageway low spots,
+  // pavement joints, shop forecourt. Dark, near-mirror roughness so the
+  // overcast sky reflects; opacity follows wetness (builds + dries).
+  puddleGroup = new THREE.Group(); puddleGroup.name = 'rain-puddles';
+  puddleMat = new THREE.MeshStandardMaterial({ color: 0x33424e, roughness: 0.06,
+    metalness: 0.25, transparent: true, opacity: 0, depthWrite: false });
+  const geo = new THREE.CircleGeometry(1, 20);
+  const add = (x, y, z, sx, sz, ry) => {
+    const m = new THREE.Mesh(geo, puddleMat);
+    m.rotation.set(-Math.PI / 2, 0, ry); m.position.set(x, y, z);
+    m.scale.set(sx, sz, 1); m.receiveShadow = true; puddleGroup.add(m);
+  };
+  let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  if (typeof routePointAt === 'function') {
+    for (let i = 0; i < (LOW_END ? 40 : 80); i++) {
+      const onPavement = i % 3 === 2;
+      const pt = routePointAt(6 + rnd() * 205, (rnd() < 0.5 ? -1 : 1) * (onPavement ? 5.0 : 1.2 + rnd() * 1.6));
+      add(pt.x, onPavement ? 0.112 : 0.058, pt.z, 0.7 + rnd() * 1.5, 0.45 + rnd() * 0.8, rnd() * 3);
+    }
+  }
+  for (let i = 0; i < 14; i++) // mart forecourt + pavement
+    add(-13 + rnd() * 26, i % 2 ? 0.152 : 0.058, i % 2 ? 9.2 + rnd() * 2.4 : 14.6 + rnd() * 1.8,
+      0.6 + rnd() * 1.3, 0.4 + rnd() * 0.7, rnd() * 3);
+  puddleGroup.visible = false; scene.add(puddleGroup);
 }
 function syncLifeVisuals() {
   if (typeof scene === 'undefined' || !scene) return;
@@ -1032,26 +1066,76 @@ function syncLifeVisuals() {
 function updateLife(dt) {
   if (G.mode !== 'playing') return;
   const L = ensureLifeState();
-  // rain: pooled points around player, capped on low-end
-  if (L.weather === 'rain' && typeof scene !== 'undefined') {
+  // Rain, layered like the real thing (reference: streaks near camera +
+  // grey veil/fog + wet dark glossy ground + splash rings; drops are
+  // only resolvable as streaks within ~20m, beyond that fog carries it).
+  const raining = L.weather === 'rain' && typeof scene !== 'undefined';
+  wetness = clamp(wetness + (raining ? dt / 7 : -dt / 45), 0, 1);
+  if (!puddleGroup && typeof scene !== 'undefined' && scene) buildPuddles();
+  if (puddleGroup) {
+    puddleGroup.visible = wetness > 0.03;
+    if (puddleMat) puddleMat.opacity = wetness * 0.62;
+  }
+  if (raining) {
     if (!rainPoints) {
-      const n = LOW_END ? 350 : 900, pos = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) { pos[i*3] = (Math.random()-0.5)*36; pos[i*3+1] = Math.random()*14; pos[i*3+2] = (Math.random()-0.5)*36; }
-      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      rainPoints = new THREE.Points(geo, new THREE.PointsMaterial({ color:0x93c5fd, size:0.09, transparent:true, opacity:0.75 }));
-      rainPoints.frustumCulled = false; scene.add(rainPoints);
+      const n = LOW_END ? 550 : 1500;
+      rainDrops = Array.from({ length: n }, () => ({
+        x: (Math.random() - 0.5) * 38, y: Math.random() * 15, z: (Math.random() - 0.5) * 38,
+        v: 8.5 + Math.random() * 4.5, len: 0.32 + Math.random() * 0.42 }));
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3));
+      rainPoints = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({
+        color: 0xd7e6f2, transparent: true, opacity: 0.34, depthWrite: false }));
+      rainPoints.name = 'rain-streaks'; rainPoints.frustumCulled = false; scene.add(rainPoints);
+      // splash rings where drops land (exposed ground only)
+      const sn = LOW_END ? 90 : 220;
+      const ring = canvasTex(64, 64, (c) => {
+        c.strokeStyle = 'rgba(220,238,250,.95)'; c.lineWidth = 4;
+        c.beginPath(); c.arc(32, 32, 24, 0, 7); c.stroke();
+        c.strokeStyle = 'rgba(220,238,250,.45)'; c.lineWidth = 3;
+        c.beginPath(); c.arc(32, 32, 14, 0, 7); c.stroke();
+      });
+      const sgeo = new THREE.BufferGeometry();
+      sgeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(sn * 3), 3));
+      rainSplash = new THREE.Points(sgeo, new THREE.PointsMaterial({ map: ring.tex,
+        size: 0.34, transparent: true, opacity: 0.5, depthWrite: false, color: 0xeaf4fc }));
+      rainSplash.name = 'rain-splashes'; rainSplash.frustumCulled = false;
+      rainSplash.userData.life = new Float32Array(sn).map(() => Math.random());
+      scene.add(rainSplash);
     }
-    rainPoints.visible = true;
+    rainPoints.visible = true; rainSplash.visible = true;
     rainPoints.position.set(player.pos.x, 0, player.pos.z);
+    rainSplash.position.set(player.pos.x, 0, player.pos.z);
+    const t = performance.now() / 1000;
+    const gust = 0.55 + 0.45 * Math.sin(t * 0.45) + 0.25 * Math.sin(t * 1.7); // wind sheets
     const arr = rainPoints.geometry.attributes.position.array;
-    for (let i = 0; i < arr.length; i += 3) {
-      arr[i+1] -= dt * 11;
-      if (arr[i+1] < 0) arr[i+1] = 13 + Math.random() * 2;
+    rainDrops.forEach((d, i) => {
+      d.y -= dt * d.v; d.x += dt * gust * 1.6;
+      if (d.y < 0) { d.y = 13 + Math.random() * 3; d.x = (Math.random() - 0.5) * 38; d.z = (Math.random() - 0.5) * 38; }
+      if (d.x > 19) d.x -= 38;
       // Roof collision: a drop over house/shop/Danfo never renders inside.
-      if (rainUnderRoof(player.pos.x + arr[i], player.pos.z + arr[i+2])) arr[i+1] = -5;
-    }
+      const dry = rainUnderRoof(player.pos.x + d.x, player.pos.z + d.z);
+      const y = dry ? -5 : d.y;
+      arr[i * 6] = d.x; arr[i * 6 + 1] = y; arr[i * 6 + 2] = d.z;
+      arr[i * 6 + 3] = d.x - gust * d.len * 0.22; arr[i * 6 + 4] = y + d.len; arr[i * 6 + 5] = d.z;
+    });
     rainPoints.geometry.attributes.position.needsUpdate = true;
-  } else if (rainPoints) rainPoints.visible = false;
+    const sarr = rainSplash.geometry.attributes.position.array, life = rainSplash.userData.life;
+    for (let i = 0; i < life.length; i++) {
+      life[i] -= dt * 2.6;
+      if (life[i] <= 0) {
+        life[i] = 0.35 + Math.random() * 0.8;
+        sarr[i * 3] = (Math.random() - 0.5) * 30; sarr[i * 3 + 2] = (Math.random() - 0.5) * 30;
+      }
+      const dry = rainUnderRoof(player.pos.x + sarr[i * 3], player.pos.z + sarr[i * 3 + 2]);
+      sarr[i * 3 + 1] = dry ? -5 : 0.09;
+    }
+    rainSplash.geometry.attributes.position.needsUpdate = true;
+    rainSplash.material.opacity = 0.18 + wetness * 0.38;
+  } else {
+    if (rainPoints) rainPoints.visible = false;
+    if (rainSplash) rainSplash.visible = false;
+  }
   // ambience: customer chatter bursts + staff greetings (procedural, no songs)
   lifeChatterT -= dt;
   if (lifeChatterT <= 0) {
@@ -4756,6 +4840,12 @@ function danfoRouteInfo() {
     neighbourhoodStreets:NEIGHBOURHOOD_STREETS.length,
     neighbourhoodJunctions:NEIGHBOURHOOD_JUNCTIONS.length,
     explorationDist:+explorationDistance(player.pos).toFixed(1),
+    buildings:danfoCorridor.buildings?.length||0,
+    buildingsSkipped:danfoCorridor.buildingsSkipped||0,
+    minBuildingStreetDist:(()=>{if(!danfoCorridor.buildings?.length||!danfoCorridor.rectStreetDist)return null;
+      let worst=null;for(const b of danfoCorridor.buildings){const d=danfoCorridor.rectStreetDist(b.x,b.z,b.hw,b.hd);
+        if(!worst||d<worst.d)worst={d:+d.toFixed(2),label:b.label,x:+b.x.toFixed(1),z:+b.z.toFixed(1)};}
+      return worst;})(),
     nearestStop:(()=>{const n=nearestDanfoStop(player.pos);return{name:n.stop.name,dir:n.dir,dist:+n.dist.toFixed(1)};})()};
 }
 
@@ -5023,6 +5113,26 @@ function buildDanfoCorridor() {
   // split points (bus stops along a straight road).
   const ALL_STREETS=[...DANFO_CENTERLINE.slice(0,-1).map((p,i)=>[p,DANFO_CENTERLINE[i+1]]),
     ...EXPLORATION_STUBS,...NEIGHBOURHOOD_STREETS];
+  // Street clearance (Shem: Danfo passing through buildings / buildings
+  // on the road): no building footprint may enter carriageway+pavement
+  // (6.1m from any centreline) of ANY street, not just its own frontage.
+  // Corner lots that would block the crossing street are nudged along
+  // the frontage or skipped — the route stays physically clear.
+  danfoCorridor.buildings=[]; danfoCorridor.buildingsSkipped=0;
+  const ptSegDist=(px,pz,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],L=dx*dx+dz*dz;
+    const t=L?clamp(((px-a[0])*dx+(pz-a[1])*dz)/L,0,1):0;
+    return Math.hypot(px-(a[0]+dx*t),pz-(a[1]+dz*t));};
+  const rectStreetDist=(x,z,hw,hd)=>{let m=1e9;
+    for(const [a,b] of ALL_STREETS){
+      // segment vs rect: sample closest approach via rect-clamped points
+      const nS=Math.max(8,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2));
+      for(let i=0;i<=nS;i++){const t=i/nS,px=a[0]+(b[0]-a[0])*t,pz=a[1]+(b[1]-a[1])*t;
+        m=Math.min(m,Math.hypot(px-clamp(px,x-hw,x+hw),pz-clamp(pz,z-hd,z+hd)));}
+      for(const [cx,cz] of [[x-hw,z-hd],[x+hw,z-hd],[x-hw,z+hd],[x+hw,z+hd]])
+        m=Math.min(m,ptSegDist(cx,cz,a,b));
+    } return m;};
+  const pointStreetDist=(x,z)=>Math.min(...ALL_STREETS.map(([a,b])=>ptSegDist(x,z,a,b)));
+  danfoCorridor.rectStreetDist=rectStreetDist;
   const samePt=(a,b)=>Math.abs(a[0]-b[0])<0.01&&Math.abs(a[1]-b[1])<0.01;
   const trimAt=(seg,pt,dirx,dirz)=>{
     // T-junction: another street ends in the middle of this one / this
@@ -5086,14 +5196,15 @@ function buildDanfoCorridor() {
       const t=d/len,side=(Math.floor(d/9)%2)?1:-1;
       const lx2=x1+(x2-x1)*t+rx*side*6.45, lz2=z1+(z2-z1)*t+rz*side*6.45; // lamp on verge
       const tx2=x1+(x2-x1)*t-rx*side*6.45, tz2=z1+(z2-z1)*t-rz*side*6.45; // tree on verge
-      if(!RIVAL_SHOPS.some(r=>Math.hypot(lx2-r.x,lz2-r.z)<7))
+      if(pointStreetDist(lx2,lz2)>=6.25&&!RIVAL_SHOPS.some(r=>Math.hypot(lx2-r.x,lz2-r.z)<7))
         lampTransforms.push({x:lx2,z:lz2});
-      if(!RIVAL_SHOPS.some(r=>Math.hypot(tx2-r.x,tz2-r.z)<7.5))
+      if(pointStreetDist(tx2,tz2)>=6.25&&!RIVAL_SHOPS.some(r=>Math.hypot(tx2-r.x,tz2-r.z)<7.5))
         treeTransforms.push({x:tx2,z:tz2,s:0.85+((d*37)%10)/28});
     }
     for(let d=1.5;d<len;d+=2.4)for(const side of[-1,1]){
       if(d<4.4||d>len-4.4||nearBreak(d,4.4))continue; // fence posts clear of junctions
-      const t=d/len;postTransforms.push({x:x1+(x2-x1)*t+rx*side*6.85,z:z1+(z2-z1)*t+rz*side*6.85});
+      const t=d/len,px2=x1+(x2-x1)*t+rx*side*6.85,pz2=z1+(z2-z1)*t+rz*side*6.85;
+      if(pointStreetDist(px2,pz2)>=6.25)postTransforms.push({x:px2,z:pz2});
     }
     return c;
   };
@@ -5128,7 +5239,17 @@ function buildDanfoCorridor() {
   const shopNames=['MAMA NGOZI','BARBER','POS · PRINT','PHARMACY','BAKERY','TAILOR','PHONE REPAIR','COLD STORE','PROVISION','BUKA','SALON','BOOKSHOP'];
   const wallCols=[0xe8dcc0,0xdbeafe,0xfce7f3,0xdcfce7,0xf3d9a4,0xe5d3b3,0xd9e6d0];
   let buildingSeq=0;
-  const building=(g,x,z,ry,w=6.4,d=5,h=3.6,label=null)=>{
+  const building=(g,x0,z0,ry,w=6.4,d=5,h=3.6,label=null)=>{
+    const horiz0=Math.abs(Math.cos(ry))>0.5;
+    const hw=(horiz0?w:d)/2,hd=(horiz0?d:w)/2;
+    const fx0=Math.sin(ry),fz0=Math.cos(ry),tx0=Math.cos(ry),tz0=-Math.sin(ry);
+    let x=null,z=null;
+    for(const back of[0,1.3])for(const along of[0,2.4,-2.4,4.8,-4.8]){
+      const cx=x0+tx0*along-fx0*back,cz=z0+tz0*along-fz0*back;
+      if(rectStreetDist(cx,cz,hw,hd)>=6.15){x=cx;z=cz;break;}
+    }
+    if(x===null){danfoCorridor.buildingsSkipped++;return null;}
+    danfoCorridor.buildings.push({x,z,hw,hd,label:label||'building'});
     const col=wallCols[buildingSeq%wallCols.length];buildingSeq++;
     const body=B(g,w,h,d,col,x,h/2,z,ry);
     B(g,w+0.55,0.24,d+0.55,buildingSeq%3?0x92400e:0x374151,x,h+0.22,z,ry);
@@ -5148,7 +5269,7 @@ function buildDanfoCorridor() {
     for(let d=5;d<seg.len-2;d+=step){
       for(const side of[-1,1]){
         if((Math.floor(d/step)+si+(side>0?1:0))%3===0)continue; // gaps: trees/plots
-        const t=d/seg.len,x=seg.x1+(seg.x2-seg.x1)*t+rx*side*9.6,z=seg.z1+(seg.z2-seg.z1)*t+rz*side*9.6;
+        const t=d/seg.len,x=seg.x1+(seg.x2-seg.x1)*t+rx*side*8.7,z=seg.z1+(seg.z2-seg.z1)*t+rz*side*8.7;
         const ry=Math.atan2(-rx*side,-rz*side);
         if(x>-132&&x<-108&&z>-90&&z<-62)continue; // house + compound stay clear (no pharmacy inside)
         building(g,x,z,ry,5.6+((buildingSeq*29)%18)/10,4.8,3.2+((buildingSeq*17)%14)/10,
@@ -5161,7 +5282,7 @@ function buildDanfoCorridor() {
     const h=Math.atan2(z2-z1,x2-x1),rx=-Math.sin(h),rz=Math.cos(h);
     const c=chunk((x1+x2)/2,(z1+z2)/2,36),g=c.group;
     for(const t of[0.38,0.72])for(const side of[-1,1]){
-      const x=x1+(x2-x1)*t+rx*side*9.4,z=z1+(z2-z1)*t+rz*side*9.4;
+      const x=x1+(x2-x1)*t+rx*side*8.7,z=z1+(z2-z1)*t+rz*side*8.7;
       if(x>-132&&x<-108&&z>-90&&z<-62)continue;
       building(g,x,z,Math.atan2(-rx*side,-rz*side),6,4.8,3.4,shopNames[buildingSeq%shopNames.length]);
     }
@@ -5177,7 +5298,7 @@ function buildDanfoCorridor() {
     const step=LOW_END?16:11;
     for(let d=6;d<len-3;d+=step)for(const side of[-1,1]){
       if((Math.floor(d/step)+(side>0?1:0))%3===0)continue;
-      const t=d/len,x=x1+(x2-x1)*t+rx*side*9.6,z=z1+(z2-z1)*t+rz*side*9.6;
+      const t=d/len,x=x1+(x2-x1)*t+rx*side*8.7,z=z1+(z2-z1)*t+rz*side*8.7;
       // keep the football pitch block + mart frontage clear
       if(x>17&&x<35&&z>41&&z<51)continue;
       if(RIVAL_SHOPS.some(r=>Math.hypot(x-r.x,z-r.z)<9))continue; // rival shop plots stay clear
@@ -5282,42 +5403,49 @@ function buildDanfoCorridor() {
   }
   // ---- landmarks ----
   { // Grace Chapel, Church Street
-    const g=landmark(-104,-58);
-    B(g,7,4.2,9,0xf8fafc,-104.5,2.1,-58);B(g,7.6,0.3,9.6,0x7c2d12,-104.5,4.45,-58);
-    B(g,1.4,6.4,1.4,0xffffff,-101.8,3.2,-61.8);
-    B(g,0.16,1.15,0.16,0xfacc15,-101.8,7.05,-61.8);B(g,0.72,0.16,0.16,0xfacc15,-101.8,7.18,-61.8);
-    sign(g,'GRACE CHAPEL','Church Street',-100.85,3.1,-58,Math.PI/2,4.2,'#ffffff','#0b3d24');
-    addCollider(-108,-62.5,-101,-53.5);
+    const g=landmark(-120,-58); // terminus of Church Close, clear of the road
+    B(g,7,4.2,9,0xf8fafc,-121.5,2.1,-58);B(g,7.6,0.3,9.6,0x7c2d12,-121.5,4.45,-58);
+    B(g,1.4,6.4,1.4,0xffffff,-118.8,3.2,-61.8);
+    B(g,0.16,1.15,0.16,0xfacc15,-118.8,7.05,-61.8);B(g,0.72,0.16,0.16,0xfacc15,-118.8,7.18,-61.8);
+    sign(g,'GRACE CHAPEL','Church Street',-117.85,3.1,-58,Math.PI/2,4.2,'#ffffff','#0b3d24');
+    addCollider(-125,-62.5,-118,-53.5);
+    danfoCorridor.buildings.push({x:-121.5,z:-58,hw:3.5,hd:4.5,label:'GRACE CHAPEL'});
   }
   { // Market stalls, Market Junction
     const g=landmark(-90,-42);
     const cols=[0xdc2626,0xfacc15,0x2563eb,0x16a34a,0xf472b6,0xf97316];
     for(let i=0;i<(LOW_END?5:8);i++){
-      const x=-96+i*1.75,z=-42.5-(i%2)*1.4;
-      B(g,1.55,0.85,1.15,0x9a6a3b,x,0.45,z);
+      const x=-96+i*1.75,z=-44.95;
+      B(g,1.55,0.85,0.9,0x9a6a3b,x,0.45,z);
       const um=new THREE.Mesh(new THREE.ConeGeometry(1.25,0.55,10),MAT(cols[i%cols.length],{roughness:0.9}));
       um.position.set(x,1.85,z);g.add(um);
       B(g,0.07,1.5,0.07,0x6b4423,x,1.05,z);
       for(let j=0;j<3;j++)B(g,0.34,0.28,0.34,cols[(i+j)%cols.length],x-0.45+j*0.45,1.02,z);
-      addCollider(x-0.85,z-0.7,x+0.85,z+0.7);
+      addCollider(x-0.85,z-0.5,x+0.85,z+0.5);
     }
-    sign(g,'MARKET JUNCTION','fresh food · provisions',-90,3.4,-44.2,0,4.6);
+    sign(g,'MARKET JUNCTION','fresh food · provisions',-90,3.4,-46.6,0,4.6);
   }
   { // Community school
     const g=landmark(-70,-18);
-    B(g,8,3.8,6,0xfef3c7,-71,1.9,-18);B(g,8.6,0.28,6.6,0x14532d,-71,4.05,-18);
-    for(let i=0;i<7;i++)B(g,0.09,1.5,0.09,0x374151,-66.8,0.75,-21+i*1.0);
-    B(g,0.09,0.12,6.2,0xfacc15,-66.8,1.55,-18);
-    sign(g,'COMMUNITY SCHOOL','School Gate',-66.7,2.75,-18,Math.PI/2,4.4,'#14532d','#ffffff');
-    addCollider(-75,-21,-67,-15);
+    // block between route (x-64) and loop street (x-79): narrow school
+    B(g,6.4,3.8,6,0xfef3c7,-71.5,1.9,-18);B(g,7,0.28,6.6,0x14532d,-71.5,4.05,-18);
+    for(let i=0;i<7;i++)B(g,0.09,1.5,0.09,0x374151,-67.9,0.75,-21+i*1.0);
+    B(g,0.09,0.12,6.2,0xfacc15,-67.9,1.55,-18);
+    sign(g,'COMMUNITY SCHOOL','School Gate',-67.8,2.75,-18,Math.PI/2,4.4,'#14532d','#ffffff');
+    addCollider(-74.7,-21,-68.3,-15);
+    danfoCorridor.buildings.push({x:-71.5,z:-18,hw:3.2,hd:3,label:'COMMUNITY SCHOOL'});
   }
   { // Motor park: parked danfos + shelter
     const g=landmark(-55,1);
-    sign(g,'MOTOR PARK','Danfo · keke · taxi',-55,3.5,-1.8,Math.PI,4.8);
-    for(let i=0;i<3;i++){
-      const x=-60+i*5.2,z=2.2;
+    sign(g,'MOTOR PARK','Danfo · keke · taxi',-52.5,3.5,-11.6,Math.PI,4.8);
+    for(let i=0;i<2;i++){
+      const x=-55.5+i*5.6,z=-14.8;
       B(g,4.4,1.75,1.95,0xfacc15,x,1.15,z);B(g,4.45,0.32,2.0,0x111827,x,0.82,z);
       B(g,3.7,0.62,2.0,0x1f2a33,x,1.72,z);
+      B(g,4.0,0.22,1.8,0xfde68a,x,2.12,z); // roof cap
+      B(g,0.08,0.5,1.7,0x1f2a33,x+2.22,1.45,z); // windscreen
+      for(const hz of[-0.62,0.62])B(g,0.06,0.22,0.34,0xfff6dd,x+2.24,0.95,z+hz); // headlights
+      B(g,1.5,0.34,0.06,0xffffff,x+0.6,1.98,z+1.01); // route board
       for(const wx of[-1.45,1.45])for(const wz of[-0.95,0.95]){
         const w=new THREE.Mesh(new THREE.CylinderGeometry(0.36,0.36,0.18,14),MAT(0x111827));
         w.rotation.x=Math.PI/2;w.position.set(x+wx,0.36,z+wz);g.add(w);}
@@ -5326,11 +5454,12 @@ function buildDanfoCorridor() {
   }
   { // Filling station
     const g=landmark(-52,2);
-    B(g,7.5,0.28,6.5,0xffffff,-52.5,3.55,2);B(g,7.7,0.34,0.35,0x16a34a,-52.5,3.42,-1.2);
-    for(const [x,z] of [[-55,-0.5],[-50,-0.5],[-55,4.5],[-50,4.5]])B(g,0.28,3.5,0.28,0x9aa0a6,x,1.75,z);
-    for(const x of[-53.6,-51.4]){B(g,0.75,1.35,0.55,0xdc2626,x,0.68,2);B(g,0.55,0.45,0.06,0xffffff,x,1.05,1.7);}
-    sign(g,'FILLING STATION','fuel · air · shop',-48.6,4.35,2,Math.PI/2,4.6,'#14532d','#ffffff');
-    addCollider(-56.5,-1.5,-48.5,5.5);
+    B(g,7.5,0.28,6.5,0xffffff,-55,3.55,2);B(g,7.7,0.34,0.35,0x16a34a,-55,3.42,-1.2);
+    for(const [x,z] of [[-57.5,-0.5],[-52.5,-0.5],[-57.5,4.5],[-52.5,4.5]])B(g,0.28,3.5,0.28,0x9aa0a6,x,1.75,z);
+    for(const x of[-56.1,-53.9]){B(g,0.75,1.35,0.55,0xdc2626,x,0.68,2);B(g,0.55,0.45,0.06,0xffffff,x,1.05,1.7);}
+    sign(g,'FILLING STATION','fuel · air · shop',-51.1,4.35,2,Math.PI/2,4.6,'#14532d','#ffffff');
+    addCollider(-59,-1.5,-51,5.5);
+    danfoCorridor.buildings.push({x:-55,z:2,hw:1.8,hd:2.5,label:'FILLING STATION pumps'}); // canopy may overhang forecourt
   }
   { // bridge/culvert rails + drain on School side street approach
     const g=landmark(-73,-29);
@@ -5362,13 +5491,13 @@ function buildDanfoCorridor() {
       addCollider(pav.x-0.25,pav.z-0.25,pav.x+0.25,pav.z+0.25);
     }
   }
-  const dirBoards=[
-    [-98,-66,'NAIJA MART →','Church · Market · School',Math.PI/2],
-    [-82,-43,'← HOUSE GATE','Market · Church',-Math.PI/2],
-    [-64,-23,'NAIJA MART →','Motor Park · Filling Station',Math.PI/2],
-    [-46,-1,'← HOUSE GATE','School · Market · Church',-Math.PI/2],
-    [-28,14,'NAIJA MART →','Junction ahead',Math.PI/2],
-    [-20,21.8,'← HOUSE GATE','Filling · Motor Park · Market',Math.PI],
+  const dirBoards=[ // poles on pavement back edge, never in carriageway
+    [-91.7,-66,'NAIJA MART →','Church · Market · School',Math.PI/2],
+    [-75.7,-43,'← HOUSE GATE','Market · Church',-Math.PI/2],
+    [-57.7,-23,'NAIJA MART →','Motor Park · Filling Station',Math.PI/2],
+    [-39.7,-1,'← HOUSE GATE','School · Market · Church',-Math.PI/2],
+    [-21.7,14,'NAIJA MART →','Junction ahead',Math.PI/2],
+    [-20,23.6,'← HOUSE GATE','Filling · Motor Park · Market',Math.PI],
   ];
   for(const [x,z,text,sub,ry] of dirBoards){
     const g=chunk(x,z,34).group;
@@ -5392,7 +5521,7 @@ function buildDanfoCorridor() {
   // neighbourhood. All beyond walkable bounds, so no colliders needed.
   const backdrop=[];
   const backdropRow=(x0,z0,x1,z1,ry)=>{
-    const len=Math.hypot(x1-x0,z1-z0),n=Math.max(2,Math.round(len/10.5));
+    const len=Math.hypot(x1-x0,z1-z0),n=Math.max(1,Math.round(len/10.5));
     const cols=[0xe8dcc0,0xdbeafe,0xfce7f3,0xdcfce7,0xf3d9a4,0xe5d3b3,0xd9e6d0,0xfef3c7];
     for(let i=0;i<n;i++){ const t=(i+0.5)/n;
       backdrop.push({x:x0+(x1-x0)*t,z:z0+(z1-z0)*t,ry,w:8.8,d:6,
@@ -5402,10 +5531,12 @@ function buildDanfoCorridor() {
   };
   backdropRow(67.5,4,67.5,74,-Math.PI/2);    // east of Unity Road
   backdropRow(-8,80.5,64,80.5,Math.PI);      // south of Unity Close
-  backdropRow(-42,6,-42,36,Math.PI/2);       // west of Junction (mart road west end)
+  backdropRow(-58.9,20.1,-50.1,20.1,0); // end screen west of mart road, face clear of z=11 street
   backdropRow(-157.5,-106,-157.5,-54,Math.PI/2); // west of house street
   backdropRow(-154,-111,-86,-111,0);         // south of South Avenue
   backdropRow(-80,-108,-80,-60,-Math.PI/2);  // east of Church St / South Avenue east end
+  for(const it of backdrop){const horiz=Math.abs(Math.cos(it.ry))>0.5;
+    danfoCorridor.buildings.push({x:it.x,z:it.z,hw:(horiz?it.w:it.d)/2,hd:(horiz?it.d:it.w)/2,label:'backdrop'});}
   window.__roadInfo={pavementWidth:2.2,pavementOffset:5,kerbOffset:3.78,
     segments:ALL_STREETS.length,backdrop:backdrop.length,
     fog:[scene.fog.near,scene.fog.far],ground:[560,440],peopleSide:5};
@@ -6853,7 +6984,7 @@ function buildFurnitureMesh(type) {
       c.fillStyle='rgba(90,90,90,.55)';for(let x=12;x<w;x+=24)for(let y=12;y<h;y+=24){c.beginPath();c.arc(x,y,3.2,0,7);c.fill();}
       c.fillStyle='rgba(0,0,0,.06)';for(let i=0;i<160;i++)c.fillRect(Math.random()*w,Math.random()*h,2,2);});
     peg.tex.wrapS=peg.tex.wrapT=THREE.RepeatWrapping;peg.tex.repeat.set(4,2);
-    const back=new THREE.Mesh(new THREE.BoxGeometry(3.6,1.95,0.08),new THREE.MeshStandardMaterial({map:peg.tex,roughness:.7}));
+    const back=new THREE.Mesh(new THREE.BoxGeometry(3.6,1.95,0.08),new THREE.MeshStandardMaterial({map:peg.tex,roughness:.55,metalness:.18}));
     back.position.set(0,0.98,-0.42);back.castShadow=!LOW_END;back.receiveShadow=true;g.add(back);
     for (const sx of [-1.74, 1.74]) {
       box(0.13, 1.98, 0.92, 0x3c454e, sx, 0.99, 0, { parent: g }); // uprights
@@ -6864,11 +6995,36 @@ function buildFurnitureMesh(type) {
     box(3.62, 0.14, 0.97, 0x0e5c34, 0, 2.02, 0, { parent: g }); // top cap
     box(3.6, 0.24, 0.06, 0x9aa0a6, 0, 0.13, 0.45, { parent: g, metalness:.45, roughness:.45 }); // kick plate
     box(3.6, 0.2, 0.88, 0xd1d5db, 0, 0.11, 0, { parent: g }); // plinth
+    box(3.62, 0.09, 0.7, 0x2b3138, 0, 0.045, -0.06, { parent: g, cast: false }); // recessed toe-kick shadow
+    // perforated end panels (real gondola ends, not open slabs)
+    for (const sx of [-1.79, 1.79]) {
+      const end = new THREE.Mesh(new THREE.BoxGeometry(0.045, 1.86, 0.86),
+        new THREE.MeshStandardMaterial({ map: peg.tex, roughness: .55, metalness: .18 }));
+      end.position.set(sx, 1.0, 0); end.castShadow = !LOW_END; end.receiveShadow = true; g.add(end);
+      box(0.06, 0.1, 0.9, 0x0e5c34, sx, 1.96, 0, { parent: g, cast: false }); // end cap rail
+    }
+    // warm LED strip under top cap washing the top row (supermarket gondola)
+    if (!LOW_END) box(3.3, 0.025, 0.05, 0xfff1cf, 0, 1.93, 0.34,
+      { parent: g, cast: false, emissive: 0xffe9bb, emissiveIntensity: 1.5 });
     for (let s2 = 0; s2 < 3; s2++) {
       const y = 0.3 + s2 * 0.56;
-      box(3.5, 0.055, 0.85, 0xf8fafc, 0, y, 0, { parent: g, cast: false, metalness:.25, roughness:.4 });
-      box(3.5, 0.09, 0.035, 0xe5e7eb, 0, y + 0.045, 0.44, { parent: g, cast: false }); // front lip
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.055, 0.85),
+        new THREE.MeshStandardMaterial({ map: peg.tex, roughness: .38, metalness: .35 }));
+      deck.position.set(0, y, 0); deck.receiveShadow = true; g.add(deck); // perforated steel deck
+      box(3.5, 0.09, 0.035, 0xe5e7eb, 0, y + 0.045, 0.44, { parent: g, cast: false, metalness:.3, roughness:.4 }); // front lip
       box(3.5, 0.055, 0.02, 0xfacc15, 0, y + 0.05, 0.465, { parent: g, cast: false }); // price strip
+      if (!LOW_END) {
+        // clear ticket-channel cover over the price strip
+        const cover = box(3.5, 0.075, 0.012, 0, 0, y + 0.052, 0.482, { parent: g, cast: false,
+          mat: new THREE.MeshStandardMaterial({ color: 0xdff2fb, transparent: true, opacity: 0.22, roughness: 0.12, metalness: 0.1 }) });
+        cover.receiveShadow = false;
+        // wire front fence + dividers keep facings straight (real gondola)
+        box(3.44, 0.018, 0.018, 0xb8bfc7, 0, y + 0.16, 0.4, { parent: g, cast: false, metalness:.6, roughness:.3 });
+        for (const dx of [-1.16, 0, 1.16]) {
+          box(0.016, 0.13, 0.016, 0xb8bfc7, dx, y + 0.1, 0.4, { parent: g, cast: false, metalness:.6, roughness:.3 });
+          box(0.014, 0.014, 0.72, 0xaab2bc, dx, y + 0.07, 0.02, { parent: g, cast: false, metalness:.6, roughness:.3 });
+        }
+      }
       for (let tx = -1.6; tx <= 1.61; tx += 0.35)
         box(0.025, 0.04, 0.012, 0xffffff, tx, y + 0.05, 0.478, { parent: g, cast: false }); // strip tick marks
       for(const bx of[-1.55,0,1.55]){const br=box(0.06,0.16,0.5,0x9aa0a6,bx,y-0.1,0.12,{parent:g,cast:false});br.rotation.x=0.35;} // brackets
@@ -6876,8 +7032,13 @@ function buildFurnitureMesh(type) {
     }
   } else if (type === 'storage') {
     for(const sx of[-1.52,1.52])for(const sz of[-.42,.42])box(.11,2.35,.11,0xea580c,sx,1.18,sz,{parent:g});
-    for(let lvl=0;lvl<3;lvl++){const y=.28+lvl*.78;box(3.15,.09,.95,0x374151,0,y,0,{parent:g});box(3.15,.12,.06,0xfacc15,0,y+.03,.5,{parent:g,cast:false});}
-    box(3.15,.1,.95,0x374151,0,2.38,0,{parent:g});
+    for(let lvl=0;lvl<3;lvl++){const y=.28+lvl*.78;box(3.15,.09,.95,0x374151,0,y,0,{parent:g,metalness:.35,roughness:.5});box(3.15,.12,.06,0xfacc15,0,y+.03,.5,{parent:g,cast:false});}
+    box(3.15,.1,.95,0x374151,0,2.38,0,{parent:g,metalness:.35,roughness:.5});
+    for(const sx of[-1.52,1.52]){ // side cross-braces + foot plates (warehouse racking)
+      for(const rz of[-0.42,0.42])box(.2,.05,.2,0x1f2937,sx,.025,rz,{parent:g,cast:false});
+      const brace=box(.05,2.5,.05,0xc2410c,sx,1.18,0,{parent:g,cast:false});brace.rotation.x=0.36;
+      const brace2=box(.05,2.5,.05,0xc2410c,sx,1.18,0,{parent:g,cast:false});brace2.rotation.x=-0.36;
+    }
   } else if (type === 'fridge' && modelCache.fridge) {
     const model=modelCache.fridge.scene.clone(true);
     model.traverse(o=>{if(o.isMesh){o.castShadow=o.material?.name!=='Glass';o.receiveShadow=true;}});
@@ -6903,6 +7064,9 @@ function buildFurnitureMesh(type) {
       box(1.56, 0.08, 0.07, 0x9aa0a6, dx, 0.24, 0.5, { parent: g, cast: false });
     }
     box(3.4, 0.24, 0.95, 0x2563eb, 0, 2.42, 0, { parent: g });
+    for (let i = 0; i < 9; i++) // compressor vent grille under the doors
+      box(0.3, 0.025, 0.02, 0x475569, -1.28 + i * 0.32, 0.1, 0.49, { parent: g, cast: false });
+    box(0.05, 1.85, 0.05, 0x94a3b8, 0, 1.18, 0.52, { parent: g, cast: false }); // centre door seal
   } else if (type === 'produce') {
     // wooden crate table with slanted display (reference produce crates)
     box(2.7, 0.75, 1.25, 0xb07a45, 0, 0.38, 0, { parent: g });
@@ -6910,6 +7074,10 @@ function buildFurnitureMesh(type) {
     const tray = box(2.6, 0.08, 1.15, 0xd9a05b, 0, 0.98, 0, { parent: g });
     tray.rotation.x = -0.22;
     box(2.7, 0.18, 0.08, 0x8a5a2b, 0, 0.84, 0.62, { parent: g });
+    for (let i = 0; i < 3; i++) // crate slats with shadow gaps on the front
+      box(2.66, 0.13, 0.04, i % 2 ? 0x9a6a3b : 0xb07a45, 0, 0.22 + i * 0.24, 0.64, { parent: g, cast: false });
+    for (const sx of [-1.22, 1.22]) for (const sz of [-0.5, 0.5])
+      box(0.12, 0.16, 0.12, 0x6b4423, sx, 0.08, sz, { parent: g }); // crate feet
     for (const sx of [-1.32, 1.32]) box(0.08, 0.55, 1.3, 0x8a5a2b, sx, 0.95, 0, { parent: g });
     for (let r = 0; r < 3; r++) priceTags.push({ x: -0.95 + r * 0.95, y: 0.76, z: 0.68 });
   } else if (type === 'checkout') {
@@ -8453,12 +8621,16 @@ async function loadModels() {
   const OPTIONAL = new Set(['fridge', 'truck-box', 'van-mini', 'danfo-classic']);
   let loadedCount = 0;
   const total = essential.length; // progress = playable load, deferred streams behind
-  const loadOne = async ([k, url]) => {
+  const loadOne = async ([k, url], countProgress = false) => {
     let g; try { g = await loadModel(url); } catch (e) { if (OPTIONAL.has(k)) return; throw e; }
     modelCache[k] = { scene: g.scene, clips: g.animations || [] };
-    loadedCount++;
-    const el = $('loading');
-    if (el && G.mode === 'title') el.textContent = `Loading shop… ${Math.round((loadedCount / total) * 100)}%`;
+    // Only essential models drive the title counter. Deferred models stream
+    // after "Shop ready!" and must never push it past 100%.
+    if (countProgress) {
+      loadedCount = Math.min(total, loadedCount + 1);
+      const el = $('loading');
+      if (el && G.mode === 'title') el.textContent = `Loading shop… ${Math.min(100, Math.round((loadedCount / total) * 100))}%`;
+    }
     if (k.startsWith('car-')) attachTrafficModels();
     if (k === 'truck-box' || k === 'van-mini') attachVehicleModels();
     if (k.startsWith('prod-')) { for (const f of G.furniture) if (instStock(f) > 0) refreshInstVisual(f); refreshCompetitorProducts(); }
@@ -8468,7 +8640,7 @@ async function loadModels() {
   };
   // batches of 2-3: never decode everything in one frame burst
   const batch = async (defs, n) => {
-    for (let i = 0; i < defs.length; i += n) await Promise.all(defs.slice(i, i + n).map(loadOne));
+    for (let i = 0; i < defs.length; i += n) await Promise.all(defs.slice(i, i + n).map((def) => loadOne(def, true)));
   };
   await batch(essential, LOW_END ? 2 : 3);
   attachRealHands();
@@ -13060,11 +13232,23 @@ function updateLighting() {
   // or the player switched every light off. Fridge/radio are separate
   // circuits and only follow power + radio lockdown, never this switch.
   G.dark = shopDark();
-  sun.intensity = Math.max(0.08, 1.65 * daylight);
-  sun.color.set(h > 17 ? 0xffb36b : 0xfff2d0);
+  const weather = ensureLifeState().weather;
+  const overcast = weather === 'rain' ? 1 : 0, heatHaze = weather === 'heat' ? 1 : 0;
+  sun.intensity = Math.max(0.08, 1.65 * daylight) * (overcast ? 0.34 : heatHaze ? 1.16 : 1);
+  sun.color.set(overcast ? 0xc3cfdb : h > 17 ? 0xffb36b : heatHaze ? 0xffe3ae : 0xfff2d0);
+  // Grey veil: rain fog closes in, sky dims/blurs behind cloud, exposure
+  // drops; heat goes warm and hazy. Interior light stays the player's.
+  if (scene.fog) {
+    scene.fog.color.set(overcast ? 0x93a5b3 : heatHaze ? 0xd9c9a3 : 0xbfd4e2);
+    scene.fog.near = overcast ? 30 : heatHaze ? 46 : 58;
+    scene.fog.far = overcast ? 68 : heatHaze ? 86 : 94;
+  }
+  scene.backgroundIntensity = overcast ? 0.36 : heatHaze ? 1.06 : 1;
+  scene.backgroundBlurriness = overcast ? 0.5 : 0;
+  renderer.toneMappingExposure = overcast ? 1.0 : heatHaze ? 1.18 : 1.12;
   sun.position.set(player.pos.x + 18 - ((h - 8) / 12) * 36, 30 - Math.max(0, h - 17) * 9, player.pos.z + 22);
   sun.target.position.set(player.pos.x, 0, player.pos.z); sun.target.updateMatrixWorld();
-  hemi.intensity = 0.25 + 0.6 * daylight + (shopLightsLit() ? (G.assets.lights || 0) * 0.045 : 0);
+  hemi.intensity = 0.25 + 0.6 * daylight + (overcast ? 0.22 : 0) + (shopLightsLit() ? (G.assets.lights || 0) * 0.045 : 0);
   interiorLights.forEach((l) => {
     const zone = l.userData.zone || 'aisles';
     l.intensity = (powered && lightZoneOn(zone)) ? 9 + (G.assets.lights || 0) * 2.4 : 0;
