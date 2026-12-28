@@ -688,7 +688,12 @@ function loadSave() {
     } else { G.genPos = null; G.genPlaced = false; }
     // Generator alleyway-only migration: old saves with gen at front/
     // inside move to the painted alley pad (fuel/on state preserved).
-    if (G.genPlaced && G.genPos && !(G.genPos.x>=-13.7&&G.genPos.x<=-11.15&&G.genPos.z>=-7.6&&G.genPos.z<=8.3)) {
+    const _shadeFits = G.genPos && [[-1.12,-0.94],[1.12,-0.94],[1.12,0.94],[-1.12,0.94]].every(([lx,lz]) => {
+      const c = Math.cos(G.genPos.rot || 0), sn = Math.sin(G.genPos.rot || 0);
+      const wx = G.genPos.x + lx * c + lz * sn, wz = G.genPos.z - lx * sn + lz * c;
+      return wx >= -13.90 && wx <= -11.02 && wz >= -7.7 && wz <= 8.4;
+    });
+    if (G.genPlaced && G.genPos && !_shadeFits) {
       G.genPos = { x:-12.95, z:1.6, rot:Math.PI/2 };
       setTimeout(()=>toast('⚡ Generator don move go side-alley gen corner — follow ⚡ signs through side door'),1500);
     }
@@ -1006,6 +1011,14 @@ let lifeVisuals = null, rainPoints = null, rainDrops = null, rainSplash = null, 
 // are parked below the floor; rain outside stays visible through
 // windows/doors. Compound/street remain wet.
 function rainUnderRoof(wx, wz) {
+  // Generator lean-to: rain never falls through its corrugated roof
+  // onto the unit (Shem 2026-12-28). Footprint follows placed gen.
+  if (G.genPlaced && G.genPos && G.placing?.type !== 'generator') {
+    const dx = wx - G.genPos.x, dz = wz - G.genPos.z;
+    const c = Math.cos(G.genPos.rot || 0), sn = Math.sin(G.genPos.rot || 0);
+    const lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+    if (Math.abs(lx) < 1.12 && Math.abs(lz) < 0.94) return true;
+  }
   if (typeof insideHouseAt === 'function' && insideHouseAt({x:wx,z:wz})) return true;
   if (typeof insideShopAt === 'function' && insideShopAt({x:wx,z:wz})) return true;
   const d = window.__danfoRef;
@@ -1168,6 +1181,7 @@ function updateLife(dt) {
     if (rainPoints) rainPoints.visible = false;
     if (rainSplash) rainSplash.visible = false;
   }
+  updateUmbrellaDrops(dt);
   // ambience: customer chatter bursts + staff greetings (procedural, no songs)
   lifeChatterT -= dt;
   if (lifeChatterT <= 0) {
@@ -3444,7 +3458,6 @@ function buildWalkRoute() {
   // Generator corner: realistic hero GLB gen on clean alley paving.
   // No painted pad / yellow border / arrow clutter (Shem 2026-12-28) —
   // small wall plaque + wall lamp only. Walking lane clear east side.
-  plaque('⚡ GENERATOR', -13.82, 1.78, 1.6, Math.PI / 2, 0.78); // small, flat on alley west wall over gen pad
   box(0.08,0.08,0.5,0x374151,-13.8,2.85,1.6,{cast:false});
   const alleyHead=box(0.4,0.1,0.4,0xfff6dd,-13.55,2.8,1.6,{cast:false,emissive:0xffd9a0,emissiveIntensity:0.12});
   alleyHead.material=alleyHead.material.clone();
@@ -8522,6 +8535,158 @@ function drawRegister(mode = 'ready', paidTotal = 0) {
 const STOCK_AREA = { x: 7.8, z: 10.65 }; // centre of the marked outside pad
 const GEN_SIZE = { w: 1.32, d: 0.88 };
 const genGroundY = (z) => (z > 8.2 ? 0.14 : 0.02);
+
+// ---- generator rain shade (Shem 2026-12-28) ----------------------------
+// A real open-sided corrugated lean-to over the placed generator: the
+// unit must never sit under falling rain. It travels with the placed
+// gen (placement validation keeps the whole shade inside the alley),
+// roof slopes to a gutter + downpipe, sides stay open for exhaust /
+// cooling air, ~0.8m clear above the unit, and there are NO signs on it.
+const GEN_SHADE = { halfW: 1.12, halfD: 0.94, postX: 0.94, postZ: 0.78,
+  frontH: 1.70, backH: 2.00, roofY: 1.85 };
+let _genShadeTex = null;
+function genShadeTexture() {
+  if (_genShadeTex) return _genShadeTex;
+  _genShadeTex = canvasTex(512, 512, (c, w, h) => {
+    c.fillStyle = '#bccdd0'; c.fillRect(0, 0, w, h); // weathered zinc
+    for (let x = 0; x < w; x += 32) { // corrugation shading stripes
+      const g = c.createLinearGradient(x, 0, x + 32, 0);
+      g.addColorStop(0, 'rgba(40,52,56,.42)'); g.addColorStop(0.38, 'rgba(255,255,255,.20)');
+      g.addColorStop(0.62, 'rgba(120,138,142,.12)'); g.addColorStop(1, 'rgba(40,52,56,.42)');
+      c.fillStyle = g; c.fillRect(x, 0, 32, h);
+    }
+    let seed = 31; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let i = 0; i < 260; i++) { // grime + rust freckles, heavier at laps
+      c.fillStyle = rnd() < 0.24 ? 'rgba(146,84,44,.30)' : 'rgba(52,64,66,.20)';
+      c.beginPath(); c.ellipse(rnd() * w, rnd() * h, 1 + rnd() * 7, 1 + rnd() * 3, rnd() * 3, 0, 7); c.fill();
+    }
+    for (const y of [h * 0.34, h * 0.67]) { // sheet lap lines + screw heads
+      c.fillStyle = 'rgba(35,45,48,.5)'; c.fillRect(0, y, w, 3);
+      c.fillStyle = 'rgba(230,238,240,.75)';
+      for (let x = 16; x < w; x += 64) { c.beginPath(); c.arc(x, y + 10, 3.2, 0, 7); c.fill(); }
+    }
+    for (let i = 0; i < 26; i++) { // rain streaks running down-slope
+      const x = rnd() * w; c.strokeStyle = 'rgba(70,86,90,.22)'; c.lineWidth = 1 + rnd() * 2;
+      c.beginPath(); c.moveTo(x, rnd() * h * 0.4); c.lineTo(x + (rnd() - 0.5) * 8, h); c.stroke();
+    }
+  }).tex;
+  _genShadeTex.wrapS = _genShadeTex.wrapT = THREE.RepeatWrapping;
+  return _genShadeTex;
+}
+function buildGeneratorShade() {
+  if (window.__genShade) return window.__genShade;
+  const g = new THREE.Group(); g.name = 'generator-rain-shade';
+  const steel = MAT(0x3f4a4d, { roughness: 0.48, metalness: 0.68 });
+  const darkSteel = MAT(0x2b3336, { roughness: 0.55, metalness: 0.6 });
+  const concrete = MAT(0x9b968a, { roughness: 0.95 });
+  const slope = Math.atan2(GEN_SHADE.backH - GEN_SHADE.frontH, GEN_SHADE.postZ * 2);
+  const roofYAt = (z) => GEN_SHADE.roofY - Math.tan(slope) * z;
+  // four square posts on concrete foot pads, clear of the unit footprint
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const hgt = sz < 0 ? GEN_SHADE.backH : GEN_SHADE.frontH;
+    box(0.30, 0.09, 0.30, 0, sx * GEN_SHADE.postX, 0.045, sz * GEN_SHADE.postZ, { parent: g, mat: concrete });
+    box(0.075, hgt, 0.075, 0, sx * GEN_SHADE.postX, hgt / 2 + 0.06, sz * GEN_SHADE.postZ, { parent: g, mat: steel });
+    box(0.13, 0.035, 0.13, 0, sx * GEN_SHADE.postX, 0.105, sz * GEN_SHADE.postZ, { parent: g, mat: darkSteel, cast: false });
+  }
+  // side beams + rafters + purlins under the sheet
+  for (const sx of [-1, 0, 1]) {
+    const rafter = box(0.055, 0.075, GEN_SHADE.halfD * 2 + 0.06, 0, sx * GEN_SHADE.postX,
+      roofYAt(0) - 0.055, 0, { parent: g, mat: darkSteel });
+    rafter.rotation.x = slope;
+  }
+  for (const z of [-GEN_SHADE.postZ, 0, GEN_SHADE.postZ])
+    box(GEN_SHADE.postX * 2 + 0.1, 0.06, 0.055, 0, 0, roofYAt(z) - 0.075, z, { parent: g, mat: steel });
+  // diagonal side braces (open sides, exhaust escapes freely)
+  for (const sx of [-1, 1]) {
+    const brace = box(0.045, 1.18, 0.045, 0, sx * GEN_SHADE.postX, 1.18, 0, { parent: g, mat: steel, cast: false });
+    brace.rotation.x = 0.72;
+  }
+  // corrugated sheet: zinc slab + raised corrugation ridges running
+  // down-slope (reads as real roofing sheet from every angle)
+  const roof = box(GEN_SHADE.halfW * 2, 0.035, GEN_SHADE.halfD * 2, 0, 0, roofYAt(0), 0,
+    { parent: g, mat: new THREE.MeshStandardMaterial({ map: genShadeTexture(),
+      emissiveMap: genShadeTexture(), emissive: 0xb9c9cc, emissiveIntensity: 0.85,
+      color: 0xf2f7f8, roughness: 0.5, metalness: 0.18 }) });
+  roof.name = 'gen-shade-corrugated-roof'; roof.rotation.x = slope; roof.frustumCulled = false;
+  const ridgeMat = MAT(0xd3e0e2, { roughness: 0.45, metalness: 0.3 });
+  const valleyMat = MAT(0x93a9ad, { roughness: 0.55, metalness: 0.25 });
+  for (let i = 0; i < 16; i++) {
+    const x = -GEN_SHADE.halfW + 0.07 + i * ((GEN_SHADE.halfW * 2 - 0.14) / 15);
+    const ridge = box(0.045, 0.028, GEN_SHADE.halfD * 2 - 0.02, 0, x, roofYAt(0) + 0.028, 0,
+      { parent: g, mat: i % 2 ? ridgeMat : valleyMat, cast: false });
+    ridge.rotation.x = slope;
+  }
+  // underside battens: player eye is below the sheet in the alley, so
+  // the underside must read as zinc roofing, not a dark void
+  for (let i = 0; i < 5; i++) {
+    const z = -GEN_SHADE.halfD + 0.18 + i * ((GEN_SHADE.halfD * 2 - 0.36) / 4);
+    const batten = box(GEN_SHADE.halfW * 2 - 0.04, 0.022, 0.05, 0, 0, roofYAt(z) - 0.032, z,
+      { parent: g, mat: i % 2 ? ridgeMat : valleyMat, cast: false });
+    batten.rotation.x = slope;
+  }
+  // edge flashing all round so the sheet reads finished, not paper-thin
+  for (const sz of [-1, 1]) {
+    const f = box(GEN_SHADE.halfW * 2 + 0.03, 0.075, 0.035, 0, 0, roofYAt(sz * GEN_SHADE.halfD) - 0.02,
+      sz * GEN_SHADE.halfD, { parent: g, mat: darkSteel, cast: false });
+    f.rotation.x = slope;
+  }
+  for (const sx of [-1, 1]) {
+    const f = box(0.035, 0.075, GEN_SHADE.halfD * 2, 0, sx * GEN_SHADE.halfW, roofYAt(0) - 0.02, 0,
+      { parent: g, mat: darkSteel, cast: false });
+    f.rotation.x = slope;
+  }
+  // gutter along the low edge + downpipe at one corner: water is carried
+  // away from the unit, not dumped on whoever starts it
+  const gutter = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, GEN_SHADE.halfW * 2, 12, 1, true),
+    MAT(0x6b7a7e, { roughness: 0.4, metalness: 0.65, side: THREE.DoubleSide }));
+  gutter.rotation.z = Math.PI / 2;
+  gutter.position.set(0, roofYAt(GEN_SHADE.halfD) - 0.075, GEN_SHADE.halfD + 0.03);
+  gutter.castShadow = !LOW_END; g.add(gutter);
+  const pipeMat = MAT(0x7c8a8e, { roughness: 0.45, metalness: 0.6 });
+  const down = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, GEN_SHADE.frontH - 0.02, 10), pipeMat);
+  down.position.set(GEN_SHADE.halfW - 0.06, (GEN_SHADE.frontH - 0.02) / 2 + 0.04, GEN_SHADE.halfD + 0.03);
+  down.castShadow = !LOW_END; g.add(down);
+  const elbow = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.032, 8, 12, Math.PI / 2), pipeMat);
+  elbow.position.set(GEN_SHADE.halfW - 0.06, GEN_SHADE.frontH - 0.02, GEN_SHADE.halfD - 0.04);
+  elbow.rotation.y = Math.PI / 2; g.add(elbow);
+  // rain drips off the gutter lip while it rains (one pooled Points)
+  const dn = LOW_END ? 18 : 36, dpos = new Float32Array(dn * 3);
+  const dgeo = new THREE.BufferGeometry();
+  dgeo.setAttribute('position', new THREE.BufferAttribute(dpos, 3));
+  const drips = new THREE.Points(dgeo, new THREE.PointsMaterial({ color: 0xcfe4f2,
+    size: 0.035, transparent: true, opacity: 0.75, depthWrite: false }));
+  drips.name = 'gen-shade-gutter-drips'; drips.frustumCulled = false; drips.visible = false;
+  drips.userData.seeds = Array.from({ length: dn }, () => Math.random());
+  g.add(drips); g.userData.drips = drips;
+  g.visible = false; scene.add(g);
+  window.__genShade = g;
+  return g;
+}
+function syncGeneratorShade() {
+  const shade = window.__genShade;
+  if (!shade) return;
+  const placing = G.placing?.type === 'generator';
+  const at = placing ? { x: G.placing.x, z: G.placing.z, rot: G.placing.rot }
+    : (G.genPlaced && G.genPos ? G.genPos : null);
+  shade.visible = !!at;
+  if (at) {
+    shade.position.set(at.x, genGroundY(at.z), at.z);
+    shade.rotation.y = at.rot || 0;
+  }
+}
+function genShadeState() {
+  const shade = window.__genShade;
+  let meshes = 0; shade?.traverse((o) => { if (o.isMesh) meshes++; });
+  return { built: !!shade, visible: !!shade?.visible, meshes,
+    x: shade ? +shade.position.x.toFixed(2) : null, z: shade ? +shade.position.z.toFixed(2) : null,
+    rot: shade ? +shade.rotation.y.toFixed(3) : null,
+    roof: [GEN_SHADE.halfW * 2, GEN_SHADE.halfD * 2],
+    frontH: GEN_SHADE.frontH, backH: GEN_SHADE.backH,
+    clearanceAboveGen: +(GEN_SHADE.frontH - (window.__genGroup?.userData.heroSize?.[1] || 0.9)).toFixed(2),
+    signs: 0, dripsVisible: !!shade?.userData.drips?.visible,
+    rainOverGen: G.genPos ? rainUnderRoof(G.genPos.x, G.genPos.z) : null };
+}
+
 function syncGeneratorVisual() {
   const gen = window.__genGroup;
   if (!gen) return;
@@ -8531,6 +8696,7 @@ function syncGeneratorVisual() {
     gen.position.set(G.genPos.x, genGroundY(G.genPos.z), G.genPos.z);
     gen.rotation.y = G.genPos.rot || 0;
   }
+  syncGeneratorShade();
 }
 // Terminal-relative spots (free placement => derived from the placed unit):
 const serveSpot = () => { const co = checkoutInst(); return co ? localToWorld(co, 0.2, -1.35) : null; };
@@ -8569,6 +8735,7 @@ function buildOutsideStock() {
   gaugeMesh.position.set(0.18, 0.62, 0.435); gaugeMesh.scale.setScalar(0.72); gen.add(gaugeMesh);
   gen.userData.gauge = gauge;
   window.__genGroup = gen;
+  buildGeneratorShade();
   syncGeneratorVisual(); // visible only once delivered + placed by player
   // spare decorative crates outside stock
   box(0.8, 0.8, 0.8, 0xb45309, 10.15, 0.54, 9.35, { ry: 0.3 });
@@ -8710,6 +8877,24 @@ function attachHeroGenerator() {
 }
 function updateGeneratorFx(dt) {
   const gen = window.__genGroup;
+  // gutter drips while raining (shade placed, gen may be off)
+  const shade = window.__genShade;
+  if (shade?.visible && shade.userData.drips) {
+    const raining = ensureLifeState().weather === 'rain';
+    const drips = shade.userData.drips;
+    drips.visible = raining;
+    if (raining) {
+      const arr = drips.geometry.attributes.position.array, seeds = drips.userData.seeds;
+      const t = performance.now() / 1000;
+      for (let i = 0; i < seeds.length; i++) {
+        const fall = (t * (0.55 + seeds[i] * 0.5) + seeds[i] * 7) % 1;
+        arr[i * 3] = -GEN_SHADE.halfW + seeds[i] * GEN_SHADE.halfW * 2;
+        arr[i * 3 + 1] = (GEN_SHADE.frontH - 0.1) * (1 - fall) + 0.03;
+        arr[i * 3 + 2] = GEN_SHADE.halfD + 0.05;
+      }
+      drips.geometry.attributes.position.needsUpdate = true;
+    }
+  }
   if (!gen || !gen.visible) return;
   if (G.genOn) { // running: vibrate + exhaust puffs
     gen.position.y = genGroundY(G.genPos?.z ?? gen.position.z) + Math.sin(performance.now() * 0.09) * 0.004;
@@ -8723,12 +8908,19 @@ function updateGeneratorFx(dt) {
       const gp = G.genPos || { x: gen.position.x, z: gen.position.z, rot: 0 };
       const gc = Math.cos(gp.rot || 0), gs = Math.sin(gp.rot || 0);
       p.position.set(gp.x + e.x * gc + e.z * gs, genGroundY(gp.z) + e.y, gp.z - e.x * gs + e.z * gc);
+      // exhaust vents sideways out from under the rain shade first,
+      // then rises once clear of the roof (never through the sheet)
+      p.userData.vx = -gc * 0.85; p.userData.vz = gs * 0.85;
       p.userData.life = 0; scene.add(p); genSmoke.push(p);
     }
   } else { gen.position.y = genGroundY(G.genPos?.z ?? gen.position.z); gen.rotation.z = 0; }
   for (const p of [...genSmoke]) {
     p.userData.life += dt;
-    p.position.y += dt * 0.55; p.position.x -= dt * 0.35;
+    const gp2 = G.genPos || { x: p.position.x, z: p.position.z };
+    const clearOfRoof = Math.hypot(p.position.x - gp2.x, p.position.z - gp2.z) > 1.25;
+    p.position.y += dt * (clearOfRoof ? 0.55 : 0.16);
+    p.position.x += dt * ((p.userData.vx ?? -0.35) - 0.12);
+    p.position.z += dt * (p.userData.vz ?? 0);
     const k = p.userData.life / 1.6;
     p.scale.setScalar(1 + k * 2.2); p.material.opacity = 0.5 * (1 - k);
     if (k >= 1) { scene.remove(p); genSmoke = genSmoke.filter((x) => x !== p); }
@@ -9272,6 +9464,16 @@ function updateDynamicPhysics(dt) {
 }
 function solidGeneratorForPlayer() {
   if (!G.genPlaced || !G.genPos || G.placing?.type === 'generator' || G.atHome) return;
+  // shade posts are solid too (roof itself is overhead clearance)
+  {
+    const c = Math.cos(G.genPos.rot || 0), sn = Math.sin(G.genPos.rot || 0);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const lx = sx * GEN_SHADE.postX, lz = sz * GEN_SHADE.postZ;
+      const px = G.genPos.x + lx * c + lz * sn, pz = G.genPos.z - lx * sn + lz * c;
+      const ddx = player.pos.x - px, ddz = player.pos.z - pz, dd = Math.hypot(ddx, ddz);
+      if (dd < 0.5 && dd > 0.001) { player.pos.x = px + ddx / dd * 0.5; player.pos.z = pz + ddz / dd * 0.5; }
+    }
+  }
   const dx = player.pos.x - G.genPos.x, dz = player.pos.z - G.genPos.z;
   const d = Math.hypot(dx, dz), minD = 0.94;
   if (d < minD) {
@@ -10032,6 +10234,236 @@ function syncBasketContents(c, ids = null) {
   });
   c.basketContents = list.length;
 }
+
+// ---- customer rain umbrellas (Shem 2026-12-28) --------------------------
+// Realistic umbrellas when it rains: open outside, close + shake the
+// water off at the door, carried closed inside, reopened on the way
+// out. Pooled (shared geometry/materials, max 14) so a rainy shop
+// full of customers costs a handful of draw calls, not a lag spike.
+// Basket stays in the left hand; umbrella is the right hand.
+const UMBRELLA_COLORS = [0xb91c1c, 0x1d4ed8, 0x111827, 0x15803d, 0x7c3aed,
+  0xea580c, 0x0f766e, 0x9f1239, 0xeab308, 0xdb2777, 0x334155, 0x65a30d];
+let _umbGeo = null; const _umbMats = new Map();
+const umbrellaPool = [];
+let _umbDrops = null;
+function umbrellaAssets() {
+  if (_umbGeo) return _umbGeo;
+  // 8-panel domed canopy with scalloped edge; vertex colours give the
+  // alternating panel shading every real umbrella shows.
+  const seg = 16, pos = [], col = [], idx = [];
+  const ring = (r, yBase) => {
+    const start = pos.length / 3;
+    for (let i = 0; i < seg; i++) {
+      const a = i / seg * Math.PI * 2, panel = Math.floor(i / 2) % 2;
+      const scallop = i % 2 ? -0.028 : 0;
+      pos.push(Math.cos(a) * r, yBase + scallop * (r / 0.62), Math.sin(a) * r);
+      const shade = panel ? 0.72 : 1.0;
+      col.push(shade, shade, shade);
+    }
+    return start;
+  };
+  pos.push(0, 0.245, 0); col.push(1, 1, 1); // crown
+  const r1 = ring(0.28, 0.165), r2 = ring(0.58, 0.0);
+  for (let i = 0; i < seg; i++) {
+    const n = (i + 1) % seg;
+    idx.push(0, r1 + n, r1 + i);
+    idx.push(r1 + i, r1 + n, r2 + i, r1 + n, r2 + n, r2 + i);
+  }
+  const canopy = new THREE.BufferGeometry();
+  canopy.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  canopy.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  canopy.setIndex(idx); canopy.computeVertexNormals();
+  // ribs under the canopy, crown to each tip
+  const ribPos = [];
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * Math.PI * 2;
+    ribPos.push(0, 0.21, 0, Math.cos(a) * 0.575, -0.012, Math.sin(a) * 0.575);
+    ribPos.push(Math.cos(a) * 0.28, 0.13, Math.sin(a) * 0.28, Math.cos(a) * 0.575, -0.012, Math.sin(a) * 0.575);
+  }
+  const ribs = new THREE.BufferGeometry();
+  ribs.setAttribute('position', new THREE.Float32BufferAttribute(ribPos, 3));
+  const handleCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.02, 0), new THREE.Vector3(0, -0.07, 0),
+    new THREE.Vector3(0.035, -0.125, 0), new THREE.Vector3(0.085, -0.11, 0),
+    new THREE.Vector3(0.095, -0.055, 0),
+  ]);
+  _umbGeo = {
+    canopy, ribs,
+    shaft: new THREE.CylinderGeometry(0.011, 0.013, 0.94, 8),
+    tip: new THREE.CylinderGeometry(0.004, 0.012, 0.11, 8),
+    runner: new THREE.CylinderGeometry(0.026, 0.026, 0.055, 10),
+    handle: new THREE.TubeGeometry(handleCurve, 16, 0.014, 7),
+    strap: new THREE.TorusGeometry(0.045, 0.012, 7, 14),
+    cap: new THREE.SphereGeometry(0.028, 10, 8),
+  };
+  return _umbGeo;
+}
+function umbrellaMaterial(color) {
+  if (!_umbMats.has(color)) _umbMats.set(color, new THREE.MeshStandardMaterial({
+    color, vertexColors: true, roughness: 0.52, metalness: 0.04,
+    side: THREE.DoubleSide }));
+  return _umbMats.get(color);
+}
+function makeUmbrella() {
+  const geo = umbrellaAssets();
+  const g = new THREE.Group(); g.name = 'customer-umbrella';
+  const metal = MAT(0x2f3538, { roughness: 0.35, metalness: 0.75 });
+  const shaft = new THREE.Mesh(geo.shaft, metal); shaft.position.y = 0.47; g.add(shaft);
+  const handle = new THREE.Mesh(geo.handle, MAT(0x1c1917, { roughness: 0.5 }));
+  g.add(handle);
+  const runner = new THREE.Mesh(geo.runner, metal); runner.position.y = 0.42; g.add(runner);
+  const canopyGroup = new THREE.Group(); canopyGroup.position.y = 0.82; g.add(canopyGroup);
+  const canopy = new THREE.Mesh(geo.canopy, umbrellaMaterial(UMBRELLA_COLORS[0]));
+  canopy.castShadow = !LOW_END; canopy.receiveShadow = true; canopy.frustumCulled = false; canopyGroup.add(canopy);
+  const ribs = new THREE.LineSegments(geo.ribs,
+    new THREE.LineBasicMaterial({ color: 0x1f2937, transparent: true, opacity: 0.85 }));
+  canopyGroup.add(ribs);
+  const tip = new THREE.Mesh(geo.tip, metal); tip.position.y = 0.27; canopyGroup.add(tip);
+  const cap = new THREE.Mesh(geo.cap, metal); cap.position.y = 0.235; canopyGroup.add(cap);
+  const strap = new THREE.Mesh(geo.strap, MAT(0x1c1917, { roughness: 0.6 }));
+  strap.rotation.x = Math.PI / 2; strap.position.y = 0.52; g.add(strap);
+  g.visible = false;
+  return { group: g, canopy, canopyGroup, runner, strap, inUse: false, color: UMBRELLA_COLORS[0] };
+}
+function acquireUmbrella(c) {
+  let entry = umbrellaPool.find((u) => !u.inUse);
+  if (!entry) {
+    if (umbrellaPool.length >= 14) return null; // pool cap: no lag, latecomers hurry
+    entry = makeUmbrella(); umbrellaPool.push(entry);
+  }
+  entry.inUse = true;
+  entry.color = UMBRELLA_COLORS[Math.abs(c.seq || 0) % UMBRELLA_COLORS.length];
+  entry.canopy.material = umbrellaMaterial(entry.color);
+  entry.group.visible = true;
+  c.obj.add(entry.group);
+  c.umbrella = entry; c.hasUmbrella = true;
+  return entry;
+}
+function releaseUmbrella(c) {
+  if (!c?.umbrella) return;
+  c.obj.remove(c.umbrella.group);
+  c.umbrella.group.visible = false;
+  c.umbrella.inUse = false;
+  c.umbrella = null; c.hasUmbrella = false; c.umbrellaAmt = 0;
+}
+// One pooled droplet system for every door shake in the shop.
+function umbrellaDrops() {
+  if (_umbDrops) return _umbDrops;
+  const n = LOW_END ? 90 : 180;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3).fill(-50), 3));
+  const points = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xd7ecfa,
+    size: 0.038, transparent: true, opacity: 0.85, depthWrite: false }));
+  points.name = 'umbrella-shake-drops'; points.frustumCulled = false;
+  scene.add(points);
+  _umbDrops = { points, vel: new Float32Array(n * 3), life: new Float32Array(n), head: 0 };
+  return _umbDrops;
+}
+function spawnUmbrellaDrops(c, count = 14) {
+  const d = umbrellaDrops();
+  const arr = d.points.geometry.attributes.position.array;
+  const origin = new THREE.Vector3();
+  c.umbrella.group.getWorldPosition(origin); origin.y += 0.55;
+  for (let k = 0; k < count; k++) {
+    const i = d.head; d.head = (d.head + 1) % d.life.length;
+    arr[i * 3] = origin.x + (Math.random() - 0.5) * 0.3;
+    arr[i * 3 + 1] = origin.y + Math.random() * 0.25;
+    arr[i * 3 + 2] = origin.z + (Math.random() - 0.5) * 0.3;
+    const a = Math.random() * Math.PI * 2, sp = 0.5 + Math.random() * 0.9;
+    d.vel[i * 3] = Math.cos(a) * sp; d.vel[i * 3 + 1] = 0.4 + Math.random() * 0.7;
+    d.vel[i * 3 + 2] = Math.sin(a) * sp;
+    d.life[i] = 0.45 + Math.random() * 0.35;
+  }
+  d.points.geometry.attributes.position.needsUpdate = true;
+}
+function updateUmbrellaDrops(dt) {
+  if (!_umbDrops) return;
+  const d = _umbDrops, arr = d.points.geometry.attributes.position.array;
+  let any = false;
+  for (let i = 0; i < d.life.length; i++) {
+    if (d.life[i] <= 0) continue;
+    any = true; d.life[i] -= dt;
+    d.vel[i * 3 + 1] -= dt * 5.5;
+    arr[i * 3] += d.vel[i * 3] * dt;
+    arr[i * 3 + 1] += d.vel[i * 3 + 1] * dt;
+    arr[i * 3 + 2] += d.vel[i * 3 + 2] * dt;
+    if (d.life[i] <= 0 || arr[i * 3 + 1] < 0.03) { d.life[i] = 0; arr[i * 3 + 1] = -50; }
+  }
+  if (any) d.points.geometry.attributes.position.needsUpdate = true;
+}
+const _umbLerp = (a, b, t) => a + (b - a) * t;
+// Per-customer umbrella state machine. Returns true while they are
+// slowed at the door closing/shaking or reopening.
+function updateCustomerUmbrella(c, dt) {
+  const raining = ensureLifeState().weather === 'rain';
+  const outside = c.pos.z > 8.65 || Math.abs(c.pos.x) > 11 || c.pos.z > 20;
+  const inside = c.pos.z < 7.9 && Math.abs(c.pos.x) < 11;
+  if (!c.hasUmbrella) {
+    // Decide once, outdoors: most bring one, some just hurry through.
+    if (raining && outside && !c.umbrellaDecided && c.state !== 'gone') {
+      c.umbrellaDecided = true;
+      if (c.forceUmbrella || Math.random() < 0.78) {
+        if (acquireUmbrella(c)) c.umbrellaAmt = 1;
+      } else c.hurryMul = Math.max(c.hurryMul || 1, 1.18);
+    }
+    c.umbrellaPrevZ = c.pos.z;
+    return false;
+  }
+  const prevZ = c.umbrellaPrevZ ?? c.pos.z;
+  // Door crossings trigger the close/shake (in) and reopen (out).
+  if (!c.umbrellaShakeT && c.state !== 'leaving' && prevZ >= 8.75 && c.pos.z < 8.75 && c.umbrellaAmt > 0.5) {
+    c.umbrellaShakeT = 0.95; c.umbrellaShakeDur = 0.95; c.umbrellaTarget = 0;
+    spawnUmbrellaDrops(c, 16);
+  } else if (!c.umbrellaShakeT && c.state === 'leaving' && prevZ <= 8.55 && c.pos.z > 8.55 && raining && c.umbrellaAmt < 0.5) {
+    c.umbrellaShakeT = 0.8; c.umbrellaShakeDur = 0.8; c.umbrellaTarget = 1;
+    spawnUmbrellaDrops(c, 10);
+  }
+  c.umbrellaPrevZ = c.pos.z;
+  let shaking = false;
+  if (c.umbrellaShakeT > 0) {
+    shaking = true;
+    c.umbrellaShakeT -= dt;
+    c.umbrellaDropT = (c.umbrellaDropT || 0) - dt;
+    if (c.umbrellaDropT <= 0) { c.umbrellaDropT = 0.22; spawnUmbrellaDrops(c, 8); }
+    if (c.umbrellaShakeT <= 0) c.umbrellaShakeT = 0;
+  }
+  const target = c.umbrellaShakeT > 0 || c.umbrellaTarget !== undefined && !outside && !inside
+    ? (c.umbrellaTarget ?? c.umbrellaAmt)
+    : raining && outside ? 1 : inside ? 0 : c.umbrellaAmt;
+  if (outside || inside) c.umbrellaTarget = target;
+  const rate = shaking ? dt / 0.5 : dt / 0.75;
+  c.umbrellaAmt = clamp(c.umbrellaAmt + clamp(target - c.umbrellaAmt, -rate, rate), 0, 1);
+  // Pose the pooled umbrella: open overhead -> closed at the side.
+  const amt = c.umbrellaAmt, e = amt * amt * (3 - 2 * amt); // smoothstep
+  const u = c.umbrella, g = u.group;
+  const t = performance.now() / 1000;
+  const shakeAmp = shaking ? Math.sin(t * 34 + (c.seq || 0)) * 0.14 * (c.umbrellaShakeT / (c.umbrellaShakeDur || 1)) : 0;
+  g.position.set(
+    _umbLerp(-0.43, -0.33, e) + shakeAmp * 0.35,
+    _umbLerp(1.0, 1.10, e) + Math.abs(Math.sin(c.gait || 0)) * 0.015 * e,
+    _umbLerp(0.04, 0.10, e));
+  g.rotation.set(
+    _umbLerp(2.72, 0.14, e) + (shaking ? Math.sin(t * 27) * 0.10 : 0),
+    0,
+    _umbLerp(0.16, -0.09, e) + shakeAmp);
+  const canopyXZ = _umbLerp(0.14, 1, e), canopyY = _umbLerp(1.7, 1, e);
+  u.canopyGroup.scale.set(canopyXZ, canopyY, canopyXZ);
+  u.canopyGroup.position.y = _umbLerp(0.60, 0.80, e);
+  u.runner.position.y = _umbLerp(0.34, 0.58, e);
+  u.strap.visible = amt < 0.25;
+  g.visible = true;
+  return shaking;
+}
+function umbrellaState() {
+  return { poolSize: umbrellaPool.length,
+    inUse: umbrellaPool.filter((u) => u.inUse).length,
+    customers: G.customers.map((c) => ({ name: c.name, state: c.state,
+      has: !!c.hasUmbrella, amt: +(c.umbrellaAmt || 0).toFixed(2),
+      shaking: (c.umbrellaShakeT || 0) > 0,
+      color: c.umbrella ? '#' + c.umbrella.color.toString(16).padStart(6, '0') : null,
+      x: +c.pos.x.toFixed(2), z: +c.pos.z.toFixed(2) })) };
+}
+
 // Carrier bag they leave with after paying (basket stays at the till).
 let _carrierBagTex = null;
 function carrierBagTexture() {
@@ -10220,7 +10652,7 @@ function makeCharacter(tint, variant = 0, modelOverride = null) {
   // authored in character space and converted through the parent rest
   // orientation in setBone, otherwise arms stick out in a T / point back.
   const ch = {
-    obj, model, modelName, bones, restBones, parentRestBones, basketMesh, bagMesh, hasBasket: false, basketContents: 0, placing: false, phase: (variant % 7) * 0.9, gait: 0, blend: 0,
+    obj, model, modelName, bones, restBones, parentRestBones, basketMesh, bagMesh, hasBasket: false, basketContents: 0, placing: false, umbrella: null, hasUmbrella: false, umbrellaAmt: 0, phase: (variant % 7) * 0.9, gait: 0, blend: 0,
     action: null, actionName: '', walkSpeed: 1.42 + (variant % 5) * 0.045,
   };
   poseIdleInitial(ch); // never a visible T-pose, even before first update
@@ -10298,6 +10730,13 @@ function poseHuman(ch, dt, moving, speed) {
       ch.basketMesh.position.y = 0.52 + Math.abs(c) * 0.018 * w;
     }
     if (ch.bagMesh?.visible) { ch.bagMesh.rotation.z = Math.sin(ch.gait) * 0.07 * w; ch.bagMesh.rotation.x = Math.cos(ch.gait) * 0.045 * w; ch.bagMesh.position.y = 0.84 + Math.abs(c) * 0.016 * w; }
+  }
+  if (ch.hasUmbrella && !ch.placing) {
+    // right hand holds the umbrella: raised bent arm when open overhead,
+    // hanging grip when closed at the side. Basket hand stays left.
+    const e = ch.umbrellaAmt || 0;
+    setBone(ch, 'Bip01 R UpperArm', 0.16 + e * 0.30, 0, -(0.92 - e * 0.18));
+    setBone(ch, 'Bip01 R Forearm', 0.28 + e * 1.05, 0, -(0.06 + e * 0.02));
   }
   if (ch.reaching && !ch.placing) {
     // right hand reaches to the shelf to pick a product into the basket
@@ -12921,6 +13360,14 @@ function spawnCustomer(wantIds = null, opts = {}) {
   cust.patienceBar = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x22c55e, depthTest: false, transparent: true, opacity: .92 }));
   cust.patienceBar.scale.set(.52,.07,1); cust.patienceBar.position.y = 2.02; cust.patienceBar.renderOrder = 40;
   ch.obj.add(cust.patienceBar);
+  cust.forceUmbrella = !!opts.umbrella;
+  if (ensureLifeState().weather === 'rain' && (cust.forceUmbrella || Math.random() < 0.78)) {
+    cust.umbrellaDecided = true;
+    if (acquireUmbrella(cust)) cust.umbrellaAmt = 1; // open outside
+  } else if (ensureLifeState().weather === 'rain') {
+    cust.umbrellaDecided = true; cust.hurryMul = 1.18; // no umbrella: hurry
+  }
+  cust.umbrellaPrevZ = ch.obj.position.z;
   lifeAssignCustomer(cust, wantIds);
   cust.targetInst = findInstFor(cust.wants[0]);
   cust.path = cust.targetInst ? routeToInst(cust.targetInst, null, cust)
@@ -13105,6 +13552,8 @@ const queue = () => G.customers.filter((c) => c.state === 'queue' || c.state ===
 let queueSeq = 0;
 function updateCustomer(c, dt) {
   let moving = false;
+  const umbrellaShaking = dt > 0 ? updateCustomerUmbrella(c, dt) : false;
+  const moveDt = umbrellaShaking ? dt * 0.12 : dt; // pause-ish at door
   if (c.state === 'slipped') {
     c.slipT -= dt;
     const fall = Math.sin(clamp(1 - c.slipT / 1.6, 0, 1) * Math.PI);
@@ -13121,7 +13570,7 @@ function updateCustomer(c, dt) {
     const q = queue();
     const idx = q.indexOf(c);
     const slot = queueSlot(Math.max(0, idx));
-    moving = moveAlong(c, [slot], dt);
+    moving = moveAlong(c, [slot], moveDt);
     if (!moving && idx === 0 && !G.checkout && c.basket.length) startCheckout(c); // customer puts purchases on conveyor themselves
     if (!moving) {
       const co = checkoutInst();
@@ -13165,8 +13614,8 @@ function updateCustomer(c, dt) {
       const blocked = G.customers.some((o) => o !== c && o.state === 'browsing' &&
         Math.hypot(o.pos.x - spot.x, o.pos.z - spot.z) < 0.55);
       if (nearSpot && blocked) { c.path = []; atShelf(c); moving = false; }
-      else moving = moveAlong(c, c.path, dt);
-    } else moving = moveAlong(c, c.path, dt);
+      else moving = moveAlong(c, c.path, moveDt);
+    } else moving = moveAlong(c, c.path, moveDt);
     if (!moving) { // arrived
       if (c.state === 'toShelf') atShelf(c);
       else if (c.state === 'toQueue') { c.state = 'queue'; if (c.queueSeq === undefined || c.queueSeq < 0) c.queueSeq = queueSeq++; c.warned = 0; c.queueWait = 0; }
@@ -15277,8 +15726,14 @@ function placementValid(type, x, z, rot, except = null) {
     });
     // Generator lives in the side alleyway ONLY (Shem): never front
     // pavement, never inside shop. Clear of the side-door swing.
-    const inAlley = corners.every(c => c.x >= -13.7 && c.x <= -11.15 && c.z >= -7.6 && c.z <= 8.3)
-      && !obbOverlap({ x, z, hw, hd, rot }, { x: -11.6, z: 5.65, hw: 0.75, hd: 0.95, rot: 0 });
+    // The rain shade travels with the unit, so the SHADE footprint
+    // (not just the gen) must fit the alley with walking lane clear.
+    const shadeCorners = [[-1.12,-0.94],[1.12,-0.94],[1.12,0.94],[-1.12,0.94]].map(([lx,lz]) => {
+      const c = Math.cos(rot), sn = Math.sin(rot);
+      return { x: x + lx * c + lz * sn, z: z - lx * sn + lz * c };
+    });
+    const inAlley = shadeCorners.every(c => c.x >= -13.90 && c.x <= -11.02 && c.z >= -7.7 && c.z <= 8.4)
+      && !obbOverlap({ x, z, hw: 1.12, hd: 0.94, rot }, { x: -11.6, z: 5.65, hw: 0.75, hd: 0.95, rot: 0 });
     if (!inAlley) return false;
     if (obbOverlap({ x, z, hw, hd, rot }, { x: 0.8, z: 7.35, hw: 1.35, hd: 0.85, rot: 0 })) return false;
     if (obbOverlap({ x, z, hw, hd, rot }, { x: -10.15, z: 5.65, hw: 0.85, hd: 0.95, rot: 0 })) return false; // house door
@@ -15516,6 +15971,7 @@ function updateGhost() {
   pl.valid = placementValid(pl.type, pl.x, pl.z, pl.rot, pl.type === 'speaker' ? pl.speakerIdx : (pl.moving || null));
   pl.ghost.position.set(pl.x, pl.type === 'generator' ? genGroundY(pl.z) : 0.02, pl.z);
   pl.ghost.rotation.y = pl.rot;
+  if (pl.type === 'generator') syncGeneratorShade();
   pl.ghost.traverse((o) => {
     if (!o.isMesh) return;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
@@ -19482,7 +19938,7 @@ function tick(now) {
   if (G.mode === 'playing') solveBodyCollisions();
   if (G.mode === 'playing') updateCheckout(dt);
   const gone = G.customers.filter((c) => c.state === 'gone');
-  for (const c of gone) { scene.remove(c.obj); c.bubbleEl?.remove(); }
+  for (const c of gone) { releaseUmbrella(c); scene.remove(c.obj); c.bubbleEl?.remove(); }
   G.customers = G.customers.filter((c) => c.state !== 'gone');
   updateDoor(dt); updateShopLock(Math.min(rawDt,0.5)); updateClosingGuide(Math.min(rawDt,0.5));
   updateCity(G.mode === 'playing' ? dt : Math.min(dt, 0.05), G.mode === 'playing', G.mode === 'playing' ? dt * clockRate() : Math.min(dt, 0.05));
@@ -19646,7 +20102,7 @@ window.__game = {
   cityFastForward: (days = 1) => cityFastForward(days), competitorState, competitorPrices, talkToMamaT,
   cityCompleteNext: (kind) => cityCompleteNext(kind),
   cityDemandMul, cityHouses, cityCompetitors,
-  spawnCustomer: (ids) => spawnCustomer(ids || null),
+  spawnCustomer: (ids, opts) => spawnCustomer(ids || null, opts || {}), umbrellaState, genShadeState,
   startCheckout,
   giveBasketItems: (ids) => { const c = G.customers[0]; if (!c) return false; c.basket = ids.map((id) => ({ id, inst: null, row: 0 })); c.total = ids.reduce((a, id) => a + byId[id].price, 0); c.hasBasket = true; c.basketMesh.visible = true; syncBasketContents(c); return true; },
   productState: () => PRODUCTS.map((p) => { const m = productMesh(p); let meshes=0,tris=0; m.traverse(o=>{if(o.isMesh){meshes++; const g=o.geometry; tris += (g.index ? g.index.count : g.attributes.position?.count || 0)/3;}}); return {id:p.id, real:!!m.userData.realProduct, model:PRODUCT_MODELS[p.id]?.model||null, labelPx:productLabelTex(p).image.width, meshes, tris:Math.round(tris)}; }),
@@ -19659,7 +20115,7 @@ window.__game = {
   instFront: (productId) => { const f = findInstFor(productId); return f ? instFront(f) : null; },
   frontOf: (type) => { const f = G.furniture.find((x) => x.type === type); return f ? instFront(f) : null; },
   boxPos: (id) => { const b = G.boxes.find((x) => x.productId === id); return b ? { x: b.x, z: b.z } : null; },
-  genPos: () => G.genPos ? { ...G.genPos } : null, generatorDeliveryState, startGeneratorPlacement, focusTarget: () => { const t = focusedInteractTarget(); return t ? { kind:t.kind, name:t.focusName, prompt:t.prompt, distance:t.focusDistance } : null; }, interactTargetInfo: () => { const t = interactTarget(); return { kind:t.kind, focused:!!t.focused, name:t.focusName || null, prompt:t.prompt }; }, busSignPos: () => window.__busSignPos, homeBusSignPos: () => window.__homeBusSignPos, cameraState: () => ({ lockedCheckout: G.lockedCheckout, atHome: G.atHome, yaw: +player.yaw.toFixed(3), pitch: +player.pitch.toFixed(3) }), homeSpawn: () => ({ ...HOME_SPAWN }), placeHomeSpawn, homeState, ensureHomeDetail, startHouseShopTravel, interactHome, beginHomePosture, endHomePosture, setWardrobeOpen, chooseHomeOutfit, chooseHomeShoe, bodyState:()=>window.__bodyState?.(), startHomeCook, startHomeEat, mealState, rainState, playerUnderRoof, deferPayment, reopenPayment, nepaAlertState: () => ({ ...G.nepaAlert, text: $('nepa-alert-text')?.textContent || '', action: $('nepa-gen-off')?.textContent || '', visible: !$('nepa-alert')?.classList.contains('hidden') }), dismissNepaAlert, nepaAlertAction, checkoutAlert: () => $('checkout-alert')?.textContent || '', tryGenerator, genState: () => ({ owned: G.genOwned, placed: !!G.genPlaced, pos: G.genPos ? { x:+G.genPos.x.toFixed(2), z:+G.genPos.z.toFixed(2), rot:+(G.genPos.rot||0).toFixed(3) } : null, delivery: generatorDeliveryState(), on: G.genOn, starting: G.genStarting, fuel: +G.fuel.toFixed(2), powerOut: G.powerOut, heroGen: !!window.__genGroup?.userData.heroGen, heroSize: window.__genGroup?.userData.heroSize || null, heroTris: window.__genGroup?.userData.heroTris || 0, procedural: !!window.__genGroup?.userData.procedural }), stockAreaPos: () => ({ ...STOCK_AREA }), posPos: () => serveSpot(), servePos: () => serveSpot(), queuePos: (i = 0) => queueSlot(i),
+  genPos: () => G.genPos ? { ...G.genPos } : null, generatorDeliveryState, startGeneratorPlacement, focusTarget: () => { const t = focusedInteractTarget(); return t ? { kind:t.kind, name:t.focusName, prompt:t.prompt, distance:t.focusDistance } : null; }, interactTargetInfo: () => { const t = interactTarget(); return { kind:t.kind, focused:!!t.focused, name:t.focusName || null, prompt:t.prompt }; }, busSignPos: () => window.__busSignPos, homeBusSignPos: () => window.__homeBusSignPos, cameraState: () => ({ lockedCheckout: G.lockedCheckout, atHome: G.atHome, yaw: +player.yaw.toFixed(3), pitch: +player.pitch.toFixed(3) }), homeSpawn: () => ({ ...HOME_SPAWN }), placeHomeSpawn, homeState, ensureHomeDetail, startHouseShopTravel, interactHome, beginHomePosture, endHomePosture, setWardrobeOpen, chooseHomeOutfit, chooseHomeShoe, bodyState:()=>window.__bodyState?.(), startHomeCook, startHomeEat, mealState, rainState, playerUnderRoof, deferPayment, reopenPayment, nepaAlertState: () => ({ ...G.nepaAlert, text: $('nepa-alert-text')?.textContent || '', action: $('nepa-gen-off')?.textContent || '', visible: !$('nepa-alert')?.classList.contains('hidden') }), dismissNepaAlert, nepaAlertAction, checkoutAlert: () => $('checkout-alert')?.textContent || '', tryGenerator, genState: () => ({ owned: G.genOwned, placed: !!G.genPlaced, pos: G.genPos ? { x:+G.genPos.x.toFixed(2), z:+G.genPos.z.toFixed(2), rot:+(G.genPos.rot||0).toFixed(3) } : null, delivery: generatorDeliveryState(), on: G.genOn, starting: G.genStarting, fuel: +G.fuel.toFixed(2), powerOut: G.powerOut, heroGen: !!window.__genGroup?.userData.heroGen, heroSize: window.__genGroup?.userData.heroSize || null, heroTris: window.__genGroup?.userData.heroTris || 0, procedural: !!window.__genGroup?.userData.procedural, shade: genShadeState() }), stockAreaPos: () => ({ ...STOCK_AREA }), posPos: () => serveSpot(), servePos: () => serveSpot(), queuePos: (i = 0) => queueSlot(i),
   checkoutTapPoints: () => { const co = checkoutInst(); if (!co) return null; return {
     items: (G.checkout?.conveyorMeshes || []).map((m, i) => ({ i, ...screenPointOf(m, 0.12) })),
     terminal: screenPointOf(co.group.userData.computer, 0.28),
@@ -19746,7 +20202,7 @@ window.__game = {
     }
     return out;
   },
-  customerStates: () => G.customers.map((c) => ({ name: c.name, model: c.modelName, clip: c.actionName, clipName: c.actionName, speed: +c.speed.toFixed(2), state: c.state, basket: c.basket.map((b) => b.id), basketVisible: !!c.basketMesh?.visible, basketContents: c.basketContents || 0, bagVisible: !!c.bagMesh?.visible, bagSize: c.bagSize || c.bagMesh?.userData.bagSize || null, bagItems: c.bagItems || c.bagMesh?.userData.visibleItems || [], total: c.total, x: +c.pos.x.toFixed(2), z: +c.pos.z.toFixed(2), path: c.path.length, repaths: c.repaths || 0, leaveT: +(c.leaveT || 0).toFixed(1), patience: +c.patience.toFixed(1), patienceMax: +(c.patienceMax || 0).toFixed(1), temperament: c.temperament, requestId: c.requestId, requested: !!c.requested, mood: c.mood })),
+  customerStates: () => G.customers.map((c) => ({ name: c.name, model: c.modelName, clip: c.actionName, clipName: c.actionName, speed: +c.speed.toFixed(2), state: c.state, basket: c.basket.map((b) => b.id), basketVisible: !!c.basketMesh?.visible, basketContents: c.basketContents || 0, bagVisible: !!c.bagMesh?.visible, bagSize: c.bagSize || c.bagMesh?.userData.bagSize || null, bagItems: c.bagItems || c.bagMesh?.userData.visibleItems || [], total: c.total, x: +c.pos.x.toFixed(2), z: +c.pos.z.toFixed(2), path: c.path.length, repaths: c.repaths || 0, leaveT: +(c.leaveT || 0).toFixed(1), patience: +c.patience.toFixed(1), patienceMax: +(c.patienceMax || 0).toFixed(1), temperament: c.temperament, requestId: c.requestId, requested: !!c.requested, mood: c.mood, umbrella: !!c.hasUmbrella, umbrellaAmt: +(c.umbrellaAmt || 0).toFixed(2), umbrellaShaking: (c.umbrellaShakeT || 0) > 0 })),
   sendHomeAll: () => { for (const c of G.customers) sendHome(c); return G.customers.length; },
   doorState, bikeState, buyBicycle, repairBicycle, danfoFareFor, mountBicycle, dismountBicycle, ringBikeBell, buildRideableBicycle, closingGuideState, startClosingGuide, skipClosingGuide, setExteriorDoor, toggleExteriorDoor, playerArea,
   collidersNear:(x=player.pos.x,z=player.pos.z,r=2)=>colliders.filter(c=>!c.disabled&&x>c.x1-r&&x<c.x2+r&&z>c.z1-r&&z<c.z2+r).map(c=>({...c})),
