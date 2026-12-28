@@ -1110,3 +1110,40 @@ body.hud-menu-open #hud-actions #btn-build{display:none!important}
 #bike-buy{background:#0b3d24;color:#facc15}#bike-rent{background:#fef3c7;color:#92400e}#bike-cancel{background:#fff;color:#374151}
 
 body.hud-menu-open #hud-actions #btn-build.ctx-hidden{display:none!important}
+
+/* ---- real phone interface: frame, status, home, apps, back ---- */
+#phone{position:fixed;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45)}
+#phone.hidden{display:none}
+#phone-frame{width:min(360px,92vw);height:min(700px,94vh);background:#0b3d24;border:10px solid #111827;border-radius:44px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.phone-status{display:flex;justify-content:space-between;align-items:center;padding:8px 18px 4px;color:#fff;font-weight:800;font-size:13px;background:#0b3d24;flex:none}
+.phone-notch{width:90px;height:18px;background:#111827;border-radius:10px}
+#phone-home{flex:1;display:flex;flex-direction:column;padding:14px 18px 8px;background:#14532d;overflow-y:auto}
+#phone-widget{background:rgba(255,255,255,.14);border-radius:22px;padding:16px;color:#fff;margin-bottom:20px}
+#phone-widget-clock{font-size:40px;font-weight:900;line-height:1}
+#phone-widget-sub{opacity:.85;font-weight:700;margin-top:4px}
+#phone-widget-cash{color:#facc15;font-weight:900;margin-top:8px}
+#phone-apps{display:grid;grid-template-columns:repeat(4,1fr);gap:18px 10px}
+.phone-app{background:none;border:0;color:#fff;font-weight:700;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;padding:2px}
+.app-icon{width:56px;height:56px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:28px;box-shadow:0 4px 10px rgba(0,0,0,.3)}
+.phone-app:active .app-icon{transform:scale(.92)}
+#phone-dock{margin-top:auto;background:rgba(255,255,255,.16);border-radius:26px;padding:10px;display:flex;justify-content:space-around}
+#phone-home-bar{width:130px;height:5px;border-radius:3px;background:#fff;border:0;margin:8px auto 10px;cursor:pointer;flex:none}
+body.phone-app-open #panel{top:50%;right:auto;left:50%;transform:translate(-50%,-50%);width:min(360px,92vw);height:min(700px,94vh);max-height:94vh;border:10px solid #111827;border-radius:44px;background:#fffdf5}
+body.phone-app-open .panel-status{display:flex}
+.panel-status{display:none}
+#panel-back{background:none;border:0;font-size:30px;font-weight:900;color:#0b3d24;cursor:pointer;padding:0 6px;line-height:1}
+.seg-bar{display:flex;gap:6px;padding:8px;flex-wrap:wrap;position:sticky;top:0;background:#fffdf5;z-index:2}
+.seg-btn{flex:1;min-width:64px;padding:9px 4px;border:2px solid #0b3d24;border-radius:999px;background:#fff;font-weight:900;font-size:12.5px;color:#0b3d24;cursor:pointer;white-space:nowrap}
+.seg-btn.active{background:#0b3d24;color:#facc15}
+@media (orientation:landscape) and (max-height:500px){
+  #phone-frame{height:96vh;width:min(340px,92vw)}
+  body.phone-app-open #panel{height:96vh;max-height:96vh}
+  #phone-widget-clock{font-size:28px}#phone-widget{padding:10px 14px;margin-bottom:12px}
+  .app-icon{width:46px;height:46px;font-size:23px}#phone-apps{gap:12px 8px}
+}
+body.phone-app-open #panel-tabs{display:none}
+body.phone-app-open #panel-head{display:flex;align-items:center;gap:6px}
+body.phone-app-open #panel-title{flex:1;font-size:17px}
+.seg-btn{min-width:0;font-size:11.5px;padding:8px 2px}
+#panel-back{display:none;color:#facc15}
+body.phone-app-open #panel-back{display:block}

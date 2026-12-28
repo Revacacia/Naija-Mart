@@ -665,8 +665,14 @@ function loadSave() {
     } else if (G.genOwned && s.genPlaced === undefined) {
       // Migration: pre-free-placement saves had the gen at the old fixed
       // outside spot. Keep it exactly there; player can move it anywhere.
-      G.genPos = { x: 10.0, z: 10.65, rot: 0 }; G.genPlaced = true;
+      G.genPos = { x: -12.95, z: 1.6, rot: Math.PI/2 }; G.genPlaced = true; // alley gen corner
     } else { G.genPos = null; G.genPlaced = false; }
+    // Generator alleyway-only migration: old saves with gen at front/
+    // inside move to the painted alley pad (fuel/on state preserved).
+    if (G.genPlaced && G.genPos && !(G.genPos.x>=-13.7&&G.genPos.x<=-11.15&&G.genPos.z>=-7.6&&G.genPos.z<=8.3)) {
+      G.genPos = { x:-12.95, z:1.6, rot:Math.PI/2 };
+      setTimeout(()=>toast('⚡ Generator don move go side-alley gen corner — follow ⚡ signs through side door'),1500);
+    }
     if (!G.genPlaced) G.genOn = false;
     if (s.city && Array.isArray(s.city.plots)) G._savedCity = s.city;
     if (s.loan && typeof s.loan.owed === 'number' && s.loan.owed > 0) G.loan = s.loan;
@@ -1311,6 +1317,29 @@ sun.shadow.camera.far = 80;
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 2;
 scene.add(sun);
 const interiorLights = [];
+// Streetlights (Shem: night too dark to see): every lamp head registers
+// here; a small pool of real PointLights snaps to the nearest lamps at
+// night so roads/pavements actually light up without 100 lights.
+const streetLampHeads=[]; // {x,z,mat}
+const streetLightPool=[];
+for(let i=0;i<(LOW_END?2:4);i++){const pl=new THREE.PointLight(0xffd9a0,0,17,1.8);
+  pl.position.set(0,-5,0);pl.name='streetlight-pool';scene.add(pl);streetLightPool.push(pl);}
+let _streetLightKey='';
+function updateStreetLights(night){
+  const on=night>0.12;
+  for(const h of streetLampHeads) if(h.mat) h.mat.emissiveIntensity=on?2.4*night:0.12;
+  if(!on){for(const pl of streetLightPool)pl.intensity=0;_streetLightKey='';return;}
+  const key=Math.round(player.pos.x/6)+':'+Math.round(player.pos.z/6)+':'+streetLampHeads.length;
+  if(key!==_streetLightKey){_streetLightKey=key;
+    const near=[...streetLampHeads].sort((a,b)=>
+      Math.hypot(a.x-player.pos.x,a.z-player.pos.z)-Math.hypot(b.x-player.pos.x,b.z-player.pos.z))
+      .slice(0,streetLightPool.length);
+    streetLightPool.forEach((pl,i)=>{const h=near[i];
+      if(h)pl.position.set(h.x,3.55,h.z); else pl.position.set(0,-5,0);});}
+  for(const pl of streetLightPool)pl.intensity=15*night;
+}
+window.__streetLights=()=>({lamps:streetLampHeads.length,
+  pool:streetLightPool.map(pl=>({x:+pl.position.x.toFixed(1),z:+pl.position.z.toFixed(1),i:+pl.intensity.toFixed(1)}))});
 // Point lights cost per-fragment on every standard material: low-end gets 2.
 for (const [x, z] of (LOW_END ? [[0, -1]] : TOUCH_EARLY ? [[-4, -1], [4, -3]] : [[-6, -2], [0, 1], [6, -2], [0, -6]])) {
   const pl = new THREE.PointLight(0xfff3da, LOW_END ? 11 : 7.5, 15, 1.7);
@@ -2852,7 +2881,7 @@ function toggleRadio(){
 // apart, beyond camera far plane from each other. No pedestrian route
 // connects them; Danfo is the only travel between house and shop.
 const BUS_STOP={x:-8.7,z:11.15}, HOME={x:-120,z:-80}, HOME_BUS={x:-116.2,z:-67.85};
-const COMPOUND_GATE={x:-116.2,z:-72.8};
+const COMPOUND_GATE={x:-116.2,z:-75.9}; // fence line clear of carriageway/bus sweep
 const HOUSE_OFFSET={x:-92,z:-70}; // old house-local layout -> far neighbourhood
 const insideHouseAt=(pos)=>pos.x>HOME.x-5.75&&pos.x<HOME.x+5.75&&pos.z>HOME.z-5.25&&pos.z<HOME.z+5.25;
 const insideShopAt=(pos)=>pos.x>-11.05&&pos.x<11.05&&pos.z>(G.assets?.expanded?-14.0:-8.05)&&pos.z<8.35;
@@ -3147,7 +3176,7 @@ function buildWalkRoute() {
   };
   const hx=(x)=>x+HOUSE_OFFSET.x, hz=(z)=>z+HOUSE_OFFSET.z;
   // Compound ground: paving around house, grass edges, path to gate.
-  plane(15.4, 13.8, 0xb9ac8d, hx(-27.6), hz(-9.4), 0.002);
+  plane(15.4, 11.0, 0xb9ac8d, hx(-27.6), hz(-11.0), 0.002);
   plane(11.8, 2.1, 0xcfc3a5, hx(-27.8), hz(-3.85), 0.012);
   plane(2.0, 8.8, 0xcfc3a5, hx(-21.25), hz(-8.2), 0.012);
   plane(1.7, 2.6, 0xcfc3a5, COMPOUND_GATE.x, hz(-3.9), 0.014);
@@ -3158,8 +3187,8 @@ function buildWalkRoute() {
   // fence to kerb, and a flush zebra crossing gate -> bus bay.
   box(7.2, 0.1, 4.9, 0xd8d2c2, HOME_BUS.x, 0.05, -65.85, { cast:false }); // bus bay pavement
   box(7.2, 0.13, 0.26, 0x6b7280, HOME_BUS.x, 0.065, -68.35, { cast:false }); // bay kerb
-  box(3.4, 0.1, 2.2, 0xd8d2c2, COMPOUND_GATE.x, 0.05, -73.55, { cast:false }); // gate pad
-  for (let i = 0; i < 6; i++) box(1.7, 0.02, 0.52, 0xffffff, COMPOUND_GATE.x, 0.055, -72.2 + i * 0.78, { cast:false }); // zebra
+  box(3.4, 0.1, 2.2, 0xd8d2c2, COMPOUND_GATE.x, 0.05, -75.1, { cast:false }); // gate pad
+  for (let i = 0; i < 6; i++) box(1.7, 0.02, 0.52, 0xffffff, COMPOUND_GATE.x, 0.055, -74.9 + i * 0.78, { cast:false }); // zebra gate->bus bay
   // Shop side alley: paving, west fence/neighbour wall, bins kept clear
   // of the walking lane, sign visible from inside and outside.
   plane(2.9, 19.2, 0xa79f8d, -12.45, 0.8, 0.024);
@@ -3168,6 +3197,24 @@ function buildWalkRoute() {
   box(0.3, 0.18, 16.5, 0x6b4423, -13.95, 2.32, 0.2, { cast:false });
   addCollider(-14.15, -8.1, -13.75, 8.5);
   sign('SIDE EXIT', 'alley → pavement', -12.45, 2.75, 8.65, 0, 2.3);
+  // Generator corner (Shem: side-alley gen is right but he could not
+  // find it): painted pad on the alley west side, signs from the shop
+  // side door and the alley mouth, arrows on the paving, wall lamp so
+  // it reads at night. Walking lane stays clear on the east side.
+  plane(1.7, 2.5, 0x374151, -12.95, 1.6, 0.045);
+  for(const [w,d,x,z] of [[1.7,0.1,-12.95,0.4],[1.7,0.1,-12.95,2.8],[0.1,2.5,-13.75,1.6],[0.1,2.5,-12.15,1.6]])
+    box(w,0.02,d,0xfacc15,x,0.06,z,{cast:false});
+  sign('⚡ GENERATOR', 'gen corner · side alley', -13.8, 2.0, 1.6, Math.PI/2, 2.2);
+  sign('⚡ GEN →', 'side door · alley', -11.05, 2.35, 4.35, Math.PI/2, 1.7);
+  sign('⚡ GENERATOR', 'this alley · west wall', -12.45, 2.15, 8.6, Math.PI, 2.2);
+  for(const z of [7.6,6.4,5.2,4.0,2.9]){
+    const ar=box(0.34,0.02,0.12,0xfacc15,-11.75,0.055,z,{cast:false}); ar.rotation.y=0.6;
+    const ar2=box(0.34,0.02,0.12,0xfacc15,-11.75,0.055,z,{cast:false}); ar2.rotation.y=-0.6;
+  }
+  box(0.08,0.08,0.5,0x374151,-13.8,2.85,1.6,{cast:false});
+  const alleyHead=box(0.4,0.1,0.4,0xfff6dd,-13.55,2.8,1.6,{cast:false,emissive:0xffd9a0,emissiveIntensity:0.12});
+  alleyHead.material=alleyHead.material.clone();
+  streetLampHeads.push({x:-13.55,z:1.6,mat:alleyHead.material});
   box(0.09, 2.75, 0.09, 0x374151, -13.35, 1.37, 8.65); box(0.09, 2.75, 0.09, 0x374151, -11.55, 1.37, 8.65);
   for (const [x, z, c] of [[-13.35, 2.2, 0x0b6e3c], [-13.35, 1.35, 0x374151], [-13.35, -3.8, 0x92400e]]) {
     const bin = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.3, 0.82, 14), MAT(c, { roughness:0.65 }));
@@ -3185,27 +3232,27 @@ function buildWalkRoute() {
     addCollider(Math.min(x1, x2) - 0.16, Math.min(z1, z2) - 0.16, Math.max(x1, x2) + 0.16, Math.max(z1, z2) + 0.16);
   };
   fenceRun(hx(-35.2), hz(-16.2), hx(-20.1), hz(-16.2));
-  fenceRun(hx(-35.2), hz(-16.2), hx(-35.2), hz(-2.8));
-  fenceRun(hx(-20.1), hz(-16.2), hx(-20.1), hz(-2.8));
-  fenceRun(hx(-35.2), hz(-2.8), hx(-25.05), hz(-2.8));
-  fenceRun(hx(-23.35), hz(-2.8), hx(-20.1), hz(-2.8));
-  for (const [x, z] of [[hx(-35.2),hz(-16.2)],[hx(-20.1),hz(-16.2)],[hx(-35.2),hz(-2.8)],[hx(-25.05),hz(-2.8)],[hx(-23.35),hz(-2.8)],[hx(-20.1),hz(-2.8)]]) {
+  fenceRun(hx(-35.2), hz(-16.2), hx(-35.2), hz(-5.9));
+  fenceRun(hx(-20.1), hz(-16.2), hx(-20.1), hz(-5.9));
+  fenceRun(hx(-35.2), hz(-5.9), hx(-25.05), hz(-5.9));
+  fenceRun(hx(-23.35), hz(-5.9), hx(-20.1), hz(-5.9));
+  for (const [x, z] of [[hx(-35.2),hz(-16.2)],[hx(-20.1),hz(-16.2)],[hx(-35.2),hz(-5.9)],[hx(-25.05),hz(-5.9)],[hx(-23.35),hz(-5.9)],[hx(-20.1),hz(-5.9)]]) {
     box(0.42, 2.15, 0.42, 0xb45309, x, 1.07, z);
     box(0.56, 0.18, 0.56, 0xfacc15, x, 2.22, z, { cast:false });
   }
   // Hinged compound gate (starts open so nobody is trapped; can close).
   compoundGateDoor = { group:new THREE.Group(), hinge:new THREE.Group(), angle:0, target:0, open:!!G.doors.compoundGate, openAngle:-1.85 };
-  compoundGateDoor.group.position.set(hx(-25.05), 0, hz(-2.8)); scene.add(compoundGateDoor.group);
+  compoundGateDoor.group.position.set(hx(-25.05), 0, hz(-5.9)); scene.add(compoundGateDoor.group);
   compoundGateDoor.group.add(compoundGateDoor.hinge);
   for (let i = 0; i < 6; i++) box(0.07, 1.65, 0.07, 0x14532d, 0.18 + i * 0.3, 0.95, 0, { parent:compoundGateDoor.hinge });
   box(1.68, 0.09, 0.09, 0x14532d, 0.85, 1.72, 0, { parent:compoundGateDoor.hinge });
   box(1.68, 0.09, 0.09, 0x14532d, 0.85, 0.35, 0, { parent:compoundGateDoor.hinge });
   box(1.68, 0.07, 0.07, 0xfacc15, 0.85, 1.05, 0, { parent:compoundGateDoor.hinge, cast:false });
-  compoundGateDoor.collider = addCollider(hx(-25.05), hz(-2.98), hx(-23.35), hz(-2.62));
+  compoundGateDoor.collider = addCollider(hx(-25.05), hz(-6.08), hx(-23.35), hz(-5.72));
   compoundGateDoor.angle = compoundGateDoor.target = compoundGateDoor.open ? compoundGateDoor.openAngle : 0;
   compoundGateDoor.hinge.rotation.y = compoundGateDoor.angle;
   compoundGateDoor.collider.disabled = compoundGateDoor.open;
-  sign('MY HOUSE', 'compound gate', COMPOUND_GATE.x, 2.85, hz(-2.72), 0, 2.7);
+  sign('MY HOUSE', 'compound gate', COMPOUND_GATE.x, 2.85, hz(-5.82), 0, 2.7);
   sign('NAIJA MART →', 'Church · Market · School', hx(-21.0), 2.45, hz(-1.4), Math.PI / 2, 2.6);
   sign('← HOUSE GATE', 'Motor Park · Market · Church', -14.5, 2.45, 10.2, -Math.PI / 2, 2.6);
   // Neighbour houses / kiosk along route (visual depth, solid colliders).
@@ -3219,8 +3266,8 @@ function buildWalkRoute() {
   };
   neighbour(hx(-31.5), hz(5.6), 7.5, 5.2, 3.6, 0xe8dcc0, 0x92400e, 'MAMA BLESSING');
   neighbour(hx(-24.0), hz(5.8), 6.2, 5.6, 4.1, 0xd9e6d0, 0x14532d, 'PROVISION');
-  neighbour(hx(-16.4), hz(-4.6), 5.6, 6.5, 4.4, 0xe5d3b3, 0x7c2d12, 'BARBER');
-  neighbour(hx(-16.4), hz(3.2), 5.6, 5.4, 3.7, 0xdbeafe, 0x374151, 'POS · PRINT');
+  neighbour(hx(-16.4), hz(-10.2), 5.6, 6.5, 4.4, 0xe5d3b3, 0x7c2d12, 'BARBER'); // clear of Danfo swept path
+  neighbour(hx(-16.4), hz(8.6), 5.6, 5.4, 3.7, 0xdbeafe, 0x374151, 'POS · PRINT'); // clear of Danfo swept path
   // Trees + lamps along walking route.
   const tree = (x, z, s = 1) => {
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.13 * s, 0.19 * s, 1.9 * s, 9), MAT(0x6b4423, { roughness:1 }));
@@ -3234,12 +3281,14 @@ function buildWalkRoute() {
   tree(hx(-34.2), hz(-4.2), 1.05); tree(hx(-21.2), hz(-14.8), 0.95); tree(hx(-21.4), hz(4.8), 1.0); tree(-15.7, 7.4, 0.9);
   const lamp = (x, z) => {
     box(0.09, 3.6, 0.09, 0x374151, x, 1.8, z);
-    box(0.42, 0.1, 0.42, 0xfff6dd, x, 3.66, z, { cast:false, emissive:0xfff6dd, emissiveIntensity:0.9 });
+    const head=box(0.42, 0.1, 0.42, 0xfff6dd, x, 3.66, z, { cast:false, emissive:0xffd9a0, emissiveIntensity:0.12 });
+    head.material=head.material.clone();
+    streetLampHeads.push({x,z,mat:head.material});
     addCollider(x - 0.18, z - 0.18, x + 0.18, z + 0.18);
   };
-  lamp(COMPOUND_GATE.x, hz(-3.45)); lamp(hx(-20.9), hz(1.8)); lamp(-15.9, 6.2); lamp(-12.45, 9.8);
+  lamp(COMPOUND_GATE.x, hz(-6.5)); lamp(hx(-20.9), hz(1.8)); lamp(-15.9, 6.2); lamp(-12.45, 9.8);
   // Yellow guide dots: gate -> junction -> shop pavement (walking route).
-  const route = [[COMPOUND_GATE.x,hz(-2.2)],[HOME_BUS.x,HOME_BUS.z]]; // gate -> Danfo stop only
+  const route = [[COMPOUND_GATE.x,hz(-5.2)],[HOME_BUS.x,HOME_BUS.z]]; // gate -> Danfo stop only
   for (let i = 0; i < route.length - 1; i++) {
     const [x1,z1] = route[i], [x2,z2] = route[i+1], n = Math.max(2, Math.round(Math.hypot(x2-x1,z2-z1)/1.15));
     for (let j = 0; j < n; j++) {
@@ -4939,6 +4988,50 @@ function danfoRouteInfo() {
     nearestStop:(()=>{const n=nearestDanfoStop(player.pos);return{name:n.stop.name,dir:n.dir,dist:+n.dist.toFixed(1)};})()};
 }
 
+// Swept-envelope audit (Shem: buildings/poles entering the Danfo):
+// sample the bus body (5.08m x 2.1m) along the exact driven polyline in
+// both directions and test it against every solid collider and every
+// registered building footprint. Zero intrusions is the gate.
+function danfoSweptAudit(){
+  buildDanfoCorridor();
+  const solids=[];
+  for(const c of colliders){ if(c.disabled)continue;
+    solids.push({x:(c.x1+c.x2)/2,z:(c.z1+c.z2)/2,hw:Math.abs(c.x2-c.x1)/2,hd:Math.abs(c.z2-c.z1)/2,label:'collider'}); }
+  for(const b of danfoCorridor.buildings||[])
+    solids.push({x:b.x,z:b.z,hw:b.hw,hd:b.hd,label:b.label||'building'});
+  const hits=[]; let samples=0, minClear=99, worst=null;
+  for(const toHome of [false,true]){
+    const pts=danfoRoute(toHome).points;
+    for(let i=0;i<pts.length-1;i++){
+      const a=pts[i],b=pts[i+1],len=Math.hypot(b.x-a.x,b.z-a.z);
+      const heading=Math.atan2(b.z-a.z,b.x-a.x);
+      const n=Math.max(1,Math.ceil(len/0.35));
+      for(let k=0;k<=n;k++){
+        const x=a.x+(b.x-a.x)*k/n, z=a.z+(b.z-a.z)*k/n; samples++;
+        for(const so of solids){
+          if(Math.abs(so.x-x)>7||Math.abs(so.z-z)>7)continue;
+          // bus OBB vs axis rect via SAT on bus axes + world axes
+          const c=Math.cos(heading),sn=Math.sin(heading);
+          const axes=[[c,sn],[-sn,c],[1,0],[0,1]];
+          let overlap=true, clear=-99;
+          for(const [ax,az] of axes){
+            const bp=Math.abs(ax*c+az*sn)*2.54+Math.abs(-ax*sn+az*c)*1.05;
+            const sp=Math.abs(ax)*so.hw+Math.abs(az)*so.hd;
+            const d=Math.abs((so.x-x)*ax+(so.z-z)*az);
+            clear=Math.max(clear,d-bp-sp); // separating-axis gap
+            if(d>bp+sp){overlap=false;break;}
+          }
+          if(overlap&&hits.length<24&&!hits.some(h=>h.sx===+so.x.toFixed(1)&&h.sz===+so.z.toFixed(1)))hits.push({toHome,x:+x.toFixed(1),z:+z.toFixed(1),
+            label:so.label,sx:+so.x.toFixed(1),sz:+so.z.toFixed(1)});
+          if(clear>0&&clear<minClear&&so.hw<1&&so.hd<1){minClear=clear; worst={x:+x.toFixed(1),z:+z.toFixed(1),label:so.label,sx:+so.x.toFixed(1),sz:+so.z.toFixed(1)};}
+        }
+      }
+    }
+  }
+  return {samples,solids:solids.length,intrusions:hits.length,hits,
+    minClearance:+minClear.toFixed(2),worst};
+}
+
 // ---- rival shops in the neighbourhood streets (Shem) -----------------
 // Enterable competitor shops: browse real products + rival prices, buy
 // something, or just loiter and collect polite Nigerian teasing from the
@@ -5318,7 +5411,7 @@ function buildDanfoCorridor() {
     const c=chunk(x,z,34),g=c.group;
     B(g,9.5,0.045,9.5,0x3a3f44,x,0.008,z);
     if(i%2===0)zebra(g,x,z,_routeSegs[i].heading);
-    if([1,3,6,9,10].includes(i))trafficLight(g,x+4.9,z-4.9,Math.PI);
+    if([1,3,6,9,10].includes(i))trafficLight(g,x+5.9,z-5.9,Math.PI); // corner back edge, clear of bus sweep
   });
   for(const [x,z] of NEIGHBOURHOOD_JUNCTIONS){
     const g=chunk(x,z,34).group;
@@ -5504,8 +5597,8 @@ function buildDanfoCorridor() {
   { // Market stalls, Market Junction
     const g=landmark(-90,-42);
     const cols=[0xdc2626,0xfacc15,0x2563eb,0x16a34a,0xf472b6,0xf97316];
-    for(let i=0;i<(LOW_END?5:8);i++){
-      const x=-96+i*1.75,z=-44.95;
+    for(let i=0;i<(LOW_END?5:7);i++){
+      const x=-97+i*1.75,z=-42.4; // row ends west of x=-82 exit lane // stalls clear of corner bus sweep
       B(g,1.55,0.85,0.9,0x9a6a3b,x,0.45,z);
       const um=new THREE.Mesh(new THREE.ConeGeometry(1.25,0.55,10),MAT(cols[i%cols.length],{roughness:0.9}));
       um.position.set(x,1.85,z);g.add(um);
@@ -5574,11 +5667,15 @@ function buildDanfoCorridor() {
       const pav=dir==='shop'?st.shopPavement:st.homePavement;
       const g=chunk(pav.x,pav.z,34).group;
       const ry=Math.atan2(st.center.x-pav.x,st.center.z-pav.z);
-      B(g,0.09,2.5,0.09,0x374151,pav.x,1.25,pav.z);
+      // pole/sign/bench on pavement BACK edge (5.7m from centreline):
+      // never inside the Danfo swept envelope at the stop
+      const away=Math.hypot(pav.x-st.center.x,pav.z-st.center.z)||1;
+      const bx=pav.x+(pav.x-st.center.x)/away*1.9, bz=pav.z+(pav.z-st.center.z)/away*1.9;
+      B(g,0.09,2.5,0.09,0x374151,bx,1.25,bz);
       sign(g,'🚌 '+st.name.toUpperCase(),dir==='shop'?'Danfo → Naija Mart':'Danfo → House Gate',
-        pav.x,2.75,pav.z,ry,3.1);
-      B(g,1.8,0.08,0.45,0x9a6a3b,pav.x,0.5,pav.z,ry);
-      addCollider(pav.x-0.25,pav.z-0.25,pav.x+0.25,pav.z+0.25);
+        bx,2.75,bz,ry,3.1);
+      B(g,1.8,0.08,0.45,0x9a6a3b,bx,0.5,bz,ry);
+      addCollider(bx-0.25,bz-0.25,bx+0.25,bz+0.25);
     }
   }
   const dirBoards=[ // poles on pavement back edge, never in carriageway
@@ -5621,7 +5718,7 @@ function buildDanfoCorridor() {
   };
   backdropRow(67.5,4,67.5,74,-Math.PI/2);    // east of Unity Road
   backdropRow(-8,80.5,64,80.5,Math.PI);      // south of Unity Close
-  backdropRow(-58.9,20.1,-50.1,20.1,0); // end screen west of mart road, face clear of z=11 street
+  backdropRow(-58.9,24.6,-50.1,24.6,0); // end screen west of mart road, clear of z=17.2 carriageway
   backdropRow(-157.5,-106,-157.5,-54,Math.PI/2); // west of house street
   backdropRow(-154,-111,-86,-111,0);         // south of South Avenue
   backdropRow(-80,-108,-80,-60,-Math.PI/2);  // east of Church St / South Avenue east end
@@ -5668,9 +5765,11 @@ function buildDanfoCorridor() {
   }
   instanced(new THREE.BoxGeometry(0.09,3.6,0.09),MAT(0x374151),lampTransforms,
     (d,it)=>{d.position.set(it.x,1.8,it.z);d.rotation.set(0,0,0);d.scale.set(1,1,1);});
-  instanced(new THREE.BoxGeometry(0.42,0.1,0.42),
-    MAT(0xfff6dd,{emissive:0xfff6dd,emissiveIntensity:0.8}),lampTransforms,
+  const lampHeadMat=new THREE.MeshStandardMaterial({color:0xfff6dd,emissive:0xffd9a0,emissiveIntensity:0.12,roughness:0.4});
+  instanced(new THREE.BoxGeometry(0.42,0.1,0.42),lampHeadMat,lampTransforms,
     (d,it)=>{d.position.set(it.x,3.66,it.z);d.rotation.set(0,0,0);d.scale.set(1,1,1);});
+  for(const it of lampTransforms)streetLampHeads.push({x:it.x,z:it.z,mat:lampHeadMat});
+  danfoCorridor.lampPositions=lampTransforms.map(it=>({x:it.x,z:it.z}));
   instanced(new THREE.BoxGeometry(0.09,0.85,0.09),MAT(0x8a7d63),postTransforms,
     (d,it)=>{d.position.set(it.x,0.43,it.z);d.rotation.set(0,0,0);d.scale.set(1,1,1);});
   instanced(new THREE.BoxGeometry(0.09,0.012,2.2),MAT(0xa79f8d),jointTransforms,
@@ -5871,14 +5970,16 @@ function danfoRoute(toHome, fromStopId=null) {
         pavement:dir>0?st.shopPavement:st.homePavement});
       continue;
     }
-    // rounded corner: approach, arc midpoint, exit (no sharp teleport turn)
+    // rounded corner: quadratic bezier through the junction centreline
+    // point, lane offset applied per tangent — bus body stays inside
+    // the carriageway instead of swinging wide into stalls/poles
     const r=4.2;
     const a={x:c.x-Math.cos(hIn)*r,z:c.z-Math.sin(hIn)*r};
     const b={x:c.x+Math.cos(hOut)*r,z:c.z+Math.sin(hOut)*r};
-    const mid={x:(a.x+b.x)/2+(c.x-(a.x+b.x)/2)*0.35,z:(a.z+b.z)/2+(c.z-(a.z+b.z)/2)*0.35};
-    points.push({...lanePoint(a,hIn),s:c.s-r});
-    points.push({...lanePoint(mid,(hIn+hOut)/2),s:c.s});
-    points.push({...lanePoint(b,hOut),s:c.s+r});
+    for(let k=0;k<=4;k++){const t=k/4,u=1-t;
+      const px=u*u*a.x+2*u*t*c.x+t*t*b.x, pz=u*u*a.z+2*u*t*c.z+t*t*b.z;
+      const tx=2*u*(c.x-a.x)+2*t*(b.x-c.x), tz=2*u*(c.z-a.z)+2*t*(b.z-c.z);
+      points.push({...lanePoint({x:px,z:pz},Math.atan2(tz,tx)),s:c.s-r+2*r*t});}
   }
   const first=points[0],second=points[1],last=points[points.length-1],beforeLast=points[points.length-2];
   const h0=Math.atan2(second.z-first.z,second.x-first.x);
@@ -13712,7 +13813,7 @@ function updateLighting() {
   renderer.toneMappingExposure = overcast ? 1.0 : heatHaze ? 1.18 : 1.12;
   sun.position.set(player.pos.x + 18 - ((h - 8) / 12) * 36, 30 - Math.max(0, h - 17) * 9, player.pos.z + 22);
   sun.target.position.set(player.pos.x, 0, player.pos.z); sun.target.updateMatrixWorld();
-  hemi.intensity = 0.06 + 0.79 * daylight + (overcast ? 0.22 : 0) + (shopLightsLit() ? (G.assets.lights || 0) * 0.045 : 0);
+  hemi.intensity = 0.15 + 0.7 * daylight + (overcast ? 0.22 : 0) + (shopLightsLit() ? (G.assets.lights || 0) * 0.045 : 0);
   interiorLights.forEach((l) => {
     const zone = l.userData.zone || 'aisles';
     l.intensity = (powered && lightZoneOn(zone)) ? 9 + (G.assets.lights || 0) * 2.4 : 0;
@@ -13729,6 +13830,7 @@ function updateLighting() {
   }
   if(_neonTrim) _neonTrim.children.forEach(m=>m.material.emissiveIntensity=neonOn?1.9:0.02);
   if(_neonLight) _neonLight.intensity = neonOn ? 16*night : 0;
+  updateStreetLights(night);
   // CCTV stays powered for security, but its red LEDs dim in darkness:
   // cameras see less, theft detection drops (see maybeTheft/security).
   cctvLeds.forEach((l, i) => {
@@ -13910,6 +14012,7 @@ let panelMode = null;
 function togglePanel(mode) { panelMode === mode ? closePanel() : openPanel(mode); }
 function closePanel() {
   panelMode = null;
+  document.body.classList.remove('phone-app-open');
   document.body.classList.remove('panel-competitor');
   panelOpen = !$('pay').classList.contains('hidden'); // build panel closed; only visible pay card blocks taps
   $('panel').classList.add('hidden');
@@ -13919,16 +14022,77 @@ function openPanel(mode) {
   document.body.classList.toggle('panel-competitor', mode === 'competitor');
   $('panel').classList.remove('hidden');
   $('panel-title').textContent = mode === 'build' ? '🔨 Build your store'
-    : mode === 'order' ? '📦 Order stock (truck delivery <1 min)' : mode === 'competitor' ? `🏪 ${(activeRival && rivalInside(activeRival)) ? activeRival.name + ' (' + activeRival.owner + ')' : 'Mama T Store'} prices vs yours` : mode === 'staff' ? '👥 Staff — hire, assign, pay' : mode === 'goals' ? '🎯 Goals — milestones + expansion' : mode === 'lights' ? '💡 Shop lights — master + zones' : mode === 'life' ? '🌟 Life — regulars, weather, supplier, marketing, house, reviews, save' : '🏷 Set prices';
+    : mode === 'order' ? '📦 Order stock (truck delivery <1 min)' : mode === 'competitor' ? `🏪 ${(activeRival && rivalInside(activeRival)) ? activeRival.name + ' (' + activeRival.owner + ')' : 'Mama T Store'} prices vs yours` : mode === 'staff' ? '👥 Staff — hire, assign, pay' : mode === 'goals' ? '🎯 Goals — milestones + expansion' : mode === 'lights' ? '💡 Shop lights — master + zones' : mode === 'life' ? '🌟 Life — regulars, weather, supplier, marketing, house, reviews, save' : mode === 'inventory' ? '🧺 Inventory' : '🏷 Prices';
   document.querySelectorAll('#panel-tabs button').forEach((b) =>
     b.classList.toggle('active', b.dataset.tab === mode));
   renderPanel();
 }
 document.querySelectorAll('#panel-tabs button').forEach((b) =>
   b.addEventListener('click', () => openPanel(b.dataset.tab)));
+// Segmented apps (Shem): Order / Prices / Inventory each split into
+// clean segments instead of one long scroll.
+const appSeg={order:'stock',prices:'all',inventory:'stock'};
+function segBar(body,app,segs){
+  const bar=document.createElement('div');bar.className='seg-bar';bar.dataset.app=app;
+  for(const [id,label] of segs){const b=document.createElement('button');
+    b.className='seg-btn'+(appSeg[app]===id?' active':'');b.textContent=label;b.dataset.seg=id;
+    b.onclick=()=>{appSeg[app]=id;renderPanel();};bar.appendChild(b);}
+  body.appendChild(bar);return bar;
+}
+const prodGroup=(p)=>p.lic?'licensed':p.cat==='fridge'?'drinks':p.cat==='produce'?'fresh':'food';
+function renderInventoryPanel(body){
+  segBar(body,'inventory',[['stock','📦 Stock'],['boxes','🧺 Boxes'],['furniture','🪑 Furniture']]);
+  const seg=appSeg.inventory;
+  if(seg==='stock'){
+    let low=0,out=0;
+    for(const p of PRODUCTS){const n=productTotal(p.id);if(n===0)out++;else if(n<=3)low++;}
+    const head=document.createElement('div');head.className='psub';
+    head.style.cssText='padding:8px;font-weight:900;color:#0b6e3c';
+    head.textContent=`Shelf stock · ${out} out · ${low} low (≤3) · tap ORDER app to restock`;
+    body.appendChild(head);
+    for(const p of [...PRODUCTS].sort((a,b)=>productTotal(a.id)-productTotal(b.id))){
+      const n=productTotal(p.id);
+      const boxes=G.boxes.filter(b=>b.productId===p.id).length;
+      const pending=[...G.pendingOrders,...deliveryTruck.orders].filter(o=>o.id===p.id).length;
+      const row=document.createElement('div');row.className='prow';
+      row.innerHTML=`<div class="pinfo"><div class="pname">${n===0?'🔴':n<=3?'🟠':'🟢'} ${p.name}</div>
+        <div class="psub">Shelf x${n}${boxes?` · outside boxes x${boxes}`:''}${pending?` · 🚚 x${pending} coming`:''} · sell ${fmt(p.price)}</div></div>`;
+      const btn=document.createElement('button');btn.className='pbtn';btn.textContent='📦 ORDER';
+      btn.onclick=()=>openPanel('order');row.appendChild(btn);body.appendChild(row);
+    }
+  } else if(seg==='boxes'){
+    const head=document.createElement('div');head.className='psub';
+    head.style.cssText='padding:8px;font-weight:900;color:#0b6e3c';
+    head.textContent=`Outside boxes x${G.boxes.length} · crates x${G.crates.length} · truck boxes x${deliveryTruck.orders.length+G.pendingOrders.length}`;
+    body.appendChild(head);
+    if(!G.boxes.length&&!G.crates.length){const e=document.createElement('div');e.className='psub';e.style.padding='8px';
+      e.textContent='No boxes outside. Order stock, truck go drop boxes for outside stock.';body.appendChild(e);}
+    for(const b of G.boxes){const row=document.createElement('div');row.className='prow';
+      row.innerHTML=`<div class="pinfo"><div class="pname">📦 ${byId[b.productId]?.name||b.productId} box</div>
+      <div class="psub">Outside stock — carry am inside, stock row by row</div></div>`;body.appendChild(row);}
+    for(const c of G.crates){const row=document.createElement('div');row.className='prow';
+      row.innerHTML=`<div class="pinfo"><div class="pname">🪵 ${FURNITURE[c.type]?.name||c.type} crate</div>
+      <div class="psub">Carry am inside, set up yourself</div></div>`;body.appendChild(row);}
+  } else {
+    const head=document.createElement('div');head.className='psub';
+    head.style.cssText='padding:8px;font-weight:900;color:#0b6e3c';
+    head.textContent=`Furniture x${G.furniture.length} · generator ${G.genPlaced?'⚡ side alleyway':G.genOwned?'owned, not placed':'none yet'}`;
+    body.appendChild(head);
+    G.furniture.forEach((inst,i)=>{const row=document.createElement('div');row.className='prow';
+      const contents=inst.type==='checkout'?'terminal':inst.type==='storage'?`${(inst.stored||[]).length}/6 boxes stored`
+        :inst.rows.map((r,ri)=>r.product?`R${ri+1} ${byId[r.product].short} x${r.qty}`:`R${ri+1} empty`).join(' · ');
+      row.innerHTML=`<div class="pinfo"><div class="pname">${FURNITURE[inst.type].icon} ${FURNITURE[inst.type].name} #${i+1}</div>
+        <div class="psub">${contents}</div></div>`;
+      const btn=document.createElement('button');btn.className='pbtn';btn.textContent='↔ MOVE';
+      btn.onclick=()=>startRearrange(inst);row.appendChild(btn);body.appendChild(row);});
+    if(!G.furniture.length){const e=document.createElement('div');e.className='psub';e.style.padding='8px';
+      e.textContent='No furniture yet — ORDER app → shelves/terminal first.';body.appendChild(e);}
+  }
+}
 function renderPanel() {
   const body = $('panel-body');
   body.innerHTML = '';
+  if (panelMode === 'inventory') { renderInventoryPanel(body); return; }
   if (panelMode === 'life') { renderLifePanel(body); return; }
   if (panelMode === 'staff') { renderStaffPanel(body); return; }
   if (panelMode === 'goals') { renderGoalsPanel(body); return; }
@@ -14024,11 +14188,11 @@ function renderPanel() {
     const genRow = document.createElement('div'); genRow.className = 'prow';
     const genInfo = document.createElement('div'); genInfo.className = 'pinfo';
     const genState = generatorDeliveryState();
-    const genSub = !G.genOwned ? 'Truck go deliver am for crate — carry am set up anywhere you like. E no free o!'
-      : genState === 'placed' ? `Placed where you like · tank ${G.fuel.toFixed(1)}/${FUEL_TANK_L}L · move am anytime`
+    const genSub = !G.genOwned ? 'Truck go deliver am for crate — carry am through side door, set up for ⚡ gen corner inside side alleyway only. E no free o!'
+      : genState === 'placed' ? `For side-alley gen corner · tank ${G.fuel.toFixed(1)}/${FUEL_TANK_L}L · move am anytime`
       : genState === 'on-truck' ? `🚚 For truck · ETA ${formatEta(deliveryEta())} · crate go land outside stock`
-      : genState === 'crate-delivered' ? '🪵 Crate don land outside stock — carry am set up anywhere you like'
-      : genState === 'carrying-crate' ? '🪵 You dey carry the crate — E set up anywhere you like'
+      : genState === 'crate-delivered' ? '🪵 Crate don land outside stock — carry am through side door to ⚡ alley gen corner'
+      : genState === 'carrying-crate' ? '🪵 You dey carry the crate — E set up for ⚡ side-alley gen corner'
       : `Tank ${G.fuel.toFixed(1)}/${FUEL_TANK_L}L`;
     genInfo.innerHTML = `<div class="pname">⚡ Generator</div><div class="psub">${genSub}</div>`;
     const genBtn = document.createElement('button'); genBtn.className = 'pbtn';
@@ -14110,6 +14274,9 @@ function renderPanel() {
     return;
   }
   if (panelMode === 'order') {
+    segBar(body,'order',[['stock','📦 Stock'],['licences','🧾 Licences'],['delivery','🚚 Delivery'],['supplier','🤝 Supplier']]);
+    const oseg=appSeg.order;
+    if(oseg==='licences'){
     const licHead = document.createElement('div'); licHead.className = 'psub';
     licHead.style.cssText = 'padding:8px;font-weight:900;color:#0b6e3c';
     const L = ensureLicenceState();
@@ -14139,6 +14306,8 @@ function renderPanel() {
       btn.onclick = () => buyLicence(cat);
       row.append(info, btn); body.appendChild(row);
     }
+    } // licences segment
+    if(oseg==='delivery'){
     for (const issue of ensureDeliveryState().issues.filter((i) => !i.resolved)) {
       const p = byId[issue.productId];
       const row = document.createElement('div'); row.className = 'prow';
@@ -14158,18 +14327,24 @@ function renderPanel() {
       }
       body.appendChild(row);
     }
-    { const sd = supplierDef(), L = ensureLifeState();
+    } // delivery issues
+    if(oseg==='supplier'){ const sd = supplierDef(), L = ensureLifeState();
       const sr = document.createElement('div'); sr.className = 'prow';
             sr.innerHTML = `<div class="pinfo"><div class="pname">${sd.icon} Supplier: ${sd.name}</div><div class="psub">${sd.blurb}${L.creditDebt?` You owe ${fmt(L.creditDebt)} (Day ${L.creditDueDay}).`:''} Change for 🌟 LIFE.</div></div>`;
       const sb2 = document.createElement('button'); sb2.className='pbtn'; sb2.textContent='🌟 SUPPLIER'; sb2.onclick=()=>openPanel('life');
       sr.appendChild(sb2); body.appendChild(sr); }
+    if(oseg==='delivery'||oseg==='stock'){
     const sum = document.createElement('div'); sum.className = 'psub'; sum.id = 'delivery-summary';
     sum.style.cssText = 'padding:8px;font-weight:900;color:#0b6e3c';
     const n = G.pendingOrders.length + deliveryTruck.orders.length;
     sum.textContent = n ? `🚚 ${n} box(es) for road · ETA ${formatEta(deliveryEta())} · delivery person go carry boxes outside stock` : '🚚 Order, delivery person go carry boxes outside stock in under 1 minute. Orders join the same truck while e dey wait.';
     body.appendChild(sum);
+    }
   }
+  if (panelMode === 'prices') segBar(body,'prices',[['all','All'],['food','🍜 Food'],['fresh','🍞 Fresh'],['drinks','🥛 Drinks'],['licensed','🧾 Licensed']]);
   for (const p of PRODUCTS) {
+    if (panelMode === 'order' && appSeg.order !== 'stock') continue;
+    if (panelMode === 'prices' && appSeg.prices !== 'all' && prodGroup(p) !== appSeg.prices) continue;
     const row = document.createElement('div'); row.className = 'prow';
     const dot = document.createElement('div'); dot.className = 'pdot';
     dot.style.background = '#' + new THREE.Color(p.color).getHexString();
@@ -14265,14 +14440,13 @@ function placementValid(type, x, z, rot, except = null) {
       const c = Math.cos(rot), sn = Math.sin(rot);
       return { x: x + lx * c + lz * sn, z: z - lx * sn + lz * c };
     });
-    const inMain = corners.every(c => c.x >= -10.85 && c.x <= 10.85 && c.z >= -7.85 && c.z <= 7.85);
-    const annexHalf = G.assets.superstore ? 10.85 : 6.85;
-    const inAnnex = G.assets.expanded && corners.every(c => c.x >= -annexHalf && c.x <= annexHalf && c.z >= -13.85 && c.z <= -7.7);
-    const inFront = corners.every(c => c.x >= -12.5 && c.x <= 12.5 && c.z > 7.7 && c.z <= 13.35);
-    if (!inMain && !inAnnex && !inFront) return false;
+    // Generator lives in the side alleyway ONLY (Shem): never front
+    // pavement, never inside shop. Clear of the side-door swing.
+    const inAlley = corners.every(c => c.x >= -13.7 && c.x <= -11.15 && c.z >= -7.6 && c.z <= 8.3)
+      && !obbOverlap({ x, z, hw, hd, rot }, { x: -11.6, z: 5.65, hw: 0.75, hd: 0.95, rot: 0 });
+    if (!inAlley) return false;
     if (obbOverlap({ x, z, hw, hd, rot }, { x: 0.8, z: 7.35, hw: 1.35, hd: 0.85, rot: 0 })) return false;
     if (obbOverlap({ x, z, hw, hd, rot }, { x: -10.15, z: 5.65, hw: 0.85, hd: 0.95, rot: 0 })) return false; // house door
-    if (inMain && obbOverlap({ x, z, hw, hd, rot }, { x: 9.85, z: 5.4, hw: 0.85, hd: 1.25, rot: 0 })) return false;
     for (const o of G.furniture) {
       if (obbOverlap({ x, z, hw: hw + 0.05, hd: hd + 0.05, rot },
                      { x: o.x, z: o.z, hw: FURNITURE[o.type].w / 2, hd: FURNITURE[o.type].d / 2, rot: o.rot || 0 })) return false;
@@ -14424,9 +14598,9 @@ function startGeneratorPlacement(fromCrate = false, moving = false) {
   };
   syncGeneratorVisual(); // hides placed original while ghost moves
   updateGhost();
-  $('place-text').textContent = moving ? 'Move Generator — anywhere you like!' : 'Place Generator — anywhere you like!';
+  $('place-text').textContent = moving ? 'Move Generator — side alleyway only ⚡' : 'Place Generator — side alleyway gen corner ⚡';
   $('place-bar').classList.remove('hidden');
-  toast('Walk anywhere valid — shop, back room or front pavement · ROTATE · PLACE GEN ⚡');
+  toast('Generator na side alleyway only — follow ⚡ yellow signs through side door to gen corner · ROTATE · PLACE GEN');
   return true;
 }
 
@@ -14656,7 +14830,7 @@ function shopLockPrompt() {
         ? `🏠🔒 LANDLORD LOCK — you no trap: <b>E</b> open side door exit alley · rent ${fmt(G.rent.owed)} still owed`
         : `🏠 LANDLORD LOCK — rent ${fmt(G.rent.owed)} owed · <b>E</b> pay rent unlock`;
       return inside
-        ? `🔓 <b>E</b> Unlock from INSIDE latch · or side door ${busArrow(SHOP_HOUSE_DOOR)} west → alley/street/Danfo home`
+        ? `🔒 Padlock dey OUTSIDE front — shutter no fit open from inside · side door ${busArrow(SHOP_HOUSE_DOOR)} west → alley, waka round front unlock`
         : `🔒 Shop locked · <b>E</b> unlock padlock · 🚌 Danfo ${busArrow(BUS_STOP)} ${dist(player.pos,BUS_STOP).toFixed(0)}m Danfo na only way home`;
     case 'unlocking': return '🔑 Unlocking padlock…';
     case 'unlockedDown': return inside
@@ -14707,6 +14881,11 @@ function advanceShopLock() {
       save(); updateHUD(); return true;
     }
     openRentPanel(); return true;
+  }
+  if (inside && phase === 'locked') {
+    // Padlock is outside: a locked shutter cannot be opened from inside.
+    toast('🔒 Padlock dey outside front — shutter no go open from inside. Use side door west → alley → waka round front unlock 🚪', 'bad');
+    SFX.error(); return false;
   }
   if (!canWorkShutter()) {
     toast(inside
@@ -14762,7 +14941,7 @@ function updateShopLock(dt) {
       G.shopLockT = 0;
       if (phase === 'locking') {
         G.shopLock = 'locked'; G.open = false; drawDoorSign(false);
-        toast(insideShopAt(player.pos)?'🔒 Shop LOCKED — you fit unlock inside latch, or side door west → alley/Danfo home 🚪🚌':'🔒 Shop LOCKED — Danfo shelter west 🚌 go house, or END DAY', 'good');
+        toast(insideShopAt(player.pos)?'🔒 Shop LOCKED — padlock outside, shutter no fit open from inside. Side door west → alley/Danfo home 🚪🚌':'🔒 Shop LOCKED — Danfo shelter west 🚌 go house, or END DAY', 'good');
       } else {
         G.shopLock = 'unlockedDown';
         if (G.pendingOpen) { G.shopLock = 'raising'; G.shopLockT = 0; toast('🔓 Padlock open — raising shutter, store go reopen'); }
@@ -14791,6 +14970,7 @@ function setStoreOpen(open) {
       toast('↩ Raising shutter — store go reopen by itself, no padlock needed');
       applyShopLockVisual(); updateHUD(); save(); return;
     } else if (G.shopLock === 'locked' || G.shopLock === 'locking') {
+      if (insideShopAt(player.pos)) { toast('🔒 Padlock dey outside — side door west → alley → front unlock, shutter no fit open from inside 🚪','bad'); return; }
       if (!canWorkShutter()) { toast('🔓 Shop padlocked — waka go front shutter, unlock with key, e go raise + open','bad'); return; }
       G.pendingOpen = true; advanceShopLock(); return;
     } else if (['unlocking','raising'].includes(G.shopLock)) {
@@ -17915,16 +18095,40 @@ function setAutoRotate(on, announce = true) {
   return autoRotate;
 }
 for (const id of ['btn-rotate', 'btn-rotate-title']) $(id)?.addEventListener('click', () => setAutoRotate(!autoRotate));
+// Real phone: status bar, home screen, app grid, back to home.
+function syncPhoneStatus(){
+  const clock=$('clock')?.textContent||'08:00 AM';
+  document.querySelectorAll('.phone-clock').forEach(e=>e.textContent=clock.replace(/\s?[AP]M/i,''));
+  const wc=$('phone-widget-clock'); if(wc)wc.textContent=clock;
+  const ws=$('phone-widget-sub'); if(ws)ws.textContent=`Day ${G.day} · Naija Mart${G.open?' · OPEN':' · CLOSED'}`;
+  const wca=$('phone-widget-cash'); if(wca)wca.textContent='CASH '+fmt(G.money);
+}
+function openPhone(){ syncPhoneStatus(); $('phone')?.classList.remove('hidden');
+  document.body.classList.remove('hud-menu-open');
+  $('btn-menu')?.setAttribute('aria-expanded','true'); }
+function closePhone(){ $('phone')?.classList.add('hidden');
+  document.body.classList.remove('phone-app-open');
+  $('btn-menu')?.setAttribute('aria-expanded','false'); }
+function phoneBack(){ closePanel(); document.body.classList.remove('phone-app-open'); openPhone(); }
+window.__phone={open:openPhone,close:closePhone,back:phoneBack,
+  state:()=>({home:!$('phone')?.classList.contains('hidden'),
+    app:document.body.classList.contains('phone-app-open')?panelMode:null,
+    clock:$('phone-widget-clock')?.textContent||null})};
 $('btn-menu')?.addEventListener('click', () => {
-  const open = document.body.classList.toggle('hud-menu-open');
-  $('btn-menu').textContent = open ? '✕' : '📱';
-  $('btn-menu').setAttribute('aria-expanded', String(open));
-  $('btn-menu').setAttribute('aria-label', open ? 'Close phone' : 'Open phone');
+  if(!$('phone')?.classList.contains('hidden')) closePhone(); else openPhone();
 });
-// Tapping a phone app closes the phone, panel opens clean.
+$('phone-home-bar')?.addEventListener('click', closePhone);
+$('phone')?.addEventListener('click',(e)=>{ if(e.target.id==='phone') closePhone(); });
+$('panel-back')?.addEventListener('click', phoneBack);
+document.querySelectorAll('.phone-app').forEach((b)=>b.addEventListener('click',()=>{
+  const app=b.dataset.app; closePhone();
+  if(app==='radio'){ $('btn-radio')?.click(); return; }
+  if(app==='loan'){ openLoanPanel(); return; }
+  if(app==='endday'){ endDay(false); return; }
+  document.body.classList.add('phone-app-open'); syncPhoneStatus(); openPanel(app);
+}));
 document.querySelectorAll('#hud-actions .secondary').forEach((b) => b.addEventListener('click', () => {
   document.body.classList.remove('hud-menu-open');
-  const m = $('btn-menu'); if (m) { m.textContent = '📱'; m.setAttribute('aria-expanded', 'false'); }
 }));
 renderRotateButtons();
 // Autosave everything: every 3s while playing + on close/hide, so
@@ -18142,7 +18346,7 @@ window.__game = {
   prompt: () => currentPrompt(), atTerminal,
   setHour: (h) => { G.dayT = ((h - 8) / 14) * DAY_LEN; updateLighting(); },
   buyFurniture:(t)=>buyFurniture(t,true), orderFurniture:(t)=>buyFurniture(t,false), buyAsset, toggleRadio, changeRadioChannel, setRadioVolume, cycleRadioVolume, radioInfo, radioQueue:(ci,b,day,cycle,hist)=>buildRadioQueue(ci??(G.assets.radioChannel||0),b||radioBlock(),day??G.day,cycle??(G.assets.radioCycle||0),hist||[]), radioCounts, radioNext:()=>nextRadioSegment(), radioSeekEnd:()=>{if(radioState.el){try{radioState.el.playbackRate=8;}catch{} if(radioState.el.duration)radioState.el.currentTime=Math.max(0,radioState.el.duration-0.3);} return radioInfo();}, economyState:()=>({startingCapital:70000,rent:rentAmount(),baseRent:RENT_AMOUNT,rentEvery:RENT_EVERY_DAYS,extFee:RENT_EXT_FEE,gen:GEN_COST,fuel:FUEL_PRICE_PER_L,target:G.target,loanOffers:LOAN_OFFERS,furniture:Object.fromEntries(Object.entries(FURNITURE).map(([k,v])=>[k,v.cost])),assets:Object.fromEntries(Object.entries(ASSETS).map(([k,v])=>[k,v.cost])),products:PRODUCTS.map(p=>({id:p.id,cost:p.cost,price:p.price,margin:+(1-p.cost/p.price).toFixed(3)}))}), startSpeakerPlacement, payRent, rentExtension, openRentPanel, rideBus, startTutorial, finishTutorial, assetsState:()=>({...G.assets,rent:{...G.rent},atHome:G.atHome,tutorialDone:G.tutorialDone}),
-  confirmPlacement, rotatePlacement, setPlacement, placementValid, cancelPlacement, setStoreOpen, advanceShopLock, shopLockState,
+  confirmPlacement, rotatePlacement, setPlacement, placementValid, cancelPlacement, setStoreOpen, advanceShopLock, shopLockState, shopLockPrompt, syncGeneratorVisual,
   dropCarried, startRearrange: (type) => startRearrange(G.furniture.find((f) => f.type === type)), startRearrangeNearest,
   enterCheckoutLock, exitCheckoutLock, tapAt, scanItem, furnitureAt, openFurnitureMenu, closeFurnitureMenu,
   takeFromInst: (type, pid) => { const f = G.furniture.find((x) => x.type === type); return f ? takeFromInst(f, pid) : -1; },
@@ -18254,7 +18458,7 @@ window.__game = {
   doorState, bikeState, buyBicycle, repairBicycle, danfoFareFor, mountBicycle, dismountBicycle, ringBikeBell, buildRideableBicycle, closingGuideState, startClosingGuide, skipClosingGuide, setExteriorDoor, toggleExteriorDoor, playerArea,
   collidersNear:(x=player.pos.x,z=player.pos.z,r=2)=>colliders.filter(c=>!c.disabled&&x>c.x1-r&&x<c.x2+r&&z>c.z1-r&&z<c.z2+r).map(c=>({...c})),
   lightState, setShopLights, toggleShopLights,
-  danfoState, buildDanfo, danfoRequestAlight, danfoRoute, danfoRouteInfo, buildDanfoCorridor, nearestDanfoStop, explorationDistance,
+  danfoState, buildDanfo, danfoRequestAlight, danfoRoute, danfoRouteInfo, danfoSweptAudit, buildDanfoCorridor, nearestDanfoStop, explorationDistance,
   rivalState, buyRivalItem, rivalAt, rivalInside, updateRivalShops, openPanel, closePanel, interact,
   rivalShops: () => RIVAL_SHOPS.map(d=>({id:d.id,name:d.name,owner:d.owner,x:d.x,z:d.z})),
   startRivalShift, endRivalShift, doRivalTask, rivalShiftState, updateRivalShift,

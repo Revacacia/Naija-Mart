@@ -75,12 +75,42 @@
 <div id="bubbles"></div>
 
 <!-- Panels -->
+<!-- Real in-game phone: status bar, home screen, apps, back -->
+<div id="phone" class="hidden" role="dialog" aria-label="Phone">
+  <div id="phone-frame">
+    <div class="phone-status"><span class="phone-clock">08:00</span><span class="phone-notch"></span><span class="phone-icons">📶 🔋<span class="phone-batt">78%</span></span></div>
+    <div id="phone-home">
+      <div id="phone-widget"><div id="phone-widget-clock">08:00 AM</div><div id="phone-widget-sub">Day 1 · Naija Mart</div><div id="phone-widget-cash">CASH ₦70,000</div></div>
+      <div id="phone-apps">
+        <button class="phone-app" data-app="order"><span class="app-icon" style="background:#f59e0b">📦</span>Order</button>
+        <button class="phone-app" data-app="prices"><span class="app-icon" style="background:#16a34a">🏷️</span>Prices</button>
+        <button class="phone-app" data-app="inventory"><span class="app-icon" style="background:#0ea5e9">🧺</span>Inventory</button>
+        <button class="phone-app" data-app="staff"><span class="app-icon" style="background:#db2777">👥</span>Staff</button>
+        <button class="phone-app" data-app="goals"><span class="app-icon" style="background:#7c3aed">🏗️</span>Expansion</button>
+        <button class="phone-app" data-app="lights"><span class="app-icon" style="background:#eab308">💡</span>Lights</button>
+        <button class="phone-app" data-app="radio"><span class="app-icon" style="background:#dc2626">📻</span>Radio</button>
+        <button class="phone-app" data-app="life"><span class="app-icon" style="background:#059669">🌟</span>Life</button>
+        <button class="phone-app" data-app="loan"><span class="app-icon" style="background:#334155">🦈</span>Loan</button>
+        <button class="phone-app" data-app="endday"><span class="app-icon" style="background:#1e3a5f">🌙</span>End Day</button>
+      </div>
+      <div id="phone-dock">
+        <button class="phone-app" data-app="order"><span class="app-icon" style="background:#f59e0b">📦</span></button>
+        <button class="phone-app" data-app="inventory"><span class="app-icon" style="background:#0ea5e9">🧺</span></button>
+        <button class="phone-app" data-app="prices"><span class="app-icon" style="background:#16a34a">🏷️</span></button>
+      </div>
+    </div>
+    <button id="phone-home-bar" aria-label="Close phone"></button>
+  </div>
+</div>
+
 <div id="panel" class="hidden">
-  <div id="panel-head"><span id="panel-title">Build</span><button id="panel-close" aria-label="Close panel" style="width:auto;padding:0 14px;height:38px;font-size:16px">✕ CLOSE</button></div>
+  <div class="phone-status panel-status"><span class="phone-clock">08:00</span><span class="phone-notch"></span><span class="phone-icons">📶 🔋<span class="phone-batt">78%</span></span></div>
+  <div id="panel-head"><button id="panel-back" aria-label="Back to phone home">‹</button><span id="panel-title">Build</span><button id="panel-close" aria-label="Close panel" style="width:auto;padding:0 14px;height:38px;font-size:16px">✕</button></div>
   <div id="panel-tabs">
     <button data-tab="build">🔨 Build</button>
     <button data-tab="order">📦 Order</button>
     <button data-tab="prices">🏷 Prices</button>
+    <button data-tab="inventory">🧺 Inventory</button>
     <button data-tab="staff">👥 Staff</button>
     <button data-tab="goals">🎯 Goals</button>
     <button data-tab="lights">💡 Lights</button>
