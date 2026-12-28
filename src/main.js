@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1295,6 +1296,9 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => {
   if (el) { el.textContent = 'Graphics memory full — close other apps, then reload the page.'; el.style.display = 'block'; }
 });
 
+const ART = { pbrMaps: 0, aoDecals: [], shafts: [], env: false, sss: 0,
+  floorReflection: null, particlesAlive: 0, blur: 0, grade: true,
+  reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches };
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xaecfe8);
 // Distance haze (Shem: no visible street end): outer streets fade into
@@ -1305,6 +1309,11 @@ new THREE.TextureLoader().load('textures/skybox.jpg', (tex) => {
   tex.mapping = THREE.EquirectangularReflectionMapping;
   tex.colorSpace = THREE.SRGBColorSpace;
   scene.background = tex;
+  // HDRI environment: same sky lights PBR reflections/ambient (PMREM once)
+  try { const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromEquirectangular(tex).texture;
+    scene.environmentIntensity = 0.5; ART.env = true; pmrem.dispose();
+  } catch { /* environment is enhancement only */ }
 });
 const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 95);
 scene.add(camera); // hands are children of the camera
@@ -1408,6 +1417,204 @@ function signPlane(w, h, draw, opts = {}) {
   g.userData.signFaces = [front, back];
   return g;
 }
+
+// ---------------------------------------------------------------- art direction pass (2026-12-28)
+// 12 principles, phone-adapted: procedural noise -> normal/roughness maps,
+// contact AO decals, HDRI environment, soft shadows (quality ladder),
+// planar floor reflection (near-shop + high quality only), SSS sheen
+// approximation, pooled interaction particles, volumetric light shafts,
+// selective motion blur (canvas only, HUD stays sharp), colour grade.
+// Everything sheds with the adaptive quality ladder before gameplay does.
+function _noiseField(seed, cells) { // tileable value noise lattice
+  const g = new Float32Array(cells * cells); let s = seed >>> 0;
+  for (let i = 0; i < g.length; i++) { s = (s * 1664525 + 1013904223) >>> 0; g[i] = s / 4294967296; }
+  return (u, v) => {
+    const x = u * cells, y = v * cells, xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi, sm = (t) => t * t * (3 - 2 * t);
+    const at = (a, b) => g[((b % cells + cells) % cells) * cells + ((a % cells + cells) % cells)];
+    return at(xi, yi) * (1 - sm(xf)) * (1 - sm(yf)) + at(xi + 1, yi) * sm(xf) * (1 - sm(yf))
+      + at(xi, yi + 1) * (1 - sm(xf)) * sm(yf) + at(xi + 1, yi + 1) * sm(xf) * sm(yf);
+  };
+}
+function makePBR(seed, { roughBase = 0.8, roughVar = 0.25, strength = 1.6, size = 256 } = {}) {
+  const oct = [_noiseField(seed, 4), _noiseField(seed + 7, 8), _noiseField(seed + 13, 16), _noiseField(seed + 29, 32)];
+  const height = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const u = x / size, v = y / size;
+    height[y * size + x] = oct[0](u, v) * 0.42 + oct[1](u, v) * 0.28 + oct[2](u, v) * 0.19 + oct[3](u, v) * 0.11;
+  }
+  const nCv = document.createElement('canvas'); nCv.width = nCv.height = size;
+  const rCv = document.createElement('canvas'); rCv.width = rCv.height = size;
+  const nCtx = nCv.getContext('2d'), rCtx = rCv.getContext('2d');
+  const nImg = nCtx.createImageData(size, size), rImg = rCtx.createImageData(size, size);
+  const H = (x, y) => height[((y % size + size) % size) * size + ((x % size + size) % size)];
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const dx = (H(x - 1, y) - H(x + 1, y)) * strength, dy = (H(x, y - 1) - H(x, y + 1)) * strength;
+    const inv = 1 / Math.hypot(dx, dy, 1), i = (y * size + x) * 4;
+    nImg.data[i] = (dx * inv * 0.5 + 0.5) * 255; nImg.data[i + 1] = (dy * inv * 0.5 + 0.5) * 255;
+    nImg.data[i + 2] = inv * 255; nImg.data[i + 3] = 255;
+    const r = clamp(roughBase + (height[y * size + x] - 0.5) * roughVar * 2, 0.05, 1) * 255;
+    rImg.data[i] = rImg.data[i + 1] = rImg.data[i + 2] = r; rImg.data[i + 3] = 255;
+  }
+  nCtx.putImageData(nImg, 0, 0); rCtx.putImageData(rImg, 0, 0);
+  const mk = (cv) => { const t = new THREE.CanvasTexture(cv);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = TOUCH_EARLY ? 2 : 4; return t; };
+  ART.pbrMaps += 2;
+  return { normalMap: mk(nCv), roughnessMap: mk(rCv) };
+}
+const ART_PBR = {
+  tile: makePBR(101, { roughBase: 0.34, roughVar: 0.16, strength: 0.9 }),
+  asphalt: makePBR(202, { roughBase: 0.92, roughVar: 0.1, strength: 2.4 }),
+  plaster: makePBR(303, { roughBase: 0.88, roughVar: 0.12, strength: 1.1 }),
+  ground: makePBR(404, { roughBase: 0.97, roughVar: 0.06, strength: 2.0 }),
+};
+// plaster albedo: near-white noise so material colour tints it (walls stop reading flat)
+const plasterTex = (() => { const f = _noiseField(909, 16), f2 = _noiseField(919, 4);
+  const { tex } = canvasTex(256, 256, (c) => { const img = c.createImageData(256, 256);
+    for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+      const v = 228 + (f(x / 256, y / 256) - 0.5) * 26 + (f2(x / 256, y / 256) - 0.5) * 30;
+      const i = (y * 256 + x) * 4; img.data[i] = v; img.data[i + 1] = v * 0.985; img.data[i + 2] = v * 0.95; img.data[i + 3] = 255; }
+    c.putImageData(img, 0, 0); });
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; return tex; })();
+const groundTex = (() => { const f = _noiseField(707, 8), f2 = _noiseField(717, 32);
+  const { tex } = canvasTex(256, 256, (c) => { const img = c.createImageData(256, 256);
+    for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+      const n = f(x / 256, y / 256) * 0.65 + f2(x / 256, y / 256) * 0.35, i = (y * 256 + x) * 4;
+      img.data[i] = 118 + n * 52; img.data[i + 1] = 128 + n * 48; img.data[i + 2] = 82 + n * 34; img.data[i + 3] = 255; }
+    c.putImageData(img, 0, 0); });
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(90, 70); return tex; })();
+// Contact AO: soft radial decal grounds furniture/props (cheap SSAO stand-in)
+const _aoTex = (() => { const { tex } = canvasTex(128, 128, (c) => {
+  const g = c.createRadialGradient(64, 64, 8, 64, 64, 64);
+  g.addColorStop(0, 'rgba(20,16,10,0.62)'); g.addColorStop(0.62, 'rgba(20,16,10,0.38)');
+  g.addColorStop(1, 'rgba(20,16,10,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
+  return tex; })();
+const _aoMat = new THREE.MeshBasicMaterial({ map: _aoTex, transparent: true, depthWrite: false });
+const _aoGeo = new THREE.PlaneGeometry(1, 1);
+function addContactAO(x, z, w, d, rot = 0, parent = scene, y = 0.012) {
+  const m = new THREE.Mesh(_aoGeo, _aoMat);
+  m.rotation.x = -Math.PI / 2; m.rotation.z = -rot;
+  m.scale.set(w * 1.28, d * 1.45, 1); m.position.set(x, y, z);
+  m.renderOrder = 1; m.name = 'contact-ao'; parent.add(m); ART.aoDecals.push(m);
+  return m;
+}
+// Volumetric shafts: additive gradient planes under ceiling panels + lamp cones
+const _shaftTex = (() => { const { tex } = canvasTex(64, 256, (c) => {
+  const g = c.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, 'rgba(255,240,205,0.55)'); g.addColorStop(1, 'rgba(255,240,205,0)');
+  c.fillStyle = g; c.fillRect(0, 0, 64, 256);
+  const side = c.createLinearGradient(0, 0, 64, 0);
+  side.addColorStop(0, 'rgba(0,0,0,1)'); side.addColorStop(0.5, 'rgba(0,0,0,0)'); side.addColorStop(1, 'rgba(0,0,0,1)');
+  c.globalCompositeOperation = 'destination-out'; c.fillStyle = side; c.fillRect(0, 0, 64, 256); });
+  return tex; })();
+function addLightShaft(x, y, z, w, h, zone = 'aisles') {
+  const mat = new THREE.MeshBasicMaterial({ map: _shaftTex, transparent: true, opacity: 0,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const g = new THREE.Group();
+  for (const ry of [0, Math.PI / 2]) {
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    p.rotation.y = ry; g.add(p);
+  }
+  g.position.set(x, y, z); g.name = 'light-shaft'; g.userData.zone = zone;
+  scene.add(g); ART.shafts.push(g); return g;
+}
+// Interaction particles: one pooled Points draw, bursts at scan/clean/cash/step
+const ART_PARTICLES = 360;
+const _pPos = new Float32Array(ART_PARTICLES * 3), _pCol = new Float32Array(ART_PARTICLES * 3);
+const _pVel = new Float32Array(ART_PARTICLES * 3), _pLife = new Float32Array(ART_PARTICLES);
+const _pGeo = new THREE.BufferGeometry();
+_pGeo.setAttribute('position', new THREE.BufferAttribute(_pPos, 3));
+_pGeo.setAttribute('color', new THREE.BufferAttribute(_pCol, 3));
+for (let i = 0; i < ART_PARTICLES; i++) _pPos[i * 3 + 1] = -50;
+const _pPoints = new THREE.Points(_pGeo, new THREE.PointsMaterial({ size: 0.055, vertexColors: true,
+  transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
+_pPoints.frustumCulled = false; _pPoints.name = 'art-particles'; scene.add(_pPoints);
+let _pCursor = 0;
+const _burstStyles = { scan: [0x4ade80, 0xfacc15], cash: [0xfacc15, 0xfff3c4],
+  clean: [0xd8c9a8, 0xffffff], dust: [0xcbb894, 0xa89878], spark: [0xffffff, 0xfde68a] };
+const _tmpCol = new THREE.Color();
+function artBurst(x, y, z, kind = 'scan', n = 16) {
+  const cols = _burstStyles[kind] || _burstStyles.spark;
+  for (let k = 0; k < n; k++) {
+    const i = _pCursor; _pCursor = (_pCursor + 1) % ART_PARTICLES;
+    _pPos[i * 3] = x; _pPos[i * 3 + 1] = y; _pPos[i * 3 + 2] = z;
+    const a = Math.random() * Math.PI * 2, sp = 0.35 + Math.random() * 0.9;
+    _pVel[i * 3] = Math.cos(a) * sp; _pVel[i * 3 + 1] = 0.7 + Math.random() * 1.1;
+    _pVel[i * 3 + 2] = Math.sin(a) * sp;
+    _tmpCol.setHex(cols[k % cols.length]);
+    _pCol[i * 3] = _tmpCol.r; _pCol[i * 3 + 1] = _tmpCol.g; _pCol[i * 3 + 2] = _tmpCol.b;
+    _pLife[i] = 0.55 + Math.random() * 0.5;
+  }
+}
+window.__artBurst = artBurst;
+// SSS approximation: warm sheen + slight emissive lift on skin/produce
+// materials (true transmission is far too costly for budget phones).
+function artEnhanceMaterials(root = scene) {
+  let n = 0;
+  root.traverse((o) => {
+    if (!o.isMesh || !o.material || o.material.userData?.artSss) return;
+    const m = o.material; if (!m.color) return;
+    const { r, g, b } = m.color;
+    const skinLike = r > 0.32 && r > g * 1.12 && g > b * 1.05 && r < 0.92;
+    const produceLike = (g > 0.45 && g > r * 1.25) || (r > 0.55 && g > 0.3 && b < 0.25);
+    if (!skinLike && !produceLike) return;
+    m.userData.artSss = true;
+    if ('sheen' in m) { m.sheen = 0.5; m.sheenColor?.setHex(0xffd9b0); }
+    if (m.emissive && m.emissiveIntensity < 0.05) {
+      m.emissive.setRGB(r * 0.16, g * 0.07, b * 0.03); m.emissiveIntensity = 0.55;
+    }
+    m.envMapIntensity = Math.max(m.envMapIntensity ?? 1, 0.7);
+    n++;
+  });
+  ART.sss += n; return n;
+}
+let _artQuality = LOW_END ? 3 : TOUCH_EARLY ? 1 : 0, _prevYaw = 0, _prevPitch = 0;
+function artApplyQuality(level) {
+  _artQuality = level;
+  const rich = level <= 1;
+  if (ART.floorReflection) ART.floorReflection.visible = rich;
+  for (const s of ART.shafts) s.visible = level <= 2;
+  if (!rich) { ART.blur = 0; }
+}
+function updateArt(dt) {
+  // particles
+  let alive = 0;
+  for (let i = 0; i < ART_PARTICLES; i++) {
+    if (_pLife[i] <= 0) continue;
+    _pLife[i] -= dt; alive++;
+    _pVel[i * 3 + 1] -= dt * 1.7;
+    _pPos[i * 3] += _pVel[i * 3] * dt; _pPos[i * 3 + 1] += _pVel[i * 3 + 1] * dt;
+    _pPos[i * 3 + 2] += _pVel[i * 3 + 2] * dt;
+    if (_pLife[i] <= 0) _pPos[i * 3 + 1] = -50;
+  }
+  ART.particlesAlive = alive;
+  _pGeo.attributes.position.needsUpdate = true;
+  _pGeo.attributes.color.needsUpdate = true;
+  // planar reflection only while near/inside the shop (its render pass is
+  // the single most expensive art item; never pay it across the map)
+  if (ART.floorReflection && _artQuality <= 1) {
+    ART.floorReflection.visible = Math.hypot(player.pos.x, player.pos.z - 2) < 26;
+  }
+  // selective motion blur: canvas only (HUD DOM stays sharp), angular
+  // velocity driven, hard-capped, off for reduced-motion / low quality
+  const angVel = dt > 0 ? Math.hypot(player.yaw - _prevYaw, player.pitch - _prevPitch) / dt : 0;
+  _prevYaw = player.yaw; _prevPitch = player.pitch;
+  const target = (_artQuality <= 1 && !ART.reducedMotion)
+    ? clamp((angVel - 1.6) * 0.22, 0, 0.35) : 0; // px, capped 0.35
+  ART.blur += (target - ART.blur) * Math.min(1, dt * 14);
+  renderer.domElement.style.filter =
+    `saturate(1.18) contrast(1.085) brightness(1.0)${ART.blur > 0.03 ? ` blur(${ART.blur.toFixed(2)}px)` : ''}`;
+}
+window.__artState = () => ({ env: ART.env, pbrMaps: ART.pbrMaps,
+  aoDecals: ART.aoDecals.length, shafts: ART.shafts.length,
+  shaftsVisible: ART.shafts.filter((s) => s.visible).length,
+  floorReflection: !!ART.floorReflection?.visible,
+  particles: ART_PARTICLES, particlesAlive: ART.particlesAlive, sss: ART.sss,
+  motionBlur: true, motionBlurOn: _artQuality <= 1 && !ART.reducedMotion,
+  motionBlurMax: 0.35, blur: +ART.blur.toFixed(3), grade: ART.grade,
+  softShadows: renderer.shadowMap.type === THREE.PCFSoftShadowMap || _artQuality >= 3,
+  quality: _artQuality });
+
 function busArrow(target) {
   const bearing = Math.atan2(target.x - player.pos.x, -(target.z - player.pos.z));
   let rel = bearing - player.yaw;
@@ -1511,8 +1718,20 @@ function buildStore() {
   });
   floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(11, 8);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(22, 16),
-    new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.38, metalness: 0.02 }));
+    new THREE.MeshStandardMaterial({ map: floorTex, roughness: 1, metalness: 0.02,
+      normalMap: ART_PBR.tile.normalMap, normalScale: new THREE.Vector2(0.35, 0.35),
+      roughnessMap: ART_PBR.tile.roughnessMap, envMapIntensity: 0.85 }));
+  ART_PBR.tile.normalMap.repeat.set(11, 8); ART_PBR.tile.roughnessMap.repeat.set(11, 8);
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+  // Planar reflection: polished tile sheen, low-res, near-shop only
+  try { const refl = new Reflector(new THREE.PlaneGeometry(21.6, 15.6), {
+      clipBias: 0.003, textureWidth: TOUCH_EARLY ? 256 : 512,
+      textureHeight: TOUCH_EARLY ? 256 : 512, color: 0x9fb4c0 });
+    refl.rotation.x = -Math.PI / 2; refl.position.y = 0.004;
+    refl.material.transparent = true; refl.material.opacity = 0.24;
+    refl.material.depthWrite = false; refl.name = 'floor-reflection';
+    scene.add(refl); ART.floorReflection = refl;
+  } catch { /* reflection is enhancement only */ }
   // green wayfinding stripe inlaid down the main aisle line
   const stripe = new THREE.Mesh(new THREE.PlaneGeometry(20.6, 0.28),
     new THREE.MeshStandardMaterial({ color: 0x0e6b3a, roughness: 0.5 }));
@@ -1525,8 +1744,11 @@ function buildStore() {
   asphalt.colorSpace = THREE.SRGBColorSpace;
   // Carriageway only: pavements sit either side (store forecourt north,
   // corridor pavement south), never one big asphalt slab under everything.
+  ART_PBR.asphalt.normalMap.repeat.set(24, 2); ART_PBR.asphalt.roughnessMap.repeat.set(24, 2);
   const street = new THREE.Mesh(new THREE.PlaneGeometry(96, 7.6),
-    new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.95 }));
+    new THREE.MeshStandardMaterial({ map: asphalt, roughness: 1,
+      normalMap: ART_PBR.asphalt.normalMap, normalScale: new THREE.Vector2(0.7, 0.7),
+      roughnessMap: ART_PBR.asphalt.roughnessMap }));
   street.rotation.x = -Math.PI / 2; street.position.set(6, -0.02, 17.2);
   street.receiveShadow = true; scene.add(street);
   { // tarred road markings + kerbs: centre dashes, edge lines, zebra, painted kerb
@@ -1568,7 +1790,11 @@ function buildStore() {
   }
   // One big ground under mart + house + corridor so no street ever ends
   // against sky at the horizon.
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(560, 440), MAT(0x8b9a6d));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(560, 440),
+    new THREE.MeshStandardMaterial({ map: groundTex, roughness: 1,
+      normalMap: ART_PBR.ground.normalMap, normalScale: new THREE.Vector2(0.5, 0.5),
+      roughnessMap: ART_PBR.ground.roughnessMap }));
+  ART_PBR.ground.normalMap.repeat.set(90, 70); ART_PBR.ground.roughnessMap.repeat.set(90, 70);
   ground.name = 'world-ground';
   ground.rotation.x = -Math.PI / 2; ground.position.set(-45, -0.09, -20);
   ground.receiveShadow = true; scene.add(ground);
@@ -1580,12 +1806,17 @@ function buildStore() {
   });
   paveTex.wrapS = paveTex.wrapT = THREE.RepeatWrapping; paveTex.repeat.set(16, 3);
   const pave = new THREE.Mesh(new THREE.BoxGeometry(34, 0.14, 4.6),
-    new THREE.MeshStandardMaterial({ map: paveTex, roughness: 0.95 }));
+    new THREE.MeshStandardMaterial({ map: paveTex, roughness: 1,
+      normalMap: ART_PBR.plaster.normalMap, normalScale: new THREE.Vector2(0.45, 0.45),
+      roughnessMap: ART_PBR.plaster.roughnessMap }));
   pave.position.set(0, 0.07, 10.5); pave.receiveShadow = true; scene.add(pave);
   // Kerb is the corridor kerb at the carriageway edge (one kerb line).
 
   const WALL = 0xeee2c6, GREEN = 0x0e5c34, YELLOW = 0xfacc15; // warm off-white walls, deep-green dado
-  const wall = (w, h, d, x, y, z, color = WALL) => { const m = box(w, h, d, color, x, y, z); return m; };
+  const wallMat = (color) => new THREE.MeshStandardMaterial({ color, map: plasterTex,
+    normalMap: ART_PBR.plaster.normalMap, normalScale: new THREE.Vector2(0.4, 0.4),
+    roughnessMap: ART_PBR.plaster.roughnessMap, roughness: 1 });
+  const wall = (w, h, d, x, y, z, color = WALL) => box(w, h, d, color, x, y, z, { mat: wallMat(color) });
   // north / west / east walls with green stripe
   wall(9.6, 3.8, 0.4, -6.4, 1.9, -8.2); wall(9.6, 3.8, 0.4, 6.4, 1.9, -8.2); wall(3.2,1.15,0.4,0,3.22,-8.2);
   wall(9.6, 0.7, 0.44, -6.4, 0.35, -8.2, GREEN); wall(9.6, 0.7, 0.44, 6.4, 0.35, -8.2, GREEN);
@@ -1626,12 +1857,17 @@ function buildStore() {
     for (const gx of [-0.55, 0, 0.55]) box(0.035, 0.055, 0.7, 0xd8d2c2, x + gx, 3.675, z, { cast: false }); // diffuser ribs
     p.userData.zone=z>=2?'front':z<=-5.5?'back':'aisles';
     window.__lightPanels.push(p);
+    addLightShaft(x, 2.05, z, 2.1, 3.3, p.userData.zone);
   }
   // Section banners/partitions REMOVED (Shem 2026-12-28): no FOODSTUFF /
   // DRINKS & MILK / BREAD & SNACKS / HOUSEHOLD / CHECKOUT boards, floor
   // zones or partition panels in the small store. Walls stay clean; only
   // usable player furniture dresses the shop.
   window.__sections = [];
+  // contact AO along wall bases + checkout corner grounds the room
+  for (const [x, z, w, d] of [[0,-7.55,21,0.9],[-10.55,0,0.9,15],[10.55,0,0.9,15],[0,7.55,21,0.9],
+      [-10.4,-7.4,2.4,2.4],[10.4,-7.4,2.4,2.4],[-10.4,7.4,2.4,2.4],[10.4,7.4,2.4,2.4]])
+    addContactAO(x, z, w, d);
   window.__hangingSigns = 0;
   // wall posters
   const poster = (text, sub, bg, fg, x, y, z, ry) => {
@@ -7613,6 +7849,7 @@ function placeFurniture(type, x, z, rot = 0, saved = null) {
     }
   }
   group.userData.furnitureId = inst.id; // id only: inst object would be circular for clone()
+  addContactAO(0, 0, FURNITURE[type].w, FURNITURE[type].d, 0, group);
   // collider is the rotated footprint, handled in collide()
   G.furniture.push(inst);
   if (saved?.rows?.length) {
@@ -8214,6 +8451,7 @@ function cleanDirt(t) {
     return true;
   }
   G.trash = G.trash.filter((x) => x !== t);
+  artBurst(t.x, 0.35, t.z, 'clean', 12);
   scene.remove(t.mesh);
   if (def.carry) G.trashCarry++; else { G.cleanedToday++; G.xp += 3; bumpRep(0.25,'clean shop'); }
   if (cleanliness() > 70) G.dirtyWarned = 0;
@@ -13358,6 +13596,7 @@ function scanItem(idx) {
   const p = byId[item.id];
   SFX.pos();
   player.reachT = 1;
+  { const m0 = co.conveyorMeshes[idx]; if (m0) artBurst(m0.position.x, 1.25, m0.position.z, 'scan', 14); }
   co.scannedFlags[idx] = true;
   co.total += p.price; co.scanned++;
   co.lastScanAt = performance.now();
@@ -13613,6 +13852,7 @@ function finishCheckout() {
   const co = G.checkout; if (!co) return;
   const cust = co.customer;
   SFX.cash();
+  { const ci = checkoutInst(); if (ci) artBurst(ci.x, 1.35, ci.z, 'cash', 22); }
   const paidTotal = Math.max(0, Math.round(((co.method === 'cash' ? (co.cashTotal ?? roundCash10(co.total)) : co.total) - (co.staffChangeLoss || 0)) * (marketingActive('promo') ? 0.95 : 1)));
   G.money += paidTotal; G.salesToday += paidTotal; G.servedToday++; lifeSaleOutcome(cust, paidTotal); bumpRep(0.45,'good service');
   { const pr = ensureProgressState(); pr.lifetimeSales += paidTotal; pr.lifetimeServed++;
@@ -13867,7 +14107,13 @@ function updateLighting() {
   if(_stars){_stars.visible=night>0.35&&!overcast;_stars.material.opacity=clamp((night-0.35)*1.4,0,0.95);
     _stars.position.set(player.pos.x,0,player.pos.z);}
   scene.backgroundBlurriness = overcast ? 0.5 : 0;
-  renderer.toneMappingExposure = overcast ? 1.0 : heatHaze ? 1.18 : 1.12;
+  renderer.toneMappingExposure = overcast ? 1.02 : heatHaze ? 1.16 : night > 0.6 ? 1.04 : 1.03;
+  if (scene.environment) scene.environmentIntensity = 0.14 + 0.42 * daylight * (overcast ? 0.55 : 1);
+  for (const sh of ART.shafts) {
+    const zone = sh.userData.zone || 'aisles';
+    const on = powered && lightZoneOn(zone);
+    sh.children.forEach((m) => { m.material.opacity = on ? 0.09 + night * 0.16 : 0; });
+  }
   sun.position.set(player.pos.x + 18 - ((h - 8) / 12) * 36, 30 - Math.max(0, h - 17) * 9, player.pos.z + 22);
   sun.target.position.set(player.pos.x, 0, player.pos.z); sun.target.updateMatrixWorld();
   hemi.intensity = 0.15 + 0.7 * daylight + (overcast ? 0.22 : 0) + (shopLightsLit() ? (G.assets.lights || 0) * 0.045 : 0);
@@ -18528,6 +18774,8 @@ function applyQuality(level) {
   camera.updateProjectionMatrix();
   if (scene.fog) { scene.fog.near = [58, 52, 44, 36, 30][quality.level]; scene.fog.far = camera.far; }
   interiorLights.forEach((pl, i) => { pl.visible = quality.level < 3 || i === 0; });
+  renderer.shadowMap.type = quality.level <= 1 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+  artApplyQuality(quality.level);
 }
 function perfState() {
   const info = renderer.info;
@@ -18711,6 +18959,7 @@ function tick(now) {
   updateAudio(dt);
   updateBubbles(dt);
   if (quality.level === 2) renderer.shadowMap.needsUpdate = (quality.frame++ % 2 === 0);
+  updateArt(dt);
   renderer.render(scene, camera);
 }
 
@@ -18754,6 +19003,7 @@ loadModels()
     $('btn-play').disabled = false;
     // a couple of early customers so the shop feels alive on open
     window.__modelsReady = true;
+    artEnhanceMaterials();
   })
   .catch((err) => {
     $('loading').textContent = 'Model load wahala: ' + err.message;
