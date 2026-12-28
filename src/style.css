@@ -1147,3 +1147,114 @@ body.phone-app-open #panel-title{flex:1;font-size:17px}
 .seg-btn{min-width:0;font-size:11.5px;padding:8px 2px}
 #panel-back{display:none;color:#facc15}
 body.phone-app-open #panel-back{display:block}
+
+/* ---- UI hierarchy pass Dec 28 (OpenGame GUI reference patterns only:
+   resource cluster, one objective card, thumb-zone primary actions,
+   card rows with clear price/action, segmented filters, dominant
+   checkout total + sticky confirm. No copied screens or assets.) ---- */
+/* HUD: every visible control is a real 44px touch target */
+#hud-left .icon-btn{width:44px;height:44px;min-width:44px;font-size:19px}
+.hud-btn{min-height:44px;padding:10px 14px;font-size:13.5px}
+#btn-menu{width:48px;min-height:44px;font-size:21px}
+#btn-open{min-width:104px;font-size:14px;letter-spacing:.04em}
+#day-chip{min-height:44px;padding:5px 11px}
+#day-name{font-size:13.5px}#clock{font-size:15px}
+#money-chip{top:calc(62px + env(safe-area-inset-top));padding:7px 15px 7px 11px}
+#money-label{font-size:11px}#money-amount{font-size:22px}
+#objective{top:calc(112px + env(safe-area-inset-top));max-width:min(320px,72vw);
+  padding:9px 12px;border-left:6px solid #f59e0b;border-radius:14px;
+  box-shadow:0 6px 18px rgba(0,0,0,.25)}
+#objective-text{font-size:14px;line-height:1.35;-webkit-line-clamp:3}
+#toasts{top:calc(62px + env(safe-area-inset-top))!important}
+.toast{font-size:13.5px;padding:8px 13px;line-height:1.35}
+/* prompt: wrap to two readable lines instead of truncating the action */
+#prompt{white-space:normal;overflow:visible;text-overflow:clip;
+  max-width:min(560px,92vw);font-size:14px;line-height:1.35;padding:9px 16px;
+  border-radius:18px;text-align:center}
+#prompt b{display:inline-block;background:#facc15;color:#0b3d24;border-radius:6px;
+  padding:0 7px;margin-right:2px}
+/* phone home: bigger icons/labels, real home-bar hit area */
+.phone-app{font-size:13.5px;gap:6px;min-height:84px}
+.app-icon{width:60px;height:60px;font-size:30px;border-radius:17px}
+#phone-widget-cash{font-size:19px}
+#phone-widget-sub{font-size:14px}
+#phone-home-bar{width:170px;height:28px;background:transparent;position:relative;margin:2px auto 4px}
+#phone-home-bar::after{content:'';position:absolute;left:20px;right:20px;top:11px;height:5px;
+  border-radius:3px;background:#fff}
+#phone-dock .phone-app{min-height:64px}
+/* app panels: 44px back/close/segments, card rows, clear actions */
+#panel-head{padding:8px 10px}
+#panel-title{font-size:19px}
+#panel-back{width:44px;height:44px;min-width:44px;font-size:34px;padding:0}
+#panel-close{width:44px!important;height:44px!important;min-width:44px;padding:0!important;
+  font-size:17px!important;border-radius:12px}
+.seg-bar{gap:7px;padding:10px}
+.seg-btn{min-height:46px;font-size:13.5px;padding:10px 4px;border-radius:14px}
+.prow{min-height:68px;padding:10px;gap:10px}
+.pdot{width:20px;height:20px;border-radius:6px}
+.pname{font-size:16px;line-height:1.25}
+.psub{font-size:13px;line-height:1.4}
+.pbtn{min-height:46px;min-width:78px;padding:11px 14px;font-size:14px;border-radius:13px}
+.price-ctl{gap:7px}
+.price-ctl button{width:46px;height:46px;border-radius:13px;font-size:21px}
+.price-val{font-size:16px;min-width:82px;font-variant-numeric:tabular-nums}
+.staff-btn{min-height:40px;padding:9px 10px;font-size:12.5px;border-radius:10px}
+.staff-select{min-height:44px;font-size:13px}
+.staff-name{font-size:15.5px}.staff-meta{font-size:12.5px}
+/* checkout: change-due dominates, notes + OK are thumb-sized */
+#pay-title{font-size:23px}
+.pay-item{font-size:16px;padding:7px 2px}
+.reg-metric{font-size:13.5px}
+.reg-metric b{font-size:20px}
+.reg-metric.due b{font-size:25px}
+.change-guide{font-size:14.5px}
+.denom{min-height:62px}
+.denom .note-face{font-size:16px;padding:9px 0}
+#pay-actions button{min-height:54px;font-size:16.5px;border-radius:15px}
+#pay-ok{flex:1.6;font-size:19px;letter-spacing:.06em}
+#pay-later{flex:0 0 96px}
+/* placement / furniture / tutorial / choice cards */
+#place-bar button{min-height:48px;padding:12px 17px;font-size:14.5px}
+#furniture-menu button{min-height:52px;font-size:15.5px}
+#tutorial-actions button{min-height:42px;padding:9px 15px;font-size:13px}
+#bike-card button{min-height:56px}
+#wardrobe-close{min-height:52px}
+.wardrobe-option{min-height:52px;font-size:15px}
+/* keyboard / switch focus stays visible */
+button:focus-visible,summary:focus-visible{outline:3px solid #facc15;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){
+  .toast,#pay-card.shake,#nepa-alert,#btn-loan.overdue{animation:none!important}
+}
+@media (orientation:portrait){
+  #hud-left{max-width:56vw}
+  #money-chip{top:calc(60px + env(safe-area-inset-top))}
+  #objective{top:calc(110px + env(safe-area-inset-top));max-width:74vw}
+  #toasts{top:calc(168px + env(safe-area-inset-top))!important;max-width:90vw}
+  #prompt{bottom:calc(162px + env(safe-area-inset-bottom));font-size:13.5px}
+  #carrying{top:calc(110px + env(safe-area-inset-top))!important;right:calc(8px + env(safe-area-inset-right));left:auto}
+}
+@media (orientation:landscape) and (max-height:520px){
+  /* short landscape: keep 44px primaries, compact secondary text only */
+  #hud-left .icon-btn{width:44px;height:44px;min-width:44px}
+  .hud-btn{min-height:44px;padding:9px 12px}
+  #money-chip{top:calc(60px + env(safe-area-inset-top));padding:5px 12px 5px 10px}
+  #money-amount{font-size:20px}
+  #objective{top:calc(106px + env(safe-area-inset-top));max-width:32vw;padding:7px 10px}
+  #objective-text{font-size:13px}
+  #toasts{top:calc(60px + env(safe-area-inset-top))!important;max-width:40vw}
+  #prompt{bottom:calc(16px + env(safe-area-inset-bottom));max-width:min(540px,60vw);font-size:13.5px}
+  #pay-actions button{min-height:48px}
+  .denom{min-height:56px}
+  .reg-metric.due b{font-size:21px}
+  .seg-btn{min-height:44px}
+  .prow{min-height:60px;padding:8px}
+  .phone-app{min-height:74px}
+  .app-icon{width:52px;height:52px;font-size:26px}
+}
+/* Dec 28 UI fixups from screenshot review */
+.seg-btn{font-size:13px;padding:10px 2px;letter-spacing:-.01em}
+@media (orientation:portrait){
+  #objective{max-width:84vw}
+  #objective-text{font-size:13.5px}
+  #toasts{top:calc(196px + env(safe-area-inset-top))!important}
+}

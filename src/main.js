@@ -14855,8 +14855,8 @@ function openPanel(mode) {
   panelMode = mode; panelOpen = true;
   document.body.classList.toggle('panel-competitor', mode === 'competitor');
   $('panel').classList.remove('hidden');
-  $('panel-title').textContent = mode === 'build' ? '🔨 Build your store'
-    : mode === 'order' ? '📦 Order stock (truck delivery <1 min)' : mode === 'competitor' ? `🏪 ${(activeRival && rivalInside(activeRival)) ? activeRival.name + ' (' + activeRival.owner + ')' : 'Mama T Store'} prices vs yours` : mode === 'staffTalk' ? '🙏 Staff talk — complaint' : mode === 'staff' ? '👥 Staff — hire, assign, pay' : mode === 'goals' ? '🎯 Goals — milestones + expansion' : mode === 'lights' ? '💡 Shop lights — master + zones' : mode === 'life' ? '🌟 Life — regulars, weather, supplier, marketing, house, reviews, save' : mode === 'inventory' ? '🧺 Inventory' : '🏷 Prices';
+  $('panel-title').textContent = mode === 'build' ? '🔨 Build'
+    : mode === 'order' ? '📦 Order stock' : mode === 'competitor' ? `🏪 ${(activeRival && rivalInside(activeRival)) ? activeRival.name + ' (' + activeRival.owner + ')' : 'Mama T Store'} prices vs yours` : mode === 'staffTalk' ? '🙏 Staff talk — complaint' : mode === 'staff' ? '👥 Staff' : mode === 'goals' ? '🎯 Expansion' : mode === 'lights' ? '💡 Lights' : mode === 'life' ? '🌟 Life' : mode === 'inventory' ? '🧺 Inventory' : '🏷 Prices';
   document.querySelectorAll('#panel-tabs button').forEach((b) =>
     b.classList.toggle('active', b.dataset.tab === mode));
   renderPanel();
@@ -15109,7 +15109,7 @@ function renderPanel() {
     return;
   }
   if (panelMode === 'order') {
-    segBar(body,'order',[['stock','📦 Stock'],['licences','🧾 Licences'],['delivery','🚚 Delivery'],['supplier','🤝 Supplier']]);
+    segBar(body,'order',[['stock','Stock'],['licences','Licences'],['delivery','Delivery'],['supplier','Supplier']]);
     const oseg=appSeg.order;
     if(oseg==='licences'){
     const licHead = document.createElement('div'); licHead.className = 'psub';
@@ -15176,7 +15176,7 @@ function renderPanel() {
     body.appendChild(sum);
     }
   }
-  if (panelMode === 'prices') segBar(body,'prices',[['all','All'],['food','🍜 Food'],['fresh','🍞 Fresh'],['drinks','🥛 Drinks'],['licensed','🧾 Licensed']]);
+  if (panelMode === 'prices') segBar(body,'prices',[['all','All'],['food','Food'],['fresh','Fresh'],['drinks','Drinks'],['licensed','Licensed']]);
   for (const p of PRODUCTS) {
     if (panelMode === 'order' && appSeg.order !== 'stock') continue;
     if (panelMode === 'prices' && appSeg.prices !== 'all' && prodGroup(p) !== appSeg.prices) continue;
