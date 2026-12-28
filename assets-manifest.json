@@ -353,6 +353,45 @@
       "sha256_16": "299250589c4394b2",
       "fetched": "2026-12-28",
       "optimized": "gltf-transform meshopt/webp"
+    },
+    {
+      "file": "public/models/products/soda-can.glb",
+      "source": "mint",
+      "id": "blank-aluminum-soda-can",
+      "licence": "CC0 1.0",
+      "commercial": true,
+      "attributionRequired": false,
+      "page": "https://mint.gg/free-3d-models/blank-aluminum-soda-can",
+      "bytes": 20320,
+      "sha256_16": "3f033456a64f776f",
+      "fetched": "2026-12-28",
+      "optimized": "gltf-transform meshopt/webp"
+    },
+    {
+      "file": "public/models/products/soda-bottle.glb",
+      "source": "mint",
+      "id": "plastic-soda-bottle",
+      "licence": "CC0 1.0",
+      "commercial": true,
+      "attributionRequired": false,
+      "page": "https://mint.gg/free-3d-models/plastic-soda-bottle",
+      "bytes": 35064,
+      "sha256_16": "914c341e2c31ca98",
+      "fetched": "2026-12-28",
+      "optimized": "gltf-transform meshopt/webp"
+    },
+    {
+      "file": "public/models/products/energy-can.glb",
+      "source": "mint",
+      "id": "slim-energy-drink-can",
+      "licence": "CC0 1.0",
+      "commercial": true,
+      "attributionRequired": false,
+      "page": "https://mint.gg/free-3d-models/slim-energy-drink-can",
+      "bytes": 40608,
+      "sha256_16": "e332edd2b7de9e42",
+      "fetched": "2026-12-28",
+      "optimized": "gltf-transform meshopt/webp"
     }
   ]
 }

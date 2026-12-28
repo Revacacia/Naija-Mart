@@ -11,3 +11,7 @@ license, optimized locally; distinct from customer avatars.
 Added 2026-12-28: Mint CC0 football, building brick, wall charger, flashlight,
 pink bar of soap (optimized locally, lazy-loaded). Coffee/pasta/cereal/sugar/
 biscuit use existing CC0 carton/pouch/chip-bag shapes with original labels.
+Added 2026-12-28 (drinks): Mint CC0 blank aluminum soda can, plastic soda
+bottle, slim energy drink can (optimized locally to 20-41KB, meshopt).
+Cola/orange/lemon/malt/energy/water/juice/yogurt labels are original
+fictional artwork; no real trademarks.

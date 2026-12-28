@@ -34,6 +34,14 @@ const PRODUCTS = [
   { id: 'plantain', name: 'Plantain Chips', short: 'PLANTAIN', color: 0x16a34a, cost: 300, price: 500, fair: 575, box: 10, cap: 30, stock: 0, cat: 'produce' },
   { id: 'milk', name: 'Milk Tin', short: 'MILK', color: 0x2563eb, cost: 595, price: 850, fair: 950, box: 10, cap: 30, stock: 0, cat: 'fridge' },
   { id: 'apple', name: 'Apple Drink', short: 'APPLE DRINK', color: 0x65a30d, cost: 395, price: 600, fair: 685, box: 10, cap: 30, stock: 0, cat: 'fridge' },
+  { id: 'cola', name: 'Cola Drink', short: 'COLA', color: 0xc8102e, cost: 380, price: 600, fair: 680, box: 10, cap: 30, stock: 0, cat: 'fridge', demand: 0.95 },
+  { id: 'orange', name: 'Orange Soda', short: 'ORANGE', color: 0xf97316, cost: 360, price: 550, fair: 625, box: 10, cap: 30, stock: 0, cat: 'fridge', demand: 0.85 },
+  { id: 'lemon', name: 'Lemon Soda', short: 'LEMON', color: 0xeab308, cost: 360, price: 550, fair: 625, box: 10, cap: 30, stock: 0, cat: 'fridge', demand: 0.8 },
+  { id: 'malt', name: 'Malt Drink', short: 'MALT', color: 0x78350f, cost: 520, price: 800, fair: 900, box: 10, cap: 30, stock: 0, cat: 'fridge', demand: 0.85 },
+  { id: 'energy', name: 'Energy Drink', short: 'ENERGY', color: 0x16a34a, cost: 650, price: 1000, fair: 1125, box: 10, cap: 30, stock: 0, cat: 'fridge', demand: 0.75 },
+  { id: 'water', name: 'Bottled Water', short: 'WATER', color: 0x38bdf8, cost: 180, price: 300, fair: 350, box: 10, cap: 30, stock: 0, cat: 'fridge', demand: 0.9 },
+  { id: 'juice', name: 'Orange Juice', short: 'JUICE', color: 0xfb923c, cost: 560, price: 850, fair: 950, box: 10, cap: 30, stock: 0, cat: 'fridge', demand: 0.8 },
+  { id: 'yogurt', name: 'Yogurt Drink', short: 'YOGURT', color: 0xec4899, cost: 480, price: 750, fair: 850, box: 10, cap: 30, stock: 0, cat: 'fridge', demand: 0.8 },
   { id: 'coffee', name: 'Coffee', short: 'COFFEE', color: 0x5b3418, cost: 1450, price: 2200, fair: 2425, box: 8, cap: 30, stock: 0, cat: 'shelf' },
   { id: 'pasta', name: 'Pasta', short: 'PASTA', color: 0x1d4ed8, cost: 650, price: 1000, fair: 1100, box: 10, cap: 30, stock: 0, cat: 'shelf' },
   { id: 'cereal', name: 'Cereal', short: 'CEREAL', color: 0xf59e0b, cost: 1250, price: 1900, fair: 2100, box: 8, cap: 30, stock: 0, cat: 'shelf' },
@@ -507,9 +515,10 @@ function renderGoalsPanel(body) {
 const FURNITURE = {
   checkout:{ name: 'Checkout terminal', icon: '🧾', cost: 8000, w: 3.9, d: 1.3, blurb: 'FIRST BUY — counter, laptop, POS & conveyor' },
   shelf:   { name: 'Shelf unit', icon: '🗄', cost: 5000,  w: 3.7, d: 1.0, blurb: '3 rows x 10 — mix noodles/garri/rice/sausage' },
-  fridge:  { name: 'Display fridge', icon: '🧊', cost: 9000, w: 3.5, d: 1.05, cat: 'fridge', rows: 3, blurb: 'Wide glass display · 3 rows x 10 — milk tin & apple drink' },
-  fridgeSlim: { name: 'Slim fridge', icon: '🧊', cost: 5500, w: 1.05, d: 0.95, cat: 'fridge', rows: 2, blurb: 'Slim single fridge, small space · 2 rows x 10 — milk & apple drink' },
-  chestFreezer: { name: 'Chest freezer', icon: '❄️', cost: 7500, w: 1.7, d: 0.95, cat: 'fridge', rows: 3, blurb: 'Chest freezer, deep cold storage · 3 rows x 10 — milk & apple drink' },
+  fridge:  { name: 'Display fridge', icon: '🧊', cost: 9000, w: 3.5, d: 1.05, cat: 'fridge', rows: 3, blurb: 'Wide glass display · 3 rows x 10 — cold drinks' },
+  fridgeSlim: { name: 'Slim drinks fridge', icon: '🧊', cost: 6500, w: 0.95, d: 0.85, cat: 'fridge', rows: 4, blurb: 'Tall single glass door, cola ad side + header · 4 rows x 10 — cold drinks' },
+  fridgeDouble: { name: 'Double-door display fridge', icon: '🧊', cost: 15000, w: 2.1, d: 0.95, cat: 'fridge', rows: 5, blurb: 'Black double glass doors + illuminated ad screen on top · 5 rows x 10 — cold drinks' },
+  chestFreezer: { name: 'Chest freezer', icon: '❄️', cost: 7500, w: 1.9, d: 0.95, cat: 'fridge', rows: 3, blurb: 'White sliding curved-glass top, stock visible inside · 3 rows x 10 — cold drinks' },
   produce: { name: 'Produce crate', icon: '🍊', cost: 4000, w: 2.9, d: 1.45, blurb: '3 rows x 10 — plantain chips & bread' },
   storage: { name: 'Storage rack', icon: '🗄️', cost: 6000, w: 3.2, d: 1.0, blurb: 'Store up to 6 delivery boxes — carry box here, E to store/take' },
 };
@@ -796,9 +805,9 @@ function lifeDemandMul() {
 function lifeProductDemand(p) {
   const L = ensureLifeState(); let m = 1;
   if (L.weather === 'rain' && ['noodles','garri','bread'].includes(p.id)) m *= 1.5;
-  if (L.weather === 'heat' && ['apple','milk'].includes(p.id)) m *= 1.7;
+  if (L.weather === 'heat' && p.cat === 'fridge') m *= 1.7;
   if (L.event === 'school' && (p.lic === 'bags' || p.lic === 'toys' || p.id === 'noodles')) m *= 1.8;
-  if (L.event === 'sunday' && ['bread','apple','rice'].includes(p.id)) m *= 1.5;
+  if (L.event === 'sunday' && (['bread','rice'].includes(p.id) || p.cat === 'fridge')) m *= 1.5;
   if (L.event === 'salary' && p.lic) m *= 1.4;
   return m;
 }
@@ -5782,7 +5791,7 @@ function buildDanfoCorridor() {
       for(let lvl=0;lvl<3;lvl++)LB(2.0,0.06,0.62,0xd6cdb8,sx,0.45+lvl*0.55,-2.88);
     }
     LB(0.55,1.7,3.4,0x8a5a2b,-3.9,0.85,-0.6);
-    const kinds=['noodles','garri','bread','milk','rice','apple','sausage','plantain'];
+    const kinds=['noodles','garri','bread','milk','rice','apple','sausage','plantain','cola','orange','water','malt'];
     kinds.forEach((pid,i)=>{
       const mesh=productMesh(byId[pid]);
       mesh.scale.setScalar(0.8);
@@ -7101,6 +7110,10 @@ function productLabelTex(p) {
     rice: ['#ffffff', '#0b6e3c', '#fef9c3'], bread: ['#fbbf24', '#92400e', '#fff7e0'],
     sausage: ['#dc2626', '#facc15', '#fff7e0'], plantain: ['#16a34a', '#facc15', '#f0fdf4'],
     milk: ['#2563eb', '#ffffff', '#dbeafe'], apple: ['#65a30d', '#dc2626', '#f7fee7'],
+    cola: ['#c8102e', '#ffffff', '#fff1f2'], orange: ['#f97316', '#16a34a', '#fff7ed'],
+    lemon: ['#eab308', '#16a34a', '#fefce8'], malt: ['#78350f', '#facc15', '#fffbeb'],
+    energy: ['#111827', '#22c55e', '#f0fdf4'], water: ['#0284c7', '#38bdf8', '#f0f9ff'],
+    juice: ['#fb923c', '#16a34a', '#fff7ed'], yogurt: ['#ec4899', '#ffffff', '#fdf2f8'],
     backpack: ['#2563eb', '#facc15', '#eff6ff'], handbag: ['#111827', '#d4af37', '#fff7ed'],
     tote: ['#f5e6c8', '#0b6e3c', '#fffdf2'], teddy: ['#b07a45', '#dc2626', '#fff7ed'],
     toycar: ['#dc2626', '#facc15', '#eff6ff'], blocks: ['#f59e0b', '#2563eb', '#fff7ed'],
@@ -7115,7 +7128,7 @@ function productLabelTex(p) {
     c.fillStyle = grad; c.fillRect(0, 0, w, h);
     c.fillStyle = accent; c.fillRect(0, 0, w, 86); c.fillRect(0, h - 64, w, 64);
     c.fillStyle = '#ffffff'; c.textAlign = 'center';
-    c.font = '900 42px sans-serif'; c.fillText(({noodles:'CHOP WELL',garri:'MAMA FRESH',rice:'GOLDEN GRAIN',bread:'SUNRISE',sausage:'HOT BITE',plantain:'CRUNCH TIME',milk:'FRESH COW',apple:'ORCHARD POP',coffee:'ROAST HOUSE',pasta:'BELLA KITCHEN',cereal:'MORNING RING',sugar:'SWEET CRYSTAL',biscuit:'GOLDEN CRUNCH'}[p.id] || 'NAIJA MART'), w / 2, 58);
+    c.font = '900 42px sans-serif'; c.fillText(({noodles:'CHOP WELL',garri:'MAMA FRESH',rice:'GOLDEN GRAIN',bread:'SUNRISE',sausage:'HOT BITE',plantain:'CRUNCH TIME',milk:'FRESH COW',apple:'ORCHARD POP',cola:'KOLA POP',orange:'ORANGE BURST',lemon:'LEMON ZING',malt:'MALT POWER',energy:'VOLT RUSH',water:'PURE SPRING',juice:'ORCHARD GOLD',yogurt:'CREAMY SIP',coffee:'ROAST HOUSE',pasta:'BELLA KITCHEN',cereal:'MORNING RING',sugar:'SWEET CRYSTAL',biscuit:'GOLDEN CRUNCH'}[p.id] || 'NAIJA MART'), w / 2, 58);
     c.fillStyle = '#111827'; c.font = '900 64px sans-serif';
     const words = p.name.toUpperCase().split(' ');
     words.forEach((word, i) => c.fillText(word, w / 2, 168 + i * 68));
@@ -7190,6 +7203,28 @@ function productLabelTex(p) {
       c.strokeStyle='#0284c7';c.lineWidth=10;c.beginPath();c.moveTo(-88,-72);c.lineTo(88,-72);c.stroke();
     } else if (p.id === 'biscuit') {
       for(const [x,y,r] of [[-78,28,-.3],[72,8,.25],[0,92,.1]]){c.save();c.translate(x,y);c.rotate(r);c.fillStyle='#d97706';c.beginPath();c.arc(0,0,82,0,7);c.fill();c.strokeStyle='#92400e';c.lineWidth=8;c.stroke();c.fillStyle='#78350f';for(let i=0;i<12;i++){c.beginPath();c.arc(Math.cos(i*2.2)*48,Math.sin(i*2.2)*48,9,0,7);c.fill();}c.restore();}
+    } else if (['cola','orange','lemon','malt','energy','water','juice','yogurt'].includes(p.id)) {
+      // can/bottle silhouette + fruit + bubbles, fictional brands only
+      const fruit = { cola:'#7f1d1d', orange:'#f97316', lemon:'#facc15', malt:'#b45309', energy:'#22c55e', water:'#38bdf8', juice:'#fb923c', yogurt:'#f9a8d4' }[p.id];
+      c.fillStyle = main;
+      if (['cola','malt','energy'].includes(p.id)) { // can
+        c.beginPath(); c.roundRect(-72, -128, 144, 256, 22); c.fill();
+        c.fillStyle = '#e5e7eb'; c.beginPath(); c.ellipse(0, -128, 72, 18, 0, 0, 7); c.fill();
+        c.fillStyle = '#9ca3af'; c.beginPath(); c.ellipse(0, -128, 34, 9, 0, 0, 7); c.fill();
+      } else { // bottle
+        c.beginPath();
+        c.moveTo(-62, 128); c.lineTo(-62, -30); c.quadraticCurveTo(-62, -82, -20, -102);
+        c.lineTo(-20, -132); c.lineTo(20, -132); c.lineTo(20, -102);
+        c.quadraticCurveTo(62, -82, 62, -30); c.lineTo(62, 128); c.closePath(); c.fill();
+        c.fillStyle = accent; c.fillRect(-24, -152, 48, 24);
+      }
+      c.fillStyle = 'rgba(255,255,255,.92)'; c.fillRect(-62, -18, 124, 92);
+      c.fillStyle = fruit; c.beginPath(); c.arc(0, 28, 38, 0, 7); c.fill();
+      c.fillStyle = '#16a34a'; c.beginPath(); c.ellipse(26, -8, 30, 13, -0.6, 0, 7); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.65)';
+      for (let i = 0; i < 12; i++) { c.beginPath(); c.arc(-110 + (i * 41) % 220, -110 + (i * 53) % 220, 5 + (i % 4) * 3, 0, 7); c.fill(); }
+      if (p.id === 'energy') { c.fillStyle = '#facc15'; c.beginPath();
+        c.moveTo(14, -96); c.lineTo(-34, 8); c.lineTo(2, 8); c.lineTo(-16, 96); c.lineTo(42, -22); c.lineTo(6, -22); c.closePath(); c.fill(); }
     } else {
       // Licence-line packaging art: bold fictional pack illustration.
       c.fillStyle = accent; c.beginPath(); c.arc(0, 0, 118, 0, 7); c.fill();
@@ -7200,7 +7235,7 @@ function productLabelTex(p) {
     }
     c.restore();
     c.fillStyle = '#ffffff'; c.font = '900 36px sans-serif';
-    c.fillText(p.id === 'milk' ? 'EVAPORATED • 170g' : p.id === 'apple' ? 'SPARKLING • 50cl' : p.id === 'rice' ? 'LONG GRAIN • 5kg' : p.id === 'garri' ? 'FRESH • 2kg' : p.id === 'coffee' ? 'RICH ROAST • 250g' : p.id === 'pasta' ? 'SPAGHETTI • 500g' : p.id === 'cereal' ? 'HONEY RINGS • 400g' : p.id === 'sugar' ? 'GRANULATED • 1kg' : p.id === 'biscuit' ? 'BUTTER • 200g' : p.lic ? 'LICENSED • QUALITY' : 'FRESH • QUALITY', w / 2, h - 22);
+    c.fillText(p.id === 'milk' ? 'EVAPORATED • 170g' : p.id === 'apple' ? 'SPARKLING • 50cl' : p.id === 'cola' ? 'SPARKLING COLA • 50cl' : p.id === 'orange' ? 'ORANGE SODA • 50cl' : p.id === 'lemon' ? 'LEMON SODA • 50cl' : p.id === 'malt' ? 'MALT DRINK • 33cl' : p.id === 'energy' ? 'ENERGY • 25cl' : p.id === 'water' ? 'PURE WATER • 75cl' : p.id === 'juice' ? 'ORANGE JUICE • 50cl' : p.id === 'yogurt' ? 'YOGURT DRINK • 35cl' : p.id === 'rice' ? 'LONG GRAIN • 5kg' : p.id === 'garri' ? 'FRESH • 2kg' : p.id === 'coffee' ? 'RICH ROAST • 250g' : p.id === 'pasta' ? 'SPAGHETTI • 500g' : p.id === 'cereal' ? 'HONEY RINGS • 400g' : p.id === 'sugar' ? 'GRANULATED • 1kg' : p.id === 'biscuit' ? 'BUTTER • 200g' : p.lic ? 'LICENSED • QUALITY' : 'FRESH • QUALITY', w / 2, h - 22);
     c.fillStyle='rgba(255,255,255,.92)'; c.fillRect(330,h-150,150,70);
     c.fillStyle='#111827'; let bx=340; for(let i=0;i<28;i++){const bw=(i*7)%4+1;c.fillRect(bx,h-142,bw,42);bx+=bw+3;}
     c.font='700 17px sans-serif'; c.fillText('8 901234 567890',405,h-88);
@@ -7214,6 +7249,34 @@ function productLabelTex(p) {
   _prodTexCache[p.id] = tex; return tex;
 }
 
+// Wrap-around can/bottle label: fictional brand + product name repeated
+// front/back so it reads clearly whichever way the drink faces in the fridge.
+const DRINK_BRANDS = { cola: 'KOLA POP', orange: 'ORANGE BURST', lemon: 'LEMON ZING', malt: 'MALT POWER',
+  energy: 'VOLT RUSH', water: 'PURE SPRING', juice: 'ORCHARD GOLD', yogurt: 'CREAMY SIP' };
+const _drinkTexCache = {};
+function drinkLabelTex(p) {
+  if (_drinkTexCache[p.id]) return _drinkTexCache[p.id];
+  const main = '#' + new THREE.Color(p.color).getHexString();
+  const { tex } = canvasTex(1024, 512, (c, w, h) => {
+    c.fillStyle = main; c.fillRect(0, 0, w, h);
+    c.fillStyle = 'rgba(255,255,255,.92)'; c.fillRect(0, h * 0.3, w, h * 0.44);
+    c.fillStyle = 'rgba(255,255,255,.4)';
+    for (let i = 0; i < 40; i++) { c.beginPath(); c.arc((i * 149) % w, (i * 83) % h, 4 + (i % 5) * 3, 0, 7); c.fill(); }
+    for (const cx of [w * 0.25, w * 0.75]) {
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillStyle = '#ffffff'; c.font = '900 58px sans-serif';
+      c.fillText(DRINK_BRANDS[p.id] || 'NAIJA MART', cx, h * 0.15);
+      c.fillStyle = '#111827'; c.font = '900 96px sans-serif';
+      c.fillText(p.short, cx, h * 0.47);
+      c.fillStyle = main; c.font = '900 44px sans-serif';
+      c.fillText({ cola: '50cl', orange: '50cl', lemon: '50cl', malt: '33cl', energy: '25cl', water: '75cl', juice: '50cl', yogurt: '35cl' }[p.id] || '', cx, h * 0.64);
+      c.fillStyle = '#ffffff'; c.font = '900 40px sans-serif';
+      c.fillText('ICE COLD', cx, h * 0.87);
+    }
+  });
+  tex.anisotropy = 8; tex.wrapS = THREE.RepeatWrapping; tex.offset.x = 0.25; // centre a repeat on the front
+  _drinkTexCache[p.id] = tex; return tex;
+}
 // Real product models (CC0: Mint + Poly Haven, see models/LICENSE-products.txt)
 // with original fictional labels. Falls back to procedural mesh until loaded.
 const _labelTexCache = {};
@@ -7248,6 +7311,14 @@ const PRODUCT_MODELS = {
   charger: { model: 'prod-charger', file: 'models/products/charger.glb', h: 0.34, tag: 'VOLTMAX\nFAST CHARGER', lazy: true },
   torch: { model: 'prod-torch', file: 'models/products/torch.glb', h: 0.4, tag: 'NEPA READY\nTORCH', lazy: true },
   soap: { model: 'prod-soap', file: 'models/products/soap.glb', h: 0.24, tag: 'SOFT GLOW\nSOAP', lazy: true },
+  cola: { squeeze: .52, model: 'prod-soda-can', file: 'models/products/soda-can.glb', h: 0.34, wrap: true, drinkWrap: true, tint: 0xd92323, lazy: true },
+  orange: { squeeze: .62, model: 'prod-soda-bottle', file: 'models/products/soda-bottle.glb', h: 0.4, wrap: true, drinkWrap: true, tint: 0xf97316, lazy: true },
+  lemon: { squeeze: .62, model: 'prod-soda-bottle', file: 'models/products/soda-bottle.glb', h: 0.4, wrap: true, drinkWrap: true, tint: 0xeab308, lazy: true },
+  malt: { squeeze: .52, model: 'prod-soda-can', file: 'models/products/soda-can.glb', h: 0.32, wrap: true, drinkWrap: true, tint: 0x92400e, lazy: true },
+  energy: { squeeze: .5, model: 'prod-energy-can', file: 'models/products/energy-can.glb', h: 0.42, wrap: true, drinkWrap: true, tint: 0x14532d, lazy: true },
+  water: { squeeze: .62, model: 'prod-soda-bottle', file: 'models/products/soda-bottle.glb', h: 0.42, wrap: true, drinkWrap: true, tint: 0xbfe3f5, lazy: true },
+  juice: { model: 'prod-carton', h: 0.4, boxLabel: true, tint: 0xfb923c },
+  yogurt: { squeeze: .62, model: 'prod-soda-bottle', file: 'models/products/soda-bottle.glb', h: 0.36, wrap: true, drinkWrap: true, tint: 0xfbcfe8, lazy: true },
   coffee: { model: 'prod-carton', h: 0.42, boxLabel: true, tint: 0x8a5a36 },
   pasta: { model: 'prod-carton', h: 0.46, boxLabel: true, tint: 0x2f6fed },
   cereal: { model: 'prod-carton', h: 0.5, boxLabel: true, tint: 0xf59e0b },
@@ -7311,7 +7382,8 @@ function productGlbMesh(p) {
     loop.position.set(W * 0.28, H * 0.24 + 0.085, D / 2 + 0.01); g.add(loop);
     return g;
   }
-  const labelMat = new THREE.MeshStandardMaterial({ map: productLabelTex(p), roughness: 0.34, bumpMap: productLabelTex(p), bumpScale: 0.12, polygonOffset: true, polygonOffsetFactor: -2 }); labelMat.map.anisotropy = 8;
+  const labelSrc = cfg.drinkWrap ? drinkLabelTex(p) : productLabelTex(p);
+  const labelMat = new THREE.MeshStandardMaterial({ map: labelSrc, roughness: 0.34, bumpMap: labelSrc, bumpScale: 0.12, polygonOffset: true, polygonOffsetFactor: -2 }); labelMat.map.anisotropy = 8;
   if (cfg.wrap) {
     const wrap = new THREE.Mesh(new THREE.CylinderGeometry(W / 2 + 0.003, W / 2 + 0.003, H * 0.62, 26, 1, true), labelMat);
     wrap.position.y = H * 0.46; wrap.rotation.y = Math.PI; g.add(wrap);
@@ -7383,6 +7455,26 @@ function productMesh(p) {
     wrap.position.y = 0.125; wrap.rotation.y = Math.PI; g.add(wrap);
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.045, 18), MAT(0xdc2626, { roughness: 0.4 }));
     cap.position.y = 0.368; g.add(cap);
+  } else if (DRINK_BRANDS[p.id]) {
+    const drinkMat = new THREE.MeshStandardMaterial({ map: drinkLabelTex(p), roughness: 0.25, metalness: 0.35 });
+    if (['cola', 'malt', 'energy'].includes(p.id)) {
+      const can = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.34, 24), drinkMat);
+      can.position.y = 0.17; can.rotation.y = Math.PI; can.castShadow = true; g.add(can);
+      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.085, 0.025, 24),
+        new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.2, metalness: 0.95 }));
+      lid.position.y = 0.35; g.add(lid);
+    } else {
+      const pts = [];
+      for (const [r, y] of [[0.001, 0], [0.08, 0], [0.09, 0.03], [0.09, 0.22], [0.065, 0.3], [0.032, 0.34], [0.032, 0.38], [0.001, 0.38]])
+        pts.push(new THREE.Vector2(r, y));
+      const bottle = new THREE.Mesh(new THREE.LatheGeometry(pts, 24),
+        new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.15, transparent: true, opacity: 0.9 }));
+      bottle.castShadow = true; g.add(bottle);
+      const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.092, 0.17, 24, 1, true), drinkMat);
+      wrap.position.y = 0.13; wrap.rotation.y = Math.PI; g.add(wrap);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.045, 16), MAT(0xf8fafc, { roughness: 0.4 }));
+      cap.position.y = 0.4; g.add(cap);
+    }
   } else if (p.id === 'rice' || p.id === 'garri') {
     // woven sack: tapered, squashed, stitched fold on top
     const sack = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.215, 0.54, 18),
@@ -7445,6 +7537,413 @@ function productMesh(p) {
   }
   g.userData.realProduct = false; g.userData.productId = p.id;
   return g;
+}
+
+// ---- cold display variants (Shem refs 2026-12-28) -----------------------
+// 1) fridgeSlim: ONE tall narrow glass-door drinks fridge, red fictional
+//    cola branding down the side + header (ad space, like the ref).
+// 2) fridgeDouble: black double-door glass display fridge, bright LED
+//    interior, WIDE illuminated ad screen/header on top (green-circled
+//    area in the ref) — the screen cycles fictional ads and is ready for
+//    future ad content via setFridgeAd(inst, drawFn).
+// 3) chestFreezer: white sliding curved-glass-top chest freezer, NO
+//    baskets — stocked drinks/products sit inside, visible through glass.
+// No glass-cooler GLB exists in the approved no-login CC0 sources (Poly
+// Haven / Mint checked 2026-12-28), so the cabinets are detailed builds
+// and the stock inside is the real product meshes, visible through glass
+// (never fake decorative stock: empty fridge = empty shelves).
+const AD_SCREENS = [];
+let _adCycleAt = 0;
+function drawKolaPop(c, w, h, vertical) {
+  const grad = c.createLinearGradient(0, 0, w, h);
+  grad.addColorStop(0, '#e11d2e'); grad.addColorStop(0.55, '#c8102e'); grad.addColorStop(1, '#8f0a20');
+  c.fillStyle = grad; c.fillRect(0, 0, w, h);
+  // white wave ribbon (fictional cola, no trademark shapes/text)
+  c.fillStyle = 'rgba(255,255,255,.92)';
+  c.beginPath();
+  if (vertical) {
+    c.moveTo(0, h); c.bezierCurveTo(w * 0.34, h * 0.72, w * 0.02, h * 0.45, w * 0.3, 0);
+    c.lineTo(w * 0.44, 0); c.bezierCurveTo(w * 0.16, h * 0.45, w * 0.48, h * 0.72, w * 0.16, h); c.closePath();
+  } else {
+    c.moveTo(0, h * 0.72); c.bezierCurveTo(w * 0.3, h * 0.25, w * 0.62, h * 1.05, w, h * 0.42);
+    c.lineTo(w, h * 0.78); c.bezierCurveTo(w * 0.62, h * 1.3, w * 0.3, h * 0.55, 0, h); c.closePath();
+  }
+  c.fill();
+  // bubbles
+  c.fillStyle = 'rgba(255,255,255,.5)';
+  for (let i = 0; i < 26; i++) {
+    const x = ((i * 137) % 100) / 100 * w, y = ((i * 89) % 100) / 100 * h, r = 3 + (i % 5) * 3;
+    c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+  }
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = '#ffffff';
+  c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 6; c.shadowOffsetY = 3;
+  if (vertical) {
+    c.save(); c.translate(w / 2, h * 0.46); c.rotate(-Math.PI / 2);
+    c.font = 'italic 900 ' + Math.round(w * 0.5) + 'px Georgia, serif';
+    c.fillText('Kola Pop', 0, 0); c.restore();
+    c.font = '900 ' + Math.round(w * 0.17) + 'px sans-serif';
+    c.fillText('ICE COLD', w / 2, h * 0.93);
+    c.font = '800 ' + Math.round(w * 0.13) + 'px sans-serif';
+    c.fillText('TASTE THE SPARK', w / 2, h * 0.065);
+  } else {
+    c.font = 'italic 900 ' + Math.round(h * 0.52) + 'px Georgia, serif';
+    c.fillText('Kola Pop', w / 2, h * 0.44);
+    c.font = '900 ' + Math.round(h * 0.16) + 'px sans-serif';
+    c.fillText('ICE COLD  •  50cl', w / 2, h * 0.83);
+  }
+  c.shadowBlur = 0; c.shadowOffsetY = 0;
+}
+// Fictional ad creatives for the double-door header screen. Future ad
+// content replaces these through setFridgeAd(inst, (c,w,h)=>{...}).
+function drawFridgeAd(c, w, h, idx) {
+  const ads = [
+    { bg: ['#0ea5e9', '#1e3a8a'], brand: 'ORCHARD POP', line: 'APPLE DRINK • ICE COLD!', accent: '#a3e635', fruit: '#dc2626' },
+    { bg: ['#e11d2e', '#7f1d1d'], brand: 'KOLA POP', line: 'TASTE THE SPARK • 50cl', accent: '#ffffff', fruit: '#facc15' },
+    { bg: ['#16a34a', '#052e16'], brand: 'NAIJA MART', line: 'COLD DRINKS HERE • OPEN LATE', accent: '#facc15', fruit: '#f97316' },
+  ];
+  const a = ads[((idx % ads.length) + ads.length) % ads.length];
+  const grad = c.createLinearGradient(0, 0, w, h);
+  grad.addColorStop(0, a.bg[0]); grad.addColorStop(1, a.bg[1]);
+  c.fillStyle = grad; c.fillRect(0, 0, w, h);
+  c.fillStyle = 'rgba(255,255,255,.16)';
+  c.beginPath(); c.moveTo(w * 0.55, 0); c.lineTo(w, 0); c.lineTo(w * 0.78, h); c.lineTo(w * 0.38, h); c.closePath(); c.fill();
+  for (let i = 0; i < 34; i++) { // bubbles / sparkle
+    c.fillStyle = 'rgba(255,255,255,' + (0.18 + (i % 4) * 0.12) + ')';
+    c.beginPath(); c.arc(((i * 173) % 100) / 100 * w, ((i * 67) % 100) / 100 * h, 2 + (i % 6) * 2.4, 0, 7); c.fill();
+  }
+  // big fictional bottle, right side
+  const bx = w * 0.86, bw = h * 0.34;
+  c.fillStyle = 'rgba(255,255,255,.92)';
+  c.beginPath();
+  c.moveTo(bx - bw / 2, h * 0.96); c.lineTo(bx - bw / 2, h * 0.42);
+  c.quadraticCurveTo(bx - bw / 2, h * 0.24, bx - bw * 0.16, h * 0.16);
+  c.lineTo(bx - bw * 0.16, h * 0.07); c.lineTo(bx + bw * 0.16, h * 0.07);
+  c.lineTo(bx + bw * 0.16, h * 0.16);
+  c.quadraticCurveTo(bx + bw / 2, h * 0.24, bx + bw / 2, h * 0.42);
+  c.lineTo(bx + bw / 2, h * 0.96); c.closePath(); c.fill();
+  c.fillStyle = a.fruit; c.fillRect(bx - bw / 2, h * 0.52, bw, h * 0.3);
+  c.fillStyle = '#111827'; c.fillRect(bx - bw * 0.18, h * 0.02, bw * 0.36, h * 0.06);
+  c.fillStyle = '#ffffff'; c.beginPath(); c.arc(bx, h * 0.67, h * 0.1, 0, 7); c.fill();
+  c.textAlign = 'left'; c.textBaseline = 'middle';
+  c.fillStyle = '#ffffff'; c.shadowColor = 'rgba(0,0,0,.4)'; c.shadowBlur = 8; c.shadowOffsetY = 3;
+  c.font = '900 ' + Math.round(h * 0.34) + 'px sans-serif';
+  c.fillText(a.brand, w * 0.045, h * 0.38);
+  c.fillStyle = a.accent;
+  c.font = '900 ' + Math.round(h * 0.17) + 'px sans-serif';
+  c.fillText(a.line, w * 0.05, h * 0.72);
+  c.shadowBlur = 0; c.shadowOffsetY = 0;
+}
+function adPanel(w, h, pxW, pxH, draw, emissiveI = 0.55) {
+  const { cv, tex } = canvasTex(pxW, pxH, draw);
+  tex.anisotropy = 8;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.32, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: emissiveI }));
+  const panel = { cv, tex, mesh, custom: null,
+    redraw: (fn) => { const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); fn(c, cv.width, cv.height); tex.needsUpdate = true; } };
+  mesh.userData.adPanel = panel;
+  return panel;
+}
+// Future ads: setFridgeAd(inst, (c,w,h)=>draw) pins custom creative on the
+// double-door screen (or slim header+sides); setFridgeAd(inst, null) resumes
+// the built-in fictional rotation / brand art.
+function setFridgeAd(inst, drawFn) {
+  const panels = inst?.group?.userData?.adPanels || [];
+  for (const p of panels) {
+    p.custom = drawFn || null;
+    if (drawFn) p.redraw(drawFn);
+    else if (p.defaultDraw) p.redraw(p.defaultDraw);
+  }
+  return panels.length;
+}
+function updateAdScreens(now) {
+  if (now - _adCycleAt < 6000) return;
+  _adCycleAt = now;
+  for (let i = AD_SCREENS.length - 1; i >= 0; i--) {
+    const s = AD_SCREENS[i];
+    if (s.root.parent === scene) s.seen = true;
+    else if (s.seen) { AD_SCREENS.splice(i, 1); continue; } // sold / ghost gone
+    if (s.panel.custom) continue;
+    s.idx = (s.idx + 1) % 3;
+    s.panel.redraw((c, w, h) => drawFridgeAd(c, w, h, s.idx));
+  }
+}
+let _wireTex = null, _grilleTex = null, _frostTex = null;
+function wireShelfTex() {
+  if (_wireTex) return _wireTex;
+  const { tex } = canvasTex(256, 256, (c, w, h) => {
+    c.clearRect(0, 0, w, h); c.strokeStyle = 'rgba(203,213,225,.95)'; c.lineWidth = 5;
+    for (let x = 8; x < w; x += 24) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); }
+    c.lineWidth = 4;
+    for (let y = 8; y < h; y += 42) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }
+  });
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  _wireTex = tex; return tex;
+}
+function grilleTex() {
+  if (_grilleTex) return _grilleTex;
+  const { tex } = canvasTex(512, 160, (c, w, h) => {
+    c.fillStyle = '#171c21'; c.fillRect(0, 0, w, h);
+    for (let y = 14; y < h - 8; y += 24) {
+      c.fillStyle = '#05080a'; c.fillRect(18, y, w - 36, 11);
+      c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(18, y + 11, w - 36, 3);
+    }
+  });
+  _grilleTex = tex; return tex;
+}
+function frostTex() {
+  if (_frostTex) return _frostTex;
+  const { tex } = canvasTex(512, 256, (c, w, h) => {
+    c.fillStyle = '#eef6fa'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 900; i++) {
+      c.fillStyle = i % 3 ? 'rgba(186,230,253,.5)' : 'rgba(255,255,255,.85)';
+      c.fillRect((i * 197) % w, (i * 131) % h, 3 + (i % 4), 2 + (i % 3));
+    }
+  });
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  _frostTex = tex; return tex;
+}
+const GLASS_MAT = () => new THREE.MeshStandardMaterial({
+  color: 0xcfe9f5, transparent: true, opacity: 0.13, roughness: 0.06, metalness: 0.1,
+  envMapIntensity: 1.3, depthWrite: false, side: THREE.DoubleSide });
+function glassStreak(parent, w, h, x, y, z) {
+  const s = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.32, h * 0.96),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.07, depthWrite: false }));
+  s.position.set(x, y, z); s.rotation.z = 0.32; s.renderOrder = 6; parent.add(s);
+}
+// Shared upright glass-door cabinet. opts: W,H,D,doors,body,frame,
+// shelfYs[], headerH, sideAd (slim cola panels) / adScreen (double).
+function buildGlassFridge(g, o) {
+  const { W, H, D } = o;
+  const bodyMat = MAT(o.body, { roughness: 0.38, metalness: 0.22 });
+  const frameMat = MAT(o.frame, { roughness: 0.42, metalness: 0.3 });
+  const innerMat = MAT(0xf4f8fa, { roughness: 0.5, emissive: 0xffffff, emissiveIntensity: 0.13 });
+  const kickH = 0.3, headerH = o.headerH;
+  const doorBot = kickH, doorTop = H - headerH, doorH = doorTop - doorBot;
+  // carcass: sides, back, top, floor (open front so stock shows)
+  for (const sx of [-1, 1]) {
+    const side = new THREE.Mesh(new THREE.BoxGeometry(0.055, H, D), bodyMat);
+    side.position.set(sx * (W / 2 - 0.028), H / 2, 0); side.castShadow = !LOW_END; side.receiveShadow = true; g.add(side);
+    const inner = new THREE.Mesh(new THREE.BoxGeometry(0.02, doorH, D - 0.12), innerMat);
+    inner.position.set(sx * (W / 2 - 0.07), doorBot + doorH / 2, -0.02); g.add(inner);
+  }
+  const back = new THREE.Mesh(new THREE.BoxGeometry(W - 0.06, H, 0.05), innerMat);
+  back.position.set(0, H / 2, -D / 2 + 0.03); back.receiveShadow = true; g.add(back);
+  for (let i = 0; i < 7; i++) // back-wall ribs
+    box(0.025, doorH - 0.1, 0.02, 0xdbe7ee, -W / 2 + 0.14 + i * (W - 0.28) / 6, doorBot + doorH / 2, -D / 2 + 0.065, { parent: g, cast: false });
+  box(W, 0.06, D, o.body, 0, H - 0.03, 0, { parent: g, roughness: 0.38, metalness: 0.22 }); // top cap
+  box(W - 0.1, 0.05, D - 0.1, 0xe8f1f5, 0, doorBot - 0.02, 0, { parent: g, cast: false }); // cabinet floor
+  // evaporator fan circle top-back (slim ref) + interior light canopy
+  const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.025, 24), MAT(0x334155, { roughness: 0.5, metalness: 0.4 }));
+  fan.rotation.x = Math.PI / 2; fan.position.set(o.doors === 1 ? -W / 4 : 0, doorTop - 0.17, -D / 2 + 0.09); g.add(fan);
+  for (let i = 0; i < 6; i++) {
+    const blade = box(0.035, 0.17, 0.012, 0x64748b, fan.position.x, fan.position.y, -D / 2 + 0.105, { parent: g, cast: false });
+    blade.rotation.z = i * Math.PI / 3;
+  }
+  box(W - 0.16, 0.045, 0.1, 0xffffff, 0, doorTop - 0.045, D / 2 - 0.16,
+    { parent: g, cast: false, emissive: 0xf2fbff, emissiveIntensity: 2.2 }); // LED canopy strip
+  for (const sx of [-1, 1]) // vertical LED strips inside door frame (double ref glow)
+    box(0.022, doorH - 0.12, 0.022, 0xffffff, sx * (W / 2 - 0.1), doorBot + doorH / 2, D / 2 - 0.09,
+      { parent: g, cast: false, emissive: 0xeaf7ff, emissiveIntensity: 1.9 });
+  if (o.doors === 2)
+    box(0.022, doorH - 0.12, 0.022, 0xffffff, 0, doorBot + doorH / 2, D / 2 - 0.09,
+      { parent: g, cast: false, emissive: 0xeaf7ff, emissiveIntensity: 1.6 });
+  // wire shelves + front price strip per stock row
+  const priceTags = [];
+  o.shelfYs.forEach((y, r) => {
+    const deck = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.16, D - 0.2),
+      new THREE.MeshStandardMaterial({ map: wireShelfTex(), transparent: true, alphaTest: 0.25, roughness: 0.35, metalness: 0.55, side: THREE.DoubleSide }));
+    deck.material.map = wireShelfTex().clone();
+    deck.material.map.repeat.set(Math.max(2, Math.round(W * 3)), 2);
+    deck.material.map.needsUpdate = true;
+    deck.rotation.x = -Math.PI / 2; deck.position.set(0, y - 0.012, 0.01); deck.receiveShadow = true; g.add(deck);
+    box(W - 0.14, 0.035, 0.03, 0xcbd5e1, 0, y - 0.01, D / 2 - 0.1, { parent: g, cast: false, metalness: 0.6, roughness: 0.3 }); // shelf front rail
+    box(W - 0.14, 0.05, 0.015, 0xf8fafc, 0, y + 0.028, D / 2 - 0.085, { parent: g, cast: false }); // ticket strip
+    priceTags.push({ x: W / 2 - 0.26, y: y + 0.012, z: D / 2 + 0.035, row: r });
+  });
+  // glass door(s): dark frame rails, glass, chrome handle, hinges, seal
+  const doorW = o.doors === 1 ? W - 0.07 : (W - 0.1) / 2;
+  for (let dI = 0; dI < o.doors; dI++) {
+    const cx = o.doors === 1 ? 0 : (dI === 0 ? -doorW / 2 - 0.012 : doorW / 2 + 0.012);
+    const zF = D / 2 + 0.012;
+    const rail = (w2, h2, x, y) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w2, h2, 0.055), frameMat);
+      m.position.set(x, y, zF); m.castShadow = !LOW_END; m.receiveShadow = true; g.add(m); return m;
+    };
+    rail(doorW, 0.075, cx, doorTop - 0.038);
+    rail(doorW, 0.09, cx, doorBot + 0.045);
+    rail(0.07, doorH, cx - doorW / 2 + 0.035, doorBot + doorH / 2);
+    rail(0.07, doorH, cx + doorW / 2 - 0.035, doorBot + doorH / 2);
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(doorW - 0.11, doorH - 0.13), GLASS_MAT());
+    glass.position.set(cx, doorBot + doorH / 2, zF); glass.renderOrder = 5; g.add(glass);
+    glassStreak(g, doorW, doorH - 0.2, cx - doorW * 0.16, doorBot + doorH / 2, zF + 0.006);
+    // handle on the opening edge (centre for double, right for slim)
+    const hx = o.doors === 1 ? cx + doorW / 2 - 0.11 : cx + (dI === 0 ? doorW / 2 - 0.1 : -doorW / 2 + 0.1);
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, doorH * 0.52, 14),
+      MAT(0xd7dde3, { roughness: 0.22, metalness: 0.9 }));
+    handle.position.set(hx, doorBot + doorH * 0.52, zF + 0.055); handle.castShadow = !LOW_END; g.add(handle);
+    for (const hy of [doorBot + doorH * 0.28, doorBot + doorH * 0.76])
+      box(0.035, 0.035, 0.06, o.frame, hx, hy, zF + 0.028, { parent: g, cast: false });
+    for (const hy of [doorTop - 0.16, doorBot + 0.16]) // hinge caps opposite handle
+      box(0.05, 0.09, 0.06, 0x475569, cx + (hx > cx ? -doorW / 2 + 0.035 : doorW / 2 - 0.035), hy, zF, { parent: g, cast: false });
+  }
+  if (o.doors === 2) box(0.045, doorH, 0.06, o.frame, 0, doorBot + doorH / 2, D / 2 + 0.012, { parent: g }); // centre mullion
+  // kick grille + temp display + feet
+  const kick = new THREE.Mesh(new THREE.BoxGeometry(W - 0.04, kickH - 0.04, 0.04),
+    new THREE.MeshStandardMaterial({ map: grilleTex(), roughness: 0.55, metalness: 0.3 }));
+  kick.position.set(0, kickH / 2 + 0.01, D / 2 - 0.01); kick.receiveShadow = true; g.add(kick);
+  box(W, kickH, 0.05, o.frame, 0, kickH / 2, -D / 2 + 0.03, { parent: g, cast: false });
+  const disp = adPanel(0.17, 0.07, 256, 112, (c, w, h) => {
+    c.fillStyle = '#0b1220'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#4ade80'; c.font = '900 62px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('3.5°', w / 2, h / 2);
+  }, 0.9);
+  disp.mesh.position.set(W / 2 - 0.17, kickH - 0.07, D / 2 + 0.015); g.add(disp.mesh);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1])
+    box(0.09, 0.06, 0.09, 0x1f2937, sx * (W / 2 - 0.12), 0.03, sz * (D / 2 - 0.12), { parent: g, cast: false });
+  g.userData.adPanels = g.userData.adPanels || [];
+  if (o.sideAd) {
+    // slim: red fictional-cola ad wrap — both sides + header (ad space)
+    for (const sx of [-1, 1]) {
+      const side = adPanel(D - 0.02, H - 0.08, 640, 1600, (c, w, h) => drawKolaPop(c, w, h, true), 0.34);
+      side.defaultDraw = (c, w, h) => drawKolaPop(c, w, h, true);
+      side.mesh.position.set(sx * (W / 2 + 0.004), H / 2, 0);
+      side.mesh.rotation.y = sx * Math.PI / 2;
+      g.add(side.mesh); g.userData.adPanels.push(side);
+    }
+    const headBox = new THREE.Mesh(new RoundedBoxGeometry(W + 0.02, headerH, D - 0.04, 2, 0.025), MAT(0xb30d24, { roughness: 0.35, metalness: 0.15 }));
+    headBox.position.set(0, H - headerH / 2, 0.01); headBox.castShadow = !LOW_END; g.add(headBox);
+    const head = adPanel(W - 0.04, headerH - 0.03, 1024, 320, (c, w, h) => drawKolaPop(c, w, h, false), 0.6);
+    head.defaultDraw = (c, w, h) => drawKolaPop(c, w, h, false);
+    head.mesh.position.set(0, H - headerH / 2, D / 2 + 0.012);
+    g.add(head.mesh); g.userData.adPanels.push(head);
+    g.userData.adKind = 'slim-cola-wrap';
+  }
+  if (o.adScreen) {
+    // double: WIDE illuminated ad screen/header on top (ref green circle)
+    const scrH = headerH;
+    const housing = new THREE.Group();
+    housing.position.set(0, H - scrH / 2 + 0.015, D / 2 - 0.13);
+    housing.rotation.x = -0.07; // slight tilt, like the ref screen
+    g.add(housing);
+    const shell = new THREE.Mesh(new RoundedBoxGeometry(W + 0.04, scrH + 0.05, 0.24, 3, 0.035),
+      MAT(0x0b0e12, { roughness: 0.32, metalness: 0.35 }));
+    shell.castShadow = !LOW_END; shell.receiveShadow = true; housing.add(shell);
+    const idx = Math.floor(Math.random() * 3);
+    const screen = adPanel(W - 0.05, scrH - 0.035, 1536, 384, (c, w, h) => drawFridgeAd(c, w, h, idx), 1.05);
+    screen.defaultDraw = (c, w, h) => drawFridgeAd(c, w, h, 0);
+    screen.mesh.position.z = 0.125;
+    housing.add(screen.mesh);
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.1, scrH + 0.12),
+      new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.1, depthWrite: false }));
+    glow.position.z = 0.135; glow.renderOrder = 6; housing.add(glow);
+    g.userData.adPanels.push(screen);
+    g.userData.adScreen = screen;
+    g.userData.adKind = 'double-header-screen';
+    AD_SCREENS.push({ root: g, panel: screen, idx, seen: false });
+    // small fictional maker badge under the screen
+    const badge = adPanel(0.52, 0.09, 640, 112, (c, w, h) => {
+      c.fillStyle = '#0b0e12'; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#e2e8f0'; c.font = '900 58px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('FROSTLINE', w / 2, h / 2);
+    }, 0.25);
+    badge.mesh.position.set(0, H - scrH - 0.055, D / 2 + 0.014); g.add(badge.mesh);
+  }
+  g.userData.coldVariant = o.variant;
+  g.userData.modelSize = [W, H, D];
+  return priceTags;
+}
+// White sliding curved-glass-top chest freezer (ref): NO baskets, stocked
+// drinks/products sit on stepped frosty tiers inside, visible through glass.
+function buildChestFreezer(g) {
+  const W = 1.9, D = 0.95, bodyH = 0.82;
+  const white = MAT(0xf2f5f7, { roughness: 0.34, metalness: 0.12 });
+  const trim = MAT(0xdbe4ea, { roughness: 0.4, metalness: 0.2 });
+  const body = new THREE.Mesh(new RoundedBoxGeometry(W, bodyH, D, 3, 0.045), white);
+  body.position.y = bodyH / 2 + 0.05; body.castShadow = !LOW_END; body.receiveShadow = true; g.add(body);
+  box(W - 0.06, 0.07, D - 0.06, 0x9aa7b1, 0, 0.055, 0, { parent: g, cast: false }); // plinth shadow line
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const caster = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.035, 14), MAT(0x334155, { roughness: 0.5 }));
+    caster.rotation.z = Math.PI / 2; caster.position.set(sx * (W / 2 - 0.16), 0.045, sz * (D / 2 - 0.14)); g.add(caster);
+  }
+  // front seams + control panel + badge (ref: small panel right side)
+  box(W - 0.14, 0.018, 0.012, 0xc3ced6, 0, 0.68, D / 2 + 0.012, { parent: g, cast: false });
+  box(W - 0.14, 0.014, 0.012, 0xd3dde4, 0, 0.2, D / 2 + 0.012, { parent: g, cast: false });
+  const ctrl = adPanel(0.3, 0.16, 384, 208, (c, w, h) => {
+    c.fillStyle = '#1e293b'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#4ade80'; c.font = '900 74px monospace'; c.textAlign = 'center';
+    c.fillText('-18°', w / 2, h * 0.44);
+    c.fillStyle = '#facc15'; c.beginPath(); c.arc(w * 0.3, h * 0.78, 13, 0, 7); c.fill();
+    c.fillStyle = '#38bdf8'; c.beginPath(); c.arc(w * 0.5, h * 0.78, 13, 0, 7); c.fill();
+    c.fillStyle = '#e2e8f0'; c.font = '800 30px sans-serif'; c.fillText('FROSTLINE', w * 0.72, h * 0.8);
+  }, 0.7);
+  ctrl.mesh.position.set(W / 2 - 0.26, 0.52, D / 2 + 0.014); g.add(ctrl.mesh);
+  const badge = adPanel(0.62, 0.11, 768, 136, (c, w, h) => {
+    c.fillStyle = '#eef4f8'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#0369a1'; c.font = '900 64px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('FROSTLINE 550', w / 2, h / 2);
+  }, 0.18);
+  badge.mesh.position.set(-W / 4, 0.52, D / 2 + 0.014); g.add(badge.mesh);
+  // interior cavity: frosty floor + stepped tiers (products sit on these)
+  const cavY = 0.66;
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(W - 0.16, 0.04, D - 0.16),
+    new THREE.MeshStandardMaterial({ map: frostTex(), roughness: 0.65, emissive: 0xffffff, emissiveIntensity: 0.1 }));
+  floor.position.set(0, cavY - 0.03, 0); floor.receiveShadow = true; g.add(floor);
+  const tierYs = [0.66, 0.74, 0.82], tierZs = [0.26, 0, -0.26];
+  tierYs.forEach((y, i) => {
+    if (i === 0) return;
+    const step = new THREE.Mesh(new THREE.BoxGeometry(W - 0.18, y - cavY, 0.27),
+      new THREE.MeshStandardMaterial({ map: frostTex(), roughness: 0.65 }));
+    step.position.set(0, cavY + (y - cavY) / 2 - 0.01, tierZs[i]); step.receiveShadow = true; g.add(step);
+  });
+  for (const sx of [-1, 1]) // inner end walls
+    box(0.03, 0.34, D - 0.14, 0xe6eff4, sx * (W / 2 - 0.085), 0.74, 0, { parent: g, cast: false });
+  box(W - 0.14, 0.34, 0.03, 0xe6eff4, 0, 0.74, -D / 2 + 0.085, { parent: g, cast: false }); // inner back
+  box(W - 0.14, 0.3, 0.03, 0xeaf2f6, 0, 0.72, D / 2 - 0.085, { parent: g, cast: false }); // inner front
+  // top rim frame (white, ref) around the glass opening
+  const rimY = 0.9;
+  box(W + 0.02, 0.09, 0.09, 0xe8eff3, 0, rimY - 0.02, D / 2 - 0.03, { parent: g, roughness: 0.35 });
+  box(W + 0.02, 0.09, 0.09, 0xe8eff3, 0, rimY + 0.06, -D / 2 + 0.03, { parent: g, roughness: 0.35 });
+  for (const sx of [-1, 1]) {
+    const endRail = box(0.09, 0.09, D, 0xe8eff3, sx * (W / 2 - 0.03), rimY + 0.02, 0, { parent: g, roughness: 0.35 });
+    endRail.rotation.x = 0.1;
+  }
+  // two sliding curved glass panels: arc across depth, low at front,
+  // crown toward the back, centre divider rail + recessed handles.
+  const arcY = (t) => rimY + 0.02 + Math.sin(t * Math.PI * 0.62) * 0.13; // t: 0 front -> 1 back
+  for (const side of [-1, 1]) {
+    const pw = W / 2 - 0.07;
+    const geo = new THREE.PlaneGeometry(pw, D - 0.13, 1, 14);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const y0 = pos.getY(i); // -depth/2..depth/2 (becomes z after rotation)
+      const t = (y0 + (D - 0.13) / 2) / (D - 0.13);
+      pos.setZ(i, arcY(t) - rimY);
+    }
+    geo.computeVertexNormals();
+    const panel = new THREE.Mesh(geo, GLASS_MAT());
+    panel.rotation.x = -Math.PI / 2;
+    panel.position.set(side * (pw / 2 + 0.035), rimY, 0);
+    panel.renderOrder = 5; g.add(panel);
+    // white frame strips on panel front/back edges following the arc ends
+    box(pw, 0.035, 0.05, 0xdfe8ee, side * (pw / 2 + 0.035), arcY(0) + 0.005, D / 2 - 0.075, { parent: g, cast: false });
+    box(pw, 0.035, 0.05, 0xdfe8ee, side * (pw / 2 + 0.035), arcY(1) + 0.005, -D / 2 + 0.075, { parent: g, cast: false });
+    // recessed curved handle near the front edge (ref)
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.018, 8, 20, Math.PI), MAT(0xb9c6cf, { roughness: 0.35, metalness: 0.5 }));
+    handle.rotation.set(Math.PI / 2.6, 0, 0);
+    handle.position.set(side * (pw / 2 + 0.035), arcY(0.14) + 0.01, D / 2 - 0.19);
+    g.add(handle);
+    glassStreak(g, pw * 0.8, 0.5, side * (pw / 2 + 0.02), rimY + 0.12, 0.05);
+  }
+  // centre divider rail following the arc
+  const curve = new THREE.CatmullRomCurve3(
+    [0, 0.25, 0.5, 0.75, 1].map((t) => new THREE.Vector3(0, arcY(t) + 0.008, (0.5 - t) * (D - 0.13))));
+  const divider = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.024, 8), trim);
+  divider.castShadow = !LOW_END; g.add(divider);
+  g.userData.coldVariant = 'chest-curved-glass';
+  g.userData.modelSize = [W, 1.06, D];
+  g.userData.adPanels = [];
+  return tierYs.map((y, r) => ({ x: -0.55 + r * 0.55, y: 0.99, z: D / 2 + 0.04, row: r }));
 }
 
 // Build one furniture group's visuals at origin (front = +z, checkout front = -x handled by slot coords)
@@ -7542,38 +8041,19 @@ function buildFurnitureMesh(type) {
     for (let i = 0; i < 9; i++) // compressor vent grille under the doors
       box(0.3, 0.025, 0.02, 0x475569, -1.28 + i * 0.32, 0.1, 0.49, { parent: g, cast: false });
     box(0.05, 1.85, 0.05, 0x94a3b8, 0, 1.18, 0.52, { parent: g, cast: false }); // centre door seal
-  } else if (type === 'fridgeSlim' || type === 'chestFreezer') {
-    // Real GLB variants (Mint CC0): slim single fridge + chest freezer.
-    // Closed door/lid, so stock lives inside; label + price tags show it.
-    const key = type === 'fridgeSlim' ? 'fridge-slim' : 'chest-freezer';
-    const def = FURNITURE[type];
-    if (modelCache[key]) {
-      const model = modelCache[key].scene.clone(true);
-      const bb = new THREE.Box3().setFromObject(model);
-      const size = bb.getSize(new THREE.Vector3());
-      const sc = Math.min(def.w / Math.max(size.x, 0.001), def.d / Math.max(size.z, 0.001));
-      model.scale.setScalar(sc);
-      const bb2 = new THREE.Box3().setFromObject(model);
-      const c2 = bb2.getCenter(new THREE.Vector3());
-      model.position.set(-c2.x, -bb2.min.y, -c2.z);
-      model.traverse((o) => { if (o.isMesh) { o.castShadow = !LOW_END; o.receiveShadow = true; } });
-      g.add(model);
-      g.userData.realModel = key;
-      g.userData.modelSize = [+(size.x * sc).toFixed(2), +(size.y * sc).toFixed(2), +(size.z * sc).toFixed(2)];
-    } else if (type === 'fridgeSlim') {
-      // fallback until GLB streams: slim cabinet, door split, handle
-      box(0.95, 1.9, 0.85, 0xe5eaf0, 0, 0.95, 0, { parent: g, roughness: 0.35, metalness: 0.25 });
-      box(0.86, 0.62, 0.04, 0xf1f5f9, 0, 1.55, 0.44, { parent: g, cast: false });
-      box(0.86, 1.08, 0.04, 0xf1f5f9, 0, 0.68, 0.44, { parent: g, cast: false });
-      box(0.05, 0.55, 0.05, 0x6b7280, 0.36, 1.05, 0.48, { parent: g, cast: false });
-    } else {
-      box(1.6, 0.82, 0.88, 0xe5eaf0, 0, 0.41, 0, { parent: g, roughness: 0.35, metalness: 0.25 });
-      box(1.64, 0.1, 0.92, 0xf1f5f9, 0, 0.87, 0, { parent: g, cast: false });
-      box(0.5, 0.05, 0.06, 0x6b7280, 0, 0.8, 0.48, { parent: g, cast: false });
-    }
-    const rowsN = def.rows || 3;
-    for (let r2 = 0; r2 < rowsN; r2++)
-      priceTags.push({ x: def.w / 2 - 0.32, y: type === 'fridgeSlim' ? 0.55 + r2 * 0.62 : 0.32 + r2 * 0.24, z: def.d / 2 + 0.03 });
+  } else if (type === 'fridgeSlim') {
+    // Tall narrow single glass door, red fictional-cola ad side + header.
+    priceTags.push(...buildGlassFridge(g, { variant: 'slim-single-glass', W: 0.95, H: 2.32, D: 0.85,
+      doors: 1, body: 0x8f0a20, frame: 0x232a31, headerH: 0.3, sideAd: true,
+      shelfYs: [0.48, 0.9, 1.32, 1.74] }));
+  } else if (type === 'fridgeDouble') {
+    // Black double glass doors + wide illuminated ad screen/header on top.
+    priceTags.push(...buildGlassFridge(g, { variant: 'double-black-glass', W: 2.1, H: 2.56, D: 0.95,
+      doors: 2, body: 0x11151a, frame: 0x0b0e12, headerH: 0.42, adScreen: true,
+      shelfYs: [0.42, 0.78, 1.14, 1.5, 1.86] }));
+  } else if (type === 'chestFreezer') {
+    // White sliding curved-glass top, no baskets, stock visible inside.
+    priceTags.push(...buildChestFreezer(g));
   } else if (type === 'produce') {
     // wooden crate table with slanted display (reference produce crates)
     box(2.7, 0.75, 1.25, 0xb07a45, 0, 0.38, 0, { parent: g });
@@ -7717,8 +8197,9 @@ function buildFurnitureMesh(type) {
 // and another product can use that row. Same system for fridge + crate.
 function rowLayout(inst, rowIdx) {
   if (inst.type === 'fridge') return { y: 0.45 + rowIdx * 0.55, z: 0.22, x0: -1.4, step: 2.8 / 9, maxW: 0.29, maxH: 0.46, maxD: 0.42 };
-  if (inst.type === 'fridgeSlim') return { y: 0.4 + rowIdx * 0.62, z: 0, x0: -0.36, step: 0.72 / 9, maxW: 0.075, maxH: 0.4, maxD: 0.5 };
-  if (inst.type === 'chestFreezer') return { y: 0.25 + rowIdx * 0.22, z: 0, x0: -0.68, step: 1.36 / 9, maxW: 0.14, maxH: 0.2, maxD: 0.6 };
+  if (inst.type === 'fridgeSlim') return { y: 0.48 + rowIdx * 0.42, z: 0.08, x0: -0.325, step: 0.65 / 9, maxW: 0.078, maxH: 0.38, maxD: 0.34 };
+  if (inst.type === 'fridgeDouble') return { y: 0.42 + rowIdx * 0.36, z: 0.1, x0: -0.85, step: 1.7 / 9, maxW: 0.17, maxH: 0.32, maxD: 0.4 };
+  if (inst.type === 'chestFreezer') return { y: [0.66, 0.74, 0.82][rowIdx] ?? 0.66, z: [0.26, 0, -0.26][rowIdx] ?? 0, x0: -0.78, step: 1.56 / 9, maxW: 0.16, maxH: 0.23, maxD: 0.23 };
   if (inst.type === 'produce') return { y: 1.17 - rowIdx * 0.09, z: -0.36 + rowIdx * 0.36, x0: -1.17, step: 2.34 / 9, maxW: 0.24, maxH: 0.34, maxD: 0.3 };
   return { y: 0.34 + rowIdx * 0.56, z: 0.08, x0: -1.575, step: 3.15 / 9, maxW: 0.33, maxH: 0.48, maxD: 0.62 };
 }
@@ -7745,7 +8226,6 @@ function refreshInstVisual(inst) {
       holder.position.set(col?0.78:-0.78,.33+lvl*.78,0);inst.group.add(holder);inst.items.push(holder);
     });drawInstLabel(inst);return;
   }
-  if (inst.type === 'fridgeSlim' || inst.type === 'chestFreezer') { drawInstLabel(inst); return; } // stock inside closed unit
   (inst.rows || []).forEach((row, rowIdx) => {
     if (!row.product || row.qty <= 0) return;
     const p = byId[row.product], lay = rowLayout(inst, rowIdx);
@@ -7759,9 +8239,9 @@ function refreshInstVisual(inst) {
       inst.group.add(m); inst.items.push(m);
       // middle fill: second depth row behind the front facing so the
       // gondola reads stocked from the side/top, not a single skin.
-      if (inst.type === 'shelf' && row.qty >= 4) {
+      if ((inst.type === 'shelf' && row.qty >= 4) || ((inst.type === 'fridgeSlim' || inst.type === 'fridgeDouble') && row.qty >= 7)) {
         const back = fitProductMesh(p, lay);
-        back.position.set(lay.x0 + i * lay.step + lay.step * 0.45, lay.y, lay.z - 0.31);
+        back.position.set(lay.x0 + i * lay.step + lay.step * 0.45, lay.y, lay.z - (inst.type === 'shelf' ? 0.31 : 0.27));
         back.rotation.y = ((i * 3) % 3 - 1) * 0.07;
         back.scale.setScalar(0.93);
         inst.group.add(back); inst.items.push(back);
@@ -7883,16 +8363,17 @@ function placeFurniture(type, x, z, rot = 0, saved = null) {
   };
   if (type !== 'checkout') {
     const { cv, tex } = canvasTex(1024, 112, () => {});
-    const labelW = type === 'produce' ? 2.2 : type === 'fridgeSlim' ? 1.05 : type === 'chestFreezer' ? 1.6 : 3.2;
+    const labelW = type === 'produce' ? 2.2 : type === 'fridgeSlim' ? 1.5 : type === 'fridgeDouble' ? 2.7 : type === 'chestFreezer' ? 1.9 : 3.2;
     const label = new THREE.Mesh(new THREE.PlaneGeometry(labelW, 0.36),
       new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }));
-    label.position.set(0, type === 'fridge' ? 2.78 : type === 'fridgeSlim' ? 2.12 : type === 'chestFreezer' ? 1.18 : type === 'storage' ? 2.62 : type === 'produce' ? 1.86 : 2.3,
-      type === 'produce' ? 0.2 : type === 'fridgeSlim' || type === 'chestFreezer' ? 0.52 : 0.3);
+    label.position.set(0, type === 'fridge' ? 2.78 : type === 'fridgeSlim' ? 2.62 : type === 'fridgeDouble' ? 2.9 : type === 'chestFreezer' ? 1.48 : type === 'storage' ? 2.62 : type === 'produce' ? 1.86 : 2.3,
+      type === 'produce' ? 0.2 : type === 'chestFreezer' ? 0.1 : 0.3);
     group.add(label);
     inst.label = { cv, tex };
     for (const t of priceTags) {
       const tagCv = canvasTex(512, 96, () => {});
-      const tag = new THREE.Mesh(new THREE.PlaneGeometry(type === 'fridgeSlim' || type === 'chestFreezer' ? 0.58 : 0.86, 0.17),
+      const coldTag = type === 'fridgeSlim' || type === 'fridgeDouble' || type === 'chestFreezer';
+      const tag = new THREE.Mesh(new THREE.PlaneGeometry(coldTag ? 0.32 : 0.86, coldTag ? 0.09 : 0.17),
         new THREE.MeshStandardMaterial({ map: tagCv.tex, roughness: 0.6 }));
       tag.position.set(t.x ?? 0.9, t.y, t.z);
       group.add(tag);
@@ -8648,7 +9129,7 @@ function addDeliveryBox(productId, opts = {}) {
   // free orientation — never snapped to a grid/alignment
   mesh.rotation.set(opts.tiltX || 0, opts.rot ?? (Math.random() - 0.5) * 0.9, opts.tiltZ || 0);
   scene.add(mesh);
-  const massByProduct = { rice: 3.2, garri: 2.2, milk: 1.7, apple: 1.3, noodles: 0.85, bread: 0.75, sausage: 0.9, plantain: 0.8 };
+  const massByProduct = { rice: 3.2, garri: 2.2, milk: 1.7, apple: 1.3, noodles: 0.85, bread: 0.75, sausage: 0.9, plantain: 0.8, cola: 1.2, orange: 1.2, lemon: 1.2, malt: 1.1, energy: 0.9, water: 1.4, juice: 1.3, yogurt: 1.1 };
   const b = { productId, qty, mesh, spot, x, z, dropped: !!opts.dropped, delivering: !!opts.delivering,
     vx: 0, vz: 0, angVel: 0, radius: 0.42, mass: (massByProduct[productId] || 1.2) * clamp(qty / Math.max(1, p.box), 0.35, 1.15), kickCd: 0, moved: false };
   G.boxes.push(b);
@@ -9182,9 +9663,10 @@ async function loadModels() {
     ['prod-croissant', 'models/products/croissant.glb'],
     ['prod-tin', 'models/products/tin.glb'],
     ['prod-carton', 'models/products/carton.glb'],
+    ['prod-soda-can', 'models/products/soda-can.glb'],
+    ['prod-soda-bottle', 'models/products/soda-bottle.glb'],
+    ['prod-energy-can', 'models/products/energy-can.glb'],
     ['fridge', 'models/fridge-display.glb'],
-    ['fridge-slim', 'models/hero/fridge-slim-real.glb'],
-    ['chest-freezer', 'models/hero/chest-freezer-real.glb'],
     ['danfo-classic', 'models/danfo-classic.glb'],
     ['human-staff-female-adult-07', 'models/human-staff-female-adult-07.glb'],
     ['human-staff-male-adult-05', 'models/human-staff-male-adult-05.glb'],
@@ -9210,7 +9692,7 @@ async function loadModels() {
     ['shoe-slipper', 'models/hero/shoe-slipper-real.glb'],
     ['shoe-boot', 'models/hero/shoe-boot-real.glb'],
   ]; // Rocketbox humans MIT; hands/cars/truck/van CC0 (LICENSE-*.txt)
-  const OPTIONAL = new Set(['fridge', 'fridge-slim', 'chest-freezer', 'truck-box', 'van-mini', 'danfo-classic',
+  const OPTIONAL = new Set(['fridge', 'truck-box', 'van-mini', 'danfo-classic',
     'hero-checkout-desk', 'hero-cash-register',
     'hero-jacaranda', 'hero-shutter',
     'hero-street-lamp', 'hero-generator',
@@ -9230,7 +9712,7 @@ async function loadModels() {
     if (k.startsWith('car-')) attachTrafficModels();
     if (k === 'truck-box' || k === 'van-mini') attachVehicleModels();
     if (k.startsWith('prod-')) { for (const f of G.furniture) if (instStock(f) > 0) refreshInstVisual(f); refreshCompetitorProducts(); }
-    if (k === 'fridge' || k === 'fridge-slim' || k === 'chest-freezer') refreshFridgeVisuals();
+    if (k === 'fridge') refreshFridgeVisuals();
     if (k.startsWith('human-')) { spawnCityWorkers(); if (typeof danfo !== 'undefined' && danfo.group) ensureDanfoPeople(); }
     if (k === 'danfo-classic' && typeof danfo !== 'undefined' && danfo.attachModel) danfo.attachModel(modelCache[k].scene);
     if (k === 'hero-generator') attachHeroGenerator();
@@ -9263,8 +9745,6 @@ async function loadModels() {
 function refreshFridgeVisuals() {
   for (const inst of G.furniture.filter((f) => isColdType(f.type))) {
     if (inst.type === 'fridge' && !modelCache.fridge) continue;
-    if (inst.type === 'fridgeSlim' && !modelCache['fridge-slim']) continue;
-    if (inst.type === 'chestFreezer' && !modelCache['chest-freezer']) continue;
     if (inst.group.userData.realModel) continue;
     const { group } = buildFurnitureMesh(inst.type);
     group.position.copy(inst.group.position); group.rotation.copy(inst.group.rotation);
@@ -14289,7 +14769,7 @@ function updatePower(dt) {
     G.fridgeWarmT += dt;
     if (G.fridgeWarmT >= 18 && !G.fridgeWarned) {
       G.fridgeWarned = true;
-      toast(G.genOwned ? '🧊 Fridge dey warm — start your generator where you placed am if you wan save milk/apple drink' : '🧊 Fridge dey warm — no generator yet! Buy gen + fuel (🔨 BUILD)', 'bad');
+      toast(G.genOwned ? '🧊 Fridge dey warm — start your generator where you placed am if you wan save your cold drinks' : '🧊 Fridge dey warm — no generator yet! Buy gen + fuel (🔨 BUILD)', 'bad');
     }
     if (G.fridgeWarmT >= 55) {
       let spoiled = 0;
@@ -18784,7 +19264,7 @@ function startNextDay() {
   // Overnight perishable spoilage (harder economy): ~4% of stocked
   // bread/milk/apple/sausage, capped — overstocking fresh food costs.
   { let spoiled=0;
-    for (const f of G.furniture) for (const pid of ['bread','milk','apple','sausage']) {
+    for (const f of G.furniture) for (const pid of ['bread','milk','apple','sausage','juice','yogurt']) {
       let q=instProductQty(f,pid);
       let n=Math.min(3,Math.floor(q*0.04)+(q>=20&&Math.random()<0.5?1:0));
       while(n-->0&&spoiled<6){ if(takeFromInst(f,pid)<0)break; spoiled++; }
@@ -19011,6 +19491,7 @@ function tick(now) {
   updateBubbles(dt);
   if (quality.level === 2) renderer.shadowMap.needsUpdate = (quality.frame++ % 2 === 0);
   updateArt(dt);
+  updateAdScreens(now);
   renderer.render(scene, camera);
 }
 
@@ -19205,6 +19686,16 @@ window.__game = {
   progressionState, checkMilestones, expansionUnlocked, superstoreUnlocked, staffMax, milestonePoints,
   supplierState, supplierCost, deliveryState, resolveDeliveryIssue, forceDeliveryIssue, rentAmount,
   canStock:(type,pid)=>{const f=G.furniture.find(x=>x.type===type);return f?canStockInst(f,pid):false;},
+  fridgeState:()=>G.furniture.filter(f=>isColdType(f.type)).map(f=>({type:f.type,variant:f.group.userData.coldVariant||null,
+    size:f.group.userData.modelSize||null,rows:f.rows.length,stock:instStock(f),items:f.items.length,
+    adKind:f.group.userData.adKind||null,adPanels:(f.group.userData.adPanels||[]).length,
+    adCustom:(f.group.userData.adPanels||[]).some(p=>!!p.custom),
+    meshes:(()=>{let n=0;f.group.traverse(o=>{if(o.isMesh)n++;});return n;})(),
+    def:FURNITURE[f.type]})),
+  setFridgeAd:(type,custom)=>{const f=G.furniture.find(x=>x.type===type);if(!f)return 0;
+    return setFridgeAd(f,custom?(c,w,h)=>{c.fillStyle='#7c3aed';c.fillRect(0,0,w,h);c.fillStyle='#fff';
+      c.font='900 '+Math.round(h*0.3)+'px sans-serif';c.textAlign='center';c.textBaseline='middle';
+      c.fillText('YOUR AD HERE',w/2,h/2);}:null);},
   stockProduct:(type,pid,qty)=>{const f=G.furniture.find(x=>x.type===type&&canStockInst(x,pid))||G.furniture.find(x=>x.type===type);return f?addToInst(f,pid,qty):0;},
   productMeshInfo:(pid)=>{const m=productMesh(byId[pid]);let meshes=0;m.traverse(o=>{if(o.isMesh)meshes++;});
     const bb=new THREE.Box3().setFromObject(m),sz=bb.getSize(new THREE.Vector3());
