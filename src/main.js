@@ -1338,7 +1338,7 @@ function updateStreetLights(night){
       if(h)pl.position.set(h.x,3.55,h.z); else pl.position.set(0,-5,0);});}
   for(const pl of streetLightPool)pl.intensity=15*night;
 }
-window.__streetLights=()=>({lamps:streetLampHeads.length,
+window.__streetLights=()=>({lamps:streetLampHeads.length,heads:streetLampHeads.map(h=>({x:+h.x.toFixed(2),z:+h.z.toFixed(2)})),
   pool:streetLightPool.map(pl=>({x:+pl.position.x.toFixed(1),z:+pl.position.z.toFixed(1),i:+pl.intensity.toFixed(1)}))});
 // Point lights cost per-fragment on every standard material: low-end gets 2.
 for (const [x, z] of (LOW_END ? [[0, -1]] : TOUCH_EARLY ? [[-4, -1], [4, -3]] : [[-6, -2], [0, 1], [6, -2], [0, -6]])) {
@@ -1623,48 +1623,12 @@ function buildStore() {
     p.userData.zone=z>=2?'front':z<=-5.5?'back':'aisles';
     window.__lightPanels.push(p);
   }
-  // SECTION PARTITIONS (Shem 2026-12-27): small supermarket, NO hanging
-  // displays for now. Each section is partitioned where its furniture
-  // lives: wall board over the units + coloured floor zone border +
-  // low end-cap partition panels against the wall (never blocking aisles).
-  // Checkout board sits over the checkout machine/desk, freezer board
-  // over the fridge wall (drinks & milk), bread & snacks over the food
-  // shelves. Hanging aisle signs return only when the store grows.
-  const sections = [
-    // id, title, sub, bg, board[x,y,z,ry], floorZone[x,z,w,d], panel[x,z,ry]
-    ['foodstuff','FOODSTUFF','rice \u00b7 garri \u00b7 noodles','#0e5c34',[-10.93,2.85,-5.4,Math.PI/2],[-9.7,-5.4,2.2,4.6],[-10.55,-3.05,0]],
-    ['drinks-milk','DRINKS & MILK','freezer \u00b7 cold drinks \u00b7 tins','#14507a',[-4.2,2.95,-7.93,0],[-2,-6.7,7.6,2.0],[-5.9,-7.45,Math.PI/2]],
-    ['bread-snacks','BREAD & SNACKS','fresh bread \u00b7 snacks every morning','#9a3412',[10.93,2.85,-6.2,-Math.PI/2],[9.7,-6.2,2.2,3.4],[10.55,-4.35,0]],
-    ['household','HOUSEHOLD','soap \u00b7 care \u00b7 home','#5b3a8a',[-10.93,2.85,-0.9,Math.PI/2],[-9.7,-0.9,2.2,3.2],[-10.55,0.85,0]],
-    ['checkout','CHECKOUT','lane 1 \u00b7 pay here \u00b7 POS & cash','#0e5c34',[10.93,2.6,1.6,-Math.PI/2],[9.55,1.6,2.5,3.6],[10.55,3.55,0]],
-  ];
-  window.__sections = sections.map(([id,title])=>({id,title,hanging:false}));
+  // Section banners/partitions REMOVED (Shem 2026-12-28): no FOODSTUFF /
+  // DRINKS & MILK / BREAD & SNACKS / HOUSEHOLD / CHECKOUT boards, floor
+  // zones or partition panels in the small store. Walls stay clean; only
+  // usable player furniture dresses the shop.
+  window.__sections = [];
   window.__hangingSigns = 0;
-  for (const [id,title,sub,bg,[bx,by,bz,ry],[fx,fz,fw,fd],[px,pz,pry]] of sections) {
-    const board = signPlane(3.1, 0.72, (c,w,h)=>{
-      c.fillStyle=bg; c.fillRect(0,0,w,h);
-      c.fillStyle='#facc15'; c.fillRect(0,h-16,w,16);
-      c.strokeStyle='rgba(255,255,255,.85)'; c.lineWidth=6; c.strokeRect(10,10,w-20,h-26);
-      c.fillStyle='#ffffff'; c.textAlign='center';
-      c.font='900 64px sans-serif'; c.fillText(title,w/2,76);
-      c.font='700 32px sans-serif'; c.fillStyle='rgba(255,255,255,.9)'; c.fillText(sub,w/2,118);
-    });
-    board.position.set(bx,by,bz); board.rotation.y=ry; board.name='section-board-'+id; scene.add(board);
-    // floor zone border (inlaid strips, flush: no trip/collider)
-    const zoneMat = new THREE.MeshStandardMaterial({color:new THREE.Color(bg),roughness:.45});
-    for (const [w,d,x,z] of [[fw,.14,fx,fz-fd/2],[fw,.14,fx,fz+fd/2],[.14,fd,fx-fw/2,fz],[.14,fd,fx+fw/2,fz]]) {
-      const strip=new THREE.Mesh(new THREE.PlaneGeometry(w,d),zoneMat);
-      strip.rotation.x=-Math.PI/2; strip.position.set(x,.012,z); strip.receiveShadow=true;
-      strip.name='section-floor-'+id; scene.add(strip);
-    }
-    // low end-cap partition panel: steel frame + frosted panel + colour cap
-    const panel=new THREE.Group(); panel.position.set(px,0,pz); panel.rotation.y=pry; panel.name='section-panel-'+id;
-    box(1.5,1.32,.05,0,0,.78,0,{parent:panel,cast:false,mat:new THREE.MeshStandardMaterial({color:0xd7e8ee,transparent:true,opacity:.38,roughness:.18,metalness:.1})});
-    box(1.56,.09,.09,new THREE.Color(bg).getHex(),0,1.48,0,{parent:panel,cast:false});
-    for(const sx of[-.75,.75]) box(.07,1.52,.07,0x374151,sx,.76,0,{parent:panel,metalness:.55,roughness:.35});
-    box(1.56,.1,.12,0x374151,0,.05,0,{parent:panel,cast:false});
-    scene.add(panel);
-  }
   // wall posters
   const poster = (text, sub, bg, fg, x, y, z, ry) => {
     const s = signPlane(2.6, 1.5, (c, w, h) => {
@@ -3286,7 +3250,11 @@ function buildWalkRoute() {
     streetLampHeads.push({x,z,mat:head.material});
     addCollider(x - 0.18, z - 0.18, x + 0.18, z + 0.18);
   };
-  lamp(COMPOUND_GATE.x, hz(-6.5)); lamp(hx(-20.9), hz(1.8)); lamp(-15.9, 6.2); lamp(-12.45, 9.8);
+  // Lamp poles on pavement EDGE, never in a gate swing / entrance path
+  // (Shem 2026-12-28): compound-gate lamp east of the gate pad clear of
+  // the 1.7m gate swing + zebra path; alley-mouth lamp east edge clear
+  // of the side-alley walking lane.
+  lamp(COMPOUND_GATE.x + 2.3, -74.6); lamp(hx(-20.9), hz(1.8)); lamp(-15.9, 6.2); lamp(-10.85, 10.2);
   // Yellow guide dots: gate -> junction -> shop pavement (walking route).
   const route = [[COMPOUND_GATE.x,hz(-5.2)],[HOME_BUS.x,HOME_BUS.z]]; // gate -> Danfo stop only
   for (let i = 0; i < route.length - 1; i++) {
@@ -8821,24 +8789,20 @@ async function loadModels() {
     // Photoreal hero props (Poly Haven CC0, scripts/fetch-assets.mjs,
     // assets-manifest.json). Deferred + optional: procedural game never
     // waits on them, they stream in and dress the store/street.
-    ['hero-gondola', 'models/hero/gondola-real.glb'],
-    ['hero-display-shelves', 'models/hero/display-shelves-real.glb'],
     ['hero-checkout-desk', 'models/hero/checkout-desk-real.glb'],
     ['hero-cash-register', 'models/hero/cash-register-real.glb'],
     ['hero-jacaranda', 'models/hero/jacaranda-real.glb'],
     ['hero-shutter', 'models/hero/shutter-real.glb'],
     ['hero-street-lamp', 'models/hero/street-lamp-real.glb'],
-    ['hero-storage-cart', 'models/hero/storage-cart-real.glb'],
-    ['hero-shelf', 'models/hero/shelf-real.glb'],
     ['shoe-sneaker', 'models/hero/shoe-sneaker-real.glb'],
     ['shoe-oxford', 'models/hero/shoe-oxford-real.glb'],
     ['shoe-slipper', 'models/hero/shoe-slipper-real.glb'],
     ['shoe-boot', 'models/hero/shoe-boot-real.glb'],
   ]; // Rocketbox humans MIT; hands/cars/truck/van CC0 (LICENSE-*.txt)
   const OPTIONAL = new Set(['fridge', 'truck-box', 'van-mini', 'danfo-classic',
-    'hero-gondola', 'hero-display-shelves', 'hero-checkout-desk', 'hero-cash-register',
+    'hero-checkout-desk', 'hero-cash-register',
     'hero-jacaranda', 'hero-shutter',
-    'hero-street-lamp', 'hero-storage-cart', 'hero-shelf',
+    'hero-street-lamp',
     'shoe-sneaker', 'shoe-oxford', 'shoe-slipper', 'shoe-boot']);
   let loadedCount = 0;
   const total = essential.length; // progress = playable load, deferred streams behind
@@ -8899,44 +8863,19 @@ function refreshFridgeVisuals() {
   }
 }
 // Photoreal hero props (Poly Haven CC0): normalised to real-world size,
-// grounded, centred. Proof placements dress the store/street without
-// touching gameplay furniture/stock logic.
+// grounded, centred. Unusable hero shelves/cart removed 2026-12-28
+// (Shem) — interior furniture is player-owned usable furniture only;
+// remaining hero props are checkout desk/register + street dressing.
 
-// Stocked rows on hero shelves (visual dressing mirroring gameplay rows):
-// real product meshes in facings + yellow price tags on the shelf edge.
-function stockHeroShelf(wrap, rows, width=0.86, zFront=0.16, rotY=0) {
-  let count=0; const stockGroup=new THREE.Group(); stockGroup.rotation.y=rotY; wrap.add(stockGroup);
-  for (const [y, productId, n] of rows) {
-    const p=byId[productId]; if(!p) continue;
-    for(let i=0;i<n;i++){
-      const m=fitProductMesh(p,{maxW:width/n*0.92,maxH:0.4,maxD:0.34});
-      m.position.set(-width/2+(i+0.5)*(width/n), y, zFront-0.12+((i*7)%3-1)*0.012);
-      m.rotation.y=((i*5)%3-1)*0.05;
-      stockGroup.add(m); count++;
-      if(n>=5){ const back=m.clone(true); back.position.z-=0.24; back.position.x+=width/n*0.4; stockGroup.add(back); count++; }
-    }
-    const tag=signPlane(0.52,0.13,(c,w,h)=>{
-      c.fillStyle='#fde047'; c.fillRect(0,0,w,h);
-      c.fillStyle='#111827'; c.textAlign='center'; c.textBaseline='middle';
-      c.font='900 44px sans-serif'; c.fillText(p.short+' '+fmt(p.price),w/2,h/2);
-    });
-    tag.position.set(width/2-0.28,y+0.02,zFront+0.06); tag.name='hero-price-tag'; stockGroup.add(tag);
-  }
-  return count;
-}
 const heroPlaced = {};
 function placeHeroAsset(k) {
   if (heroPlaced[k] || !modelCache[k]) return;
   const defs = {
     // key: [x, z, rotY, targetHeight, colliderHalfW, colliderHalfD]
-    'hero-gondola': [-10.35, -5.4, Math.PI / 2, 2.05, 0.45, 1.7],
-    'hero-display-shelves': [10.35, -6.2, 0, 1.9, 0.4, 0.65],
-    'hero-shelf': [-10.35, -0.9, Math.PI / 2, 1.85, 0.42, 0.75],
     'hero-checkout-desk': [10.15, 1.6, -Math.PI / 2, 0.8, 0.55, 1.05],
     'hero-jacaranda': [-14.5, 11.3, 0.4, 7.5, 0.5, 0.5],
     'hero-shutter': [-16.35, 9.62, 0, 2.6, 0, 0], // real roller shutter on neighbour shopfront
     'hero-street-lamp': [13.5, 12.6, Math.PI, 4.6, 0.25, 0.25],
-    'hero-storage-cart': [-10.25, -7.35, Math.PI / 2, 1.35, 0.45, 0.7],
   };
   const place = (key, x, y, z, ry, targetH) => {
     const obj = modelCache[key].scene.clone(true);
@@ -8973,20 +8912,6 @@ function placeHeroAsset(k) {
     // heavy street backdrop: never render from inside the shop (mobile FPS)
     wrap.onBeforeRender = () => { wrap.visible = camera.position.z > 6; };
   }
-  if (k === 'hero-gondola') {
-    heroPlaced[k].stocked = 0; // no fake goods: hero shelves stay empty until real stock system owns them
-    // one steel unit is only ~1m wide: run three as a real aisle wall
-    for (const dz of [-1.08, 1.08]) {
-      const extra = wrap.clone(true);
-      extra.position.z += dz;
-      scene.add(extra);
-    }
-    heroPlaced[k].tris *= 3;
-  }
-  if (k === 'hero-display-shelves')
-    heroPlaced[k].stocked = 0;
-  if (k === 'hero-shelf')
-    heroPlaced[k].stocked = 0;
   if (d[4]) addCollider(d[0] - d[4], d[1] - d[5], d[0] + d[4], d[1] + d[5]);
 }
 window.__heroAssets = () => ({ sections: window.__sections||[], hangingSigns: window.__hangingSigns??null, placed: { ...heroPlaced },
@@ -16282,6 +16207,16 @@ const STAFF_SHIFTS = {
   evening: { label: 'Evening 3–10', start: 15, end: 22, frac: 0.55, breakAt: 18.5 },
   full:    { label: 'Full 8–10', start: 8, end: 22, frac: 1, breakAt: 13 },
 };
+// Break policy agreed BEFORE hiring (Shem 2026-12-28): shop picks the
+// policy, candidate card shows it, hire records it on the person.
+// Breaks are staggered (one at a time, slot offset per hire) and never
+// start while customers are waiting unless cover is on the floor or
+// the player approves that break.
+const BREAK_POLICIES = {
+  staggered: { label: '☕ Staggered + cover', blurb: 'One at a time at agreed slot; if customers dey wait, break wait for cover or your approval' },
+  quiet:     { label: '🤫 Quiet-time only', blurb: 'Break only when no customer dey wait; staggered slots, cover still counts' },
+  player:    { label: '✋ I approve each break', blurb: 'Staff ask first; you approve for Staff panel before break start' },
+};
 const STAFF_NAMES = [
   ['Adaeze Okafor', 0], ['Funke Adeyemi', 1], ['Chiamaka Eze', 0], ['Blessing Musa', 1],
   ['Ngozi Obi', 0], ['Aisha Bello', 1], ['Kemi Adebayo', 0], ['Yetunde Alabi', 1],
@@ -16296,7 +16231,7 @@ const STAFF_TRAITS = ['Fast hands, careful with change', 'Calm under queue press
 const STAFF_MAX = 8; // base cap; staffMax() grows with expansion/superstore
 const staffActors = [];
 function staffDefaultState() {
-  return { roster: [], candidates: [], nextId: 1, autoPay: true, formerOwed: [],
+  return { roster: [], candidates: [], nextId: 1, autoPay: true, breakPolicy: 'staggered', formerOwed: [],
     paidToday: 0, dueToday: 0, theftToday: 0, stoppedToday: 0, attemptsToday: 0,
     servedByStaff: 0, stockedByStaff: 0, cleanedByStaff: 0, candidateDay: 0,
     protest:{active:false,day:0,promisedDay:0,ignoredDay:0,chantT:0,repT:0}, notices:[] };
@@ -16324,6 +16259,11 @@ function ensureStaffState() {
   if (!Array.isArray(st.formerOwed)) st.formerOwed = [];
   if (!st.protest||typeof st.protest!=='object') st.protest={active:false,day:0,promisedDay:0,ignoredDay:0,chantT:0,repT:0};
   if (!Array.isArray(st.notices)) st.notices=[];
+  if (!BREAK_POLICIES[st.breakPolicy]) st.breakPolicy = 'staggered';
+  st.roster.forEach((rec, i) => {
+    if (!BREAK_POLICIES[rec.breakPolicy]) rec.breakPolicy = st.breakPolicy;
+    if (rec.breakSlotMin === undefined) rec.breakSlotMin = (i % 4) * 45;
+  });
   for (const rec of st.roster) {
     rec.morale = clamp(rec.morale ?? 65, 0, 100);
     rec.training = clamp(rec.training || 0, 0, 5);
@@ -16343,6 +16283,56 @@ function ensureStaffState() {
 function staffShiftActive(rec, hour = hourOfDay()) {
   const sh = STAFF_SHIFTS[rec.shift] || STAFF_SHIFTS.full;
   return hour >= sh.start && hour < sh.end;
+}
+function staffBreakAt(rec) {
+  const sh = STAFF_SHIFTS[rec.shift] || STAFF_SHIFTS.full;
+  return sh.breakAt + (rec.breakSlotMin || 0) / 60;
+}
+function fmtHour(h) {
+  const hh = Math.floor(h), mm = Math.round((h - hh) * 60);
+  const ap = hh >= 12 ? 'PM' : 'AM';
+  return `${hh % 12 || 12}:${String(mm).padStart(2, '0')} ${ap}`;
+}
+function customersWaiting() {
+  return queue().length + (G.checkout ? 1 : 0);
+}
+function staffBreakCover(actor) {
+  // Cover = another working staff who can hold the floor. Cashier needs
+  // another cashier (till); other roles any working colleague counts.
+  return staffActors.some((a) => a !== actor && !a.leaving && a.state === 'working'
+    && (actor.rec.role !== 'cashier' || a.rec.role === 'cashier'));
+}
+function staffBreakDecision(actor, hour = hourOfDay()) {
+  const rec = actor.rec;
+  const due = hour >= staffBreakAt(rec) && rec.breakDay !== G.day && actor.state === 'working' && !actor.carry;
+  const waiting = customersWaiting();
+  const cover = staffBreakCover(actor);
+  const approved = rec.breakApprovedDay === G.day;
+  const someoneOnBreak = staffActors.some((a) => a !== actor && a.state === 'break');
+  let allowed = due, reason = due ? 'slot reached' : 'not due';
+  if (due && someoneOnBreak) { allowed = false; reason = 'staggered — colleague on break'; }
+  else if (due && rec.breakPolicy === 'player' && !approved) { allowed = false; reason = 'waiting your approval'; }
+  else if (due && waiting > 0 && !cover && !approved) { allowed = false; reason = `${waiting} customer(s) waiting, no cover`; }
+  return { due, allowed, reason, waiting, cover, approved, someoneOnBreak,
+    breakAt: +staffBreakAt(rec).toFixed(2), policy: rec.breakPolicy };
+}
+function setBreakPolicy(policy) {
+  const st = ensureStaffState();
+  if (!BREAK_POLICIES[policy]) return false;
+  st.breakPolicy = policy;
+  toast(`☕ Break policy for new hires: ${BREAK_POLICIES[policy].label} — ${BREAK_POLICIES[policy].blurb}. Staff already hired keep their agreed policy.`);
+  save(); if (panelMode === 'staff') renderPanel();
+  return policy;
+}
+function approveStaffBreak(id) {
+  const rec = ensureStaffState().roster.find((r) => r.id === id);
+  if (!rec) return false;
+  rec.breakApprovedDay = G.day; rec.breakPending = false;
+  toast(`☕ You approve ${rec.name} break — e fit start even if customers dey wait.`);
+  const a = staffActorOf(rec);
+  if (a) setBubble(a, 'Oga approve my break ☕', false, 2.4);
+  save(); if (panelMode === 'staff') renderPanel();
+  return true;
 }
 function staffActorOf(rec) { return staffActors.find((a) => a.rec === rec) || null; }
 function staffOnDuty(role = null) {
@@ -16415,6 +16405,7 @@ function staffStatusText(rec) {
   if (rec.refusedDay === G.day) return '🚫 refused shift — unpaid wages';
   if (!a) return staffShiftActive(rec) ? 'coming…' : 'off shift · home';
   if (a.state === 'break') return '☕ on break';
+  if (rec.breakPending && rec.breakDay !== G.day) return `☕ break due ${fmtHour(staffBreakAt(rec))} — ${rec.breakWaitReason || 'waiting cover/approval'}`;
   if (a.state === 'training') return '🎓 training';
   if (a.state === 'waiting') return '🚪 waiting — shop locked';
   if (a.state === 'arriving') return '🚶 coming to work';
@@ -16431,10 +16422,11 @@ function hireCandidate(id, role, shift) {
   const rec = { ...cand, role: STAFF_ROLES[role] ? role : cand.preferred,
     shift: STAFF_SHIFTS[shift] ? shift : 'full', morale: 65, training: 0, xp: 0,
     hiredDay: G.day, unpaid: 0, strikes: 0, workedHours: 0, breakDay: 0, refusedDay: 0,
+    breakPolicy: st.breakPolicy, breakSlotMin: (st.roster.length % 4) * 45,
     lastPaidDay: 0, stats: { served: 0, stocked: 0, cleaned: 0, stopped: 0, errors: 0 } };
   st.roster.push(rec);
   checkMilestones();
-  toast(`👥 ${rec.name} hired as ${STAFF_ROLES[rec.role].label} (${STAFF_SHIFTS[rec.shift].label}) · ${fmt(rec.wage)}/full day`, 'good');
+  toast(`👥 ${rec.name} hired as ${STAFF_ROLES[rec.role].label} (${STAFF_SHIFTS[rec.shift].label}) · ${fmt(rec.wage)}/full day · ☕ break agreed ${fmtHour(staffBreakAt(rec))} (${BREAK_POLICIES[rec.breakPolicy].label}, staggered)`, 'good');
   SFX.chime(); save(); updateHUD();
   if (panelMode === 'staff') renderPanel();
   return rec;
@@ -17458,15 +17450,27 @@ function updateStaff(dt) {
       continue;
     }
     if (actor.state === 'waiting') { actor.state = 'working'; actor.path = []; }
-    // Break: mid-shift, after current checkout/task pressure eases.
-    const sh = STAFF_SHIFTS[rec.shift] || STAFF_SHIFTS.full;
-    const breakDue = hour >= sh.breakAt && rec.breakDay !== G.day && actor.state === 'working'
-      && !(rec.role === 'cashier' && G.checkout) && !actor.carry;
-    if (breakDue) {
+    // Break: agreed slot + policy. Staggered one-at-a-time; never while
+    // customers wait unless cover on floor or player approved.
+    const bd = staffBreakDecision(actor, hour);
+    if (bd.due && !bd.allowed) {
+      if (!rec.breakPending) {
+        rec.breakPending = true;
+        setBubble(actor, rec.breakPolicy === 'player' ? 'Oga, break time? ☕' : 'Break due, customers first ☕', false, 2.6);
+        if (rec.breakPolicy === 'player')
+          toast(`☕ ${rec.name} break due ${fmtHour(staffBreakAt(rec))} — approve for 👥 Staff panel.`, 'bad');
+      }
+      rec.breakWaitReason = bd.reason;
+      if (hour >= staffBreakAt(rec) + 2 && rec.breakDelayDay !== G.day) {
+        rec.breakDelayDay = G.day; rec.morale = clamp(rec.morale - 3, 0, 100);
+        setBubble(actor, 'Break don delay well-well…', true, 2.6);
+      }
+    }
+    if (bd.allowed) {
       releaseStaffClaims(actor);
       actor.state = 'break';
       actor.timer = rec.shift === 'full' ? 40 : 26;
-      rec.breakDay = G.day;
+      rec.breakDay = G.day; rec.breakPending = false;
       staffGoTo(actor, staffBreakSpot(actor));
       setBubble(actor, 'Break time ☕', false, 2.4);
     }
@@ -17636,13 +17640,14 @@ function staffState() {
     roster: st.roster.map((r) => ({ id: r.id, name: r.name, role: r.role, shift: r.shift,
       wage: r.wage, speed: r.speed, accuracy: r.accuracy, morale: Math.round(r.morale),
       training: r.training, unpaid: r.unpaid, strikes: r.strikes, status: staffStatusText(r),
+      breakPolicy: r.breakPolicy, breakAt: +staffBreakAt(r).toFixed(2), breakPending: !!r.breakPending,
       stats: { ...r.stats } })),
     candidates: st.candidates.map((c) => ({ id: c.id, name: c.name, preferred: c.preferred,
       wage: c.wage, speed: c.speed, accuracy: c.accuracy, variant: c.variant })),
     actors: staffActors.map((a) => ({ name: a.rec.name, role: a.rec.role, state: a.state,
       task: a.taskLabel, model: a.modelName, x: +a.pos.x.toFixed(2), z: +a.pos.z.toFixed(2),
       carry: a.carry ? { ...a.carry } : null, trashCarry: a.trashCarry, leaving: !!a.leaving })),
-    autoPay: st.autoPay, wageDue: staffWageDueTotal(), paidToday: st.paidToday,
+    autoPay: st.autoPay, breakPolicy: st.breakPolicy, wageDue: staffWageDueTotal(), paidToday: st.paidToday,
     theftToday: st.theftToday, stoppedToday: st.stoppedToday, attemptsToday: st.attemptsToday,
     servedByStaff: st.servedByStaff, stockedByStaff: st.stockedByStaff, cleanedByStaff: st.cleanedByStaff,
     formerOwed: st.formerOwed.map((f) => ({ ...f })), protest: staffProtestState(),
@@ -17676,6 +17681,14 @@ function renderStaffPanel(body) {
   headBtns.append(payBtn, autoBtn);
   head.appendChild(headBtns);
   body.appendChild(head);
+  const bp = document.createElement('div'); bp.className = 'staff-former';
+  bp.innerHTML = `☕ <b>Break policy — agree before hiring:</b> ${BREAK_POLICIES[st.breakPolicy].label}<br>${BREAK_POLICIES[st.breakPolicy].blurb}. Breaks staggered one-at-a-time; no break while customers wait unless cover dey or you approve. New hires agree this policy + slot; current staff keep theirs.`;
+  const bpRow = document.createElement('div'); bpRow.className = 'staff-btns';
+  for (const [k, v] of Object.entries(BREAK_POLICIES)) {
+    const b = document.createElement('button'); b.className = 'staff-btn' + (k === st.breakPolicy ? ' pay' : '');
+    b.textContent = v.label; b.onclick = () => setBreakPolicy(k); bpRow.appendChild(b);
+  }
+  bp.appendChild(bpRow); body.appendChild(bp);
   const note = document.createElement('div'); note.className = 'psub staff-note';
   note.textContent = 'Your choice always: work alongside dem, or leave shop for their hands. Wages due at shift end — short pay = morale drop, strikes, refusal, quit. FIRE dey clear for each person, but e lock during protest/strike: pay/negotiate first.';
   body.appendChild(note);
@@ -17717,6 +17730,7 @@ function renderStaffPanel(body) {
           <div class="staff-name">${rec.name} <span class="staff-role">${STAFF_ROLES[rec.role].icon} ${STAFF_ROLES[rec.role].label}</span></div>
           <div class="staff-status">${staffStatusText(rec)}</div>
           <div class="staff-meta">💵 ${fmt(rec.wage)}/day · ${STAFF_SHIFTS[rec.shift].label}${rec.unpaid > 0 ? ` · <b class="staff-owed">owed ${fmt(rec.unpaid)}</b>` : ''}${rec.strikes ? ` · ⚠ strikes ${rec.strikes}` : ''}</div>
+          <div class="staff-meta">☕ break ${fmtHour(staffBreakAt(rec))} · ${BREAK_POLICIES[rec.breakPolicy]?.label || ''}${rec.breakPending && rec.breakDay !== G.day ? ` · <b class="staff-owed">due — ${rec.breakWaitReason || 'waiting'}</b>` : ''}</div>
           <div class="staff-meta">Speed ${staffStars(staffEff(rec, 'speed'))} · Accuracy ${staffStars(staffEff(rec, 'accuracy'))} · 🎓 ${rec.training}/5</div>
           <div class="staff-morale"><span>Morale ${Math.round(rec.morale)}</span><div class="staff-bar"><i class="${moraleCls}" style="width:${clamp(rec.morale, 0, 100)}%"></i></div></div>
         </div>`;
@@ -17734,6 +17748,7 @@ function renderStaffPanel(body) {
         b.textContent = label; b.disabled = disabled; b.onclick = fn; btns.appendChild(b); return b;
       };
       if (rec.unpaid > 0) mkBtn(`PAY ${fmt(rec.unpaid)}`, () => payStaffWages(rec), 'pay');
+      if (rec.breakPending && rec.breakDay !== G.day) mkBtn('☕ APPROVE BREAK', () => approveStaffBreak(rec.id), 'pay');
       mkBtn(rec.training >= 5 ? '🎓 MAX' : `🎓 TRAIN ${fmt(800 + rec.training * 400)}`,
         () => trainStaff(rec.id), '', rec.training >= 5);
       mkBtn('🎁 ₦300', () => bonusStaff(rec.id));
@@ -17770,6 +17785,7 @@ function renderStaffPanel(body) {
         <div class="staff-status">${cand.trait}</div>
         <div class="staff-meta">💵 asks ${fmt(cand.wage)}/full day · Speed ${staffStars(cand.speed)} · Accuracy ${staffStars(cand.accuracy)}</div>
         <div class="staff-meta">${STAFF_ROLES[cand.preferred].blurb}</div>
+        <div class="staff-meta">☕ Break agreement if hired: ${BREAK_POLICIES[st.breakPolicy].label} · slot ~${fmtHour((STAFF_SHIFTS.full.breakAt) + (st.roster.length % 4) * 0.75)} full shift (staggered, cover/approval if customers wait)</div>
       </div>`;
     const controls = document.createElement('div'); controls.className = 'staff-controls';
     const roleSel = document.createElement('select'); roleSel.className = 'staff-select';
@@ -18419,7 +18435,8 @@ window.__game = {
   staffUniformInfo:()=>staffActors.map(a=>({name:a.rec.name,role:a.rec.role,model:a.modelName,staffModel:a.staffModel,
     outfit:a.outfit,uniformMeshes:(()=>{let n=0;a.uniform?.traverse(o=>{if(o.isMesh)n++;});return n;})()})),
   payStaffWages: (id) => { const r = ensureStaffState().roster.find((x) => x.id === id); return r ? payStaffWages(r) : 0; },
-  payAllWages, refreshCandidates, staffOnDuty,
+  payAllWages, refreshCandidates, staffOnDuty, setBreakPolicy, approveStaffBreak,
+  staffBreakDecision: (id) => { const r = ensureStaffState().roster.find((x) => x.id === id); const a = r && staffActorOf(r); return a ? staffBreakDecision(a) : null; },
   forceTheftNext: () => { const c = G.customers.find((x) => x.state !== 'gone' && x.state !== 'leaving'); if (c) c.forceTheft = true; return !!c; },
   setStaffBreakDue: () => { for (const r of ensureStaffState().roster) r.breakDay = 0; return true; },
   staffActors: () => staffActors, setQaFreeze: (on) => { G.qaFreeze = !!on; return G.qaFreeze; }, staffProtestState, checkStaffProtest, toggleTrustedKey, staffTrust, trustedStaffOpen, generatePowerProfile, payPartWages, negotiateWages, promiseWages, ignoreProtest, forceStaffAbsence, callInBackup,
