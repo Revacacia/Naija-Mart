@@ -501,11 +501,15 @@ function renderGoalsPanel(body) {
 const FURNITURE = {
   checkout:{ name: 'Checkout terminal', icon: '🧾', cost: 8000, w: 3.9, d: 1.3, blurb: 'FIRST BUY — counter, laptop, POS & conveyor' },
   shelf:   { name: 'Shelf unit', icon: '🗄', cost: 5000,  w: 3.7, d: 1.0, blurb: '3 rows x 10 — mix noodles/garri/rice/sausage' },
-  fridge:  { name: 'Fridge',     icon: '🧊', cost: 9000, w: 3.5, d: 1.05, blurb: '3 rows x 10 — milk tin & apple drink' },
+  fridge:  { name: 'Display fridge', icon: '🧊', cost: 9000, w: 3.5, d: 1.05, cat: 'fridge', rows: 3, blurb: 'Wide glass display · 3 rows x 10 — milk tin & apple drink' },
+  fridgeSlim: { name: 'Slim fridge', icon: '🧊', cost: 5500, w: 1.05, d: 0.95, cat: 'fridge', rows: 2, blurb: 'Slim single fridge, small space · 2 rows x 10 — milk & apple drink' },
+  chestFreezer: { name: 'Chest freezer', icon: '❄️', cost: 7500, w: 1.7, d: 0.95, cat: 'fridge', rows: 3, blurb: 'Chest freezer, deep cold storage · 3 rows x 10 — milk & apple drink' },
   produce: { name: 'Produce crate', icon: '🍊', cost: 4000, w: 2.9, d: 1.45, blurb: '3 rows x 10 — plantain chips & bread' },
   storage: { name: 'Storage rack', icon: '🗄️', cost: 6000, w: 3.2, d: 1.0, blurb: 'Store up to 6 delivery boxes — carry box here, E to store/take' },
 };
 const crateName = (type) => type === 'generator' ? 'Generator' : (FURNITURE[type]?.name || type);
+const furnitureCat = (type) => FURNITURE[type]?.cat || type;
+const isColdType = (type) => furnitureCat(type) === 'fridge';
 const ASSETS = {
   expansion:{name:'Expand store (back room)',icon:'🏗️',cost:60000,blurb:'Unlock at 7 milestone points: back sales/storage room, +12% demand, staff cap 10, +2 customers at once'},
   superstore:{name:'Superstore wing',icon:'🏬',cost:130000,blurb:'Unlock after expansion + 12 points: full-width back floor, +15% demand, staff cap 12, +3 more customers'},
@@ -3066,7 +3070,7 @@ function buildShopHouseDoor() {
   // Real side door in the shop west wall. Outside is the alley, then
   // pavement/street. It is an escape route from a locked shop, never a
   // teleport into the house.
-  shopHouseDoor = panelledDoor(scene, SHOP_HOUSE_DOOR.x, SHOP_HOUSE_DOOR.z, Math.PI / 2, 1.08, '🚪 SIDE EXIT', 0x14532d);
+  shopHouseDoor = panelledDoor(scene, SHOP_HOUSE_DOOR.x, SHOP_HOUSE_DOOR.z, Math.PI / 2, 1.08, '', 0x14532d); // no giant door board: small wall plaque instead (buildWalkRoute)
   shopHouseDoor.open = !!G.doors.shopSide;
   shopHouseDoor.openAngle = 1.72;
   shopHouseDoor.angle = shopHouseDoor.target = shopHouseDoor.open ? shopHouseDoor.openAngle : 0;
@@ -3128,7 +3132,29 @@ function buildWalkRoute() {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), MAT(color, { roughness: rough }));
     m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; scene.add(m); return m;
   };
-  const sign = (text, sub, x, y, z, ry, w = 2.5) => {
+  // Clean SMALL wall plaques only (Shem 2026-12-28): no giant SIDE EXIT /
+  // GENERATOR boards. Flat on the wall, one line, readable up close.
+  window.__directionPlaques = [];
+  const plaque = (text, x, y, z, ry, w = 0.66) => {
+    const h = w * 0.34;
+    const m = signPlane(w, h, (c, cw, ch) => {
+      c.fillStyle = '#0b3d24'; c.fillRect(0, 0, cw, ch);
+      c.strokeStyle = 'rgba(250,204,21,.85)'; c.lineWidth = 5; c.strokeRect(4, 4, cw - 8, ch - 8);
+      c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      let fs = 64; c.font = `900 ${fs}px sans-serif`;
+      while (c.measureText(text).width > cw - 36 && fs > 24) { fs -= 4; c.font = `900 ${fs}px sans-serif`; }
+      c.fillText(text, cw / 2, ch / 2 + 2);
+    });
+    // thin backing so it reads as a mounted plaque, not a floating plane
+    const back = new THREE.Mesh(new THREE.BoxGeometry(w + 0.03, h + 0.03, 0.025),
+      new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.6 }));
+    back.position.z = -0.014;
+    const g = new THREE.Group(); g.add(back, m);
+    g.position.set(x, y, z); g.rotation.y = ry; scene.add(g);
+    window.__directionPlaques.push({ text, w, h: +h.toFixed(3), x, y, z });
+    return g;
+  };
+  const sign = (text, sub, x, y, z, ry, w = 2.5) => { // neighbour shopfront labels only
     const m = signPlane(w, w * 0.42, (c, cw, ch) => {
       c.fillStyle = '#0b3d24'; c.fillRect(0, 0, cw, ch);
       c.strokeStyle = '#facc15'; c.lineWidth = 12; c.strokeRect(8, 8, cw - 16, ch - 16);
@@ -3160,27 +3186,20 @@ function buildWalkRoute() {
   box(0.22, 2.25, 16.5, 0x9a6a4a, -13.95, 1.12, 0.2); // alley west wall
   box(0.3, 0.18, 16.5, 0x6b4423, -13.95, 2.32, 0.2, { cast:false });
   addCollider(-14.15, -8.1, -13.75, 8.5);
-  sign('SIDE EXIT', 'alley → pavement', -12.45, 2.75, 8.65, 0, 2.3);
-  // Generator corner (Shem: side-alley gen is right but he could not
-  // find it): painted pad on the alley west side, signs from the shop
-  // side door and the alley mouth, arrows on the paving, wall lamp so
-  // it reads at night. Walking lane stays clear on the east side.
-  plane(1.7, 2.5, 0x374151, -12.95, 1.6, 0.045);
-  for(const [w,d,x,z] of [[1.7,0.1,-12.95,0.4],[1.7,0.1,-12.95,2.8],[0.1,2.5,-13.75,1.6],[0.1,2.5,-12.15,1.6]])
-    box(w,0.02,d,0xfacc15,x,0.06,z,{cast:false});
-  sign('⚡ GENERATOR', 'gen corner · side alley', -13.8, 2.0, 1.6, Math.PI/2, 2.2);
-  sign('⚡ GEN →', 'side door · alley', -11.05, 2.35, 4.35, Math.PI/2, 1.7);
-  sign('⚡ GENERATOR', 'this alley · west wall', -12.45, 2.15, 8.6, Math.PI, 2.2);
-  for(const z of [7.6,6.4,5.2,4.0,2.9]){
-    const ar=box(0.34,0.02,0.12,0xfacc15,-11.75,0.055,z,{cast:false}); ar.rotation.y=0.6;
-    const ar2=box(0.34,0.02,0.12,0xfacc15,-11.75,0.055,z,{cast:false}); ar2.rotation.y=-0.6;
-  }
+  // Small plaques: inside shop beside side door (arrow north to door),
+  // outside in alley beside door, alley-mouth gen direction on west wall.
+  plaque('SIDE EXIT →', -10.87, 1.92, 6.85, Math.PI / 2, 0.72);
+  plaque('SIDE EXIT →', -11.43, 1.92, 4.5, -Math.PI / 2, 0.72);
+  plaque('⚡ GEN →', -13.82, 1.85, 7.9, Math.PI / 2, 0.62);
+  // Generator corner: realistic hero GLB gen on clean alley paving.
+  // No painted pad / yellow border / arrow clutter (Shem 2026-12-28) —
+  // small wall plaque + wall lamp only. Walking lane clear east side.
+  plaque('⚡ GENERATOR', -13.82, 1.78, 1.6, Math.PI / 2, 0.78); // small, flat on alley west wall over gen pad
   box(0.08,0.08,0.5,0x374151,-13.8,2.85,1.6,{cast:false});
   const alleyHead=box(0.4,0.1,0.4,0xfff6dd,-13.55,2.8,1.6,{cast:false,emissive:0xffd9a0,emissiveIntensity:0.12});
   alleyHead.material=alleyHead.material.clone();
   streetLampHeads.push({x:-13.55,z:1.6,mat:alleyHead.material});
-  box(0.09, 2.75, 0.09, 0x374151, -13.35, 1.37, 8.65); box(0.09, 2.75, 0.09, 0x374151, -11.55, 1.37, 8.65);
-  for (const [x, z, c] of [[-13.35, 2.2, 0x0b6e3c], [-13.35, 1.35, 0x374151], [-13.35, -3.8, 0x92400e]]) {
+  for (const [x, z, c] of [[-13.35, -4.7, 0x0b6e3c], [-13.35, -5.6, 0x374151], [-13.35, -3.8, 0x92400e]]) { // bins clear of gen corner (were overlapping gen/pad)
     const bin = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.3, 0.82, 14), MAT(c, { roughness:0.65 }));
     bin.position.set(x, 0.41, z); bin.castShadow = !LOW_END; scene.add(bin);
     box(0.72, 0.07, 0.72, 0x1f2937, x, 0.86, z, { cast:false });
@@ -3216,9 +3235,10 @@ function buildWalkRoute() {
   compoundGateDoor.angle = compoundGateDoor.target = compoundGateDoor.open ? compoundGateDoor.openAngle : 0;
   compoundGateDoor.hinge.rotation.y = compoundGateDoor.angle;
   compoundGateDoor.collider.disabled = compoundGateDoor.open;
-  sign('MY HOUSE', 'compound gate', COMPOUND_GATE.x, 2.85, hz(-5.82), 0, 2.7);
-  sign('NAIJA MART →', 'Church · Market · School', hx(-21.0), 2.45, hz(-1.4), Math.PI / 2, 2.6);
-  sign('← HOUSE GATE', 'Motor Park · Market · Church', -14.5, 2.45, 10.2, -Math.PI / 2, 2.6);
+  // Direction = small wall plaques on fence/alley wall, no giant boards.
+  plaque('MY HOUSE', hx(-22.4), 1.32, hz(-5.74), 0, 0.72);
+  plaque('NAIJA MART →', hx(-20.1), 1.32, hz(-5.74), 0, 0.88);
+  plaque('HOUSE GATE →', -13.82, 1.42, 7.9, Math.PI / 2, 0.88);
   // Neighbour houses / kiosk along route (visual depth, solid colliders).
   const neighbour = (x, z, w, d, h, color, roof, label) => {
     box(w, h, d, color, x, h / 2, z);
@@ -6821,7 +6841,7 @@ function updateTraffic(dt) {
 let instSeq = 0;
 const checkoutInst = () => G.furniture.find((f) => f.type === 'checkout') || null;
 const ROW_CAP = 10; // Shem: a row contains 10 items, row by row
-const rowCountFor = (type) => (type === 'checkout' || type === 'storage' ? 0 : 3);
+const rowCountFor = (type) => (type === 'checkout' || type === 'storage' ? 0 : (FURNITURE[type]?.rows ?? 3));
 const makeRows = (type) => Array.from({ length: rowCountFor(type) }, () => ({ product: null, qty: 0 }));
 function instStock(inst) { return (inst.rows || []).reduce((a, r) => a + r.qty, 0); }
 function instProducts(inst) { return [...new Set((inst.rows || []).filter((r) => r.product && r.qty > 0).map((r) => r.product))]; }
@@ -7235,6 +7255,38 @@ function buildFurnitureMesh(type) {
     for (let i = 0; i < 9; i++) // compressor vent grille under the doors
       box(0.3, 0.025, 0.02, 0x475569, -1.28 + i * 0.32, 0.1, 0.49, { parent: g, cast: false });
     box(0.05, 1.85, 0.05, 0x94a3b8, 0, 1.18, 0.52, { parent: g, cast: false }); // centre door seal
+  } else if (type === 'fridgeSlim' || type === 'chestFreezer') {
+    // Real GLB variants (Mint CC0): slim single fridge + chest freezer.
+    // Closed door/lid, so stock lives inside; label + price tags show it.
+    const key = type === 'fridgeSlim' ? 'fridge-slim' : 'chest-freezer';
+    const def = FURNITURE[type];
+    if (modelCache[key]) {
+      const model = modelCache[key].scene.clone(true);
+      const bb = new THREE.Box3().setFromObject(model);
+      const size = bb.getSize(new THREE.Vector3());
+      const sc = Math.min(def.w / Math.max(size.x, 0.001), def.d / Math.max(size.z, 0.001));
+      model.scale.setScalar(sc);
+      const bb2 = new THREE.Box3().setFromObject(model);
+      const c2 = bb2.getCenter(new THREE.Vector3());
+      model.position.set(-c2.x, -bb2.min.y, -c2.z);
+      model.traverse((o) => { if (o.isMesh) { o.castShadow = !LOW_END; o.receiveShadow = true; } });
+      g.add(model);
+      g.userData.realModel = key;
+      g.userData.modelSize = [+(size.x * sc).toFixed(2), +(size.y * sc).toFixed(2), +(size.z * sc).toFixed(2)];
+    } else if (type === 'fridgeSlim') {
+      // fallback until GLB streams: slim cabinet, door split, handle
+      box(0.95, 1.9, 0.85, 0xe5eaf0, 0, 0.95, 0, { parent: g, roughness: 0.35, metalness: 0.25 });
+      box(0.86, 0.62, 0.04, 0xf1f5f9, 0, 1.55, 0.44, { parent: g, cast: false });
+      box(0.86, 1.08, 0.04, 0xf1f5f9, 0, 0.68, 0.44, { parent: g, cast: false });
+      box(0.05, 0.55, 0.05, 0x6b7280, 0.36, 1.05, 0.48, { parent: g, cast: false });
+    } else {
+      box(1.6, 0.82, 0.88, 0xe5eaf0, 0, 0.41, 0, { parent: g, roughness: 0.35, metalness: 0.25 });
+      box(1.64, 0.1, 0.92, 0xf1f5f9, 0, 0.87, 0, { parent: g, cast: false });
+      box(0.5, 0.05, 0.06, 0x6b7280, 0, 0.8, 0.48, { parent: g, cast: false });
+    }
+    const rowsN = def.rows || 3;
+    for (let r2 = 0; r2 < rowsN; r2++)
+      priceTags.push({ x: def.w / 2 - 0.32, y: type === 'fridgeSlim' ? 0.55 + r2 * 0.62 : 0.32 + r2 * 0.24, z: def.d / 2 + 0.03 });
   } else if (type === 'produce') {
     // wooden crate table with slanted display (reference produce crates)
     box(2.7, 0.75, 1.25, 0xb07a45, 0, 0.38, 0, { parent: g });
@@ -7378,6 +7430,8 @@ function buildFurnitureMesh(type) {
 // and another product can use that row. Same system for fridge + crate.
 function rowLayout(inst, rowIdx) {
   if (inst.type === 'fridge') return { y: 0.45 + rowIdx * 0.55, z: 0.22, x0: -1.4, step: 2.8 / 9, maxW: 0.29, maxH: 0.46, maxD: 0.42 };
+  if (inst.type === 'fridgeSlim') return { y: 0.4 + rowIdx * 0.62, z: 0, x0: -0.36, step: 0.72 / 9, maxW: 0.075, maxH: 0.4, maxD: 0.5 };
+  if (inst.type === 'chestFreezer') return { y: 0.25 + rowIdx * 0.22, z: 0, x0: -0.68, step: 1.36 / 9, maxW: 0.14, maxH: 0.2, maxD: 0.6 };
   if (inst.type === 'produce') return { y: 1.17 - rowIdx * 0.09, z: -0.36 + rowIdx * 0.36, x0: -1.17, step: 2.34 / 9, maxW: 0.24, maxH: 0.34, maxD: 0.3 };
   return { y: 0.34 + rowIdx * 0.56, z: 0.08, x0: -1.575, step: 3.15 / 9, maxW: 0.33, maxH: 0.48, maxD: 0.62 };
 }
@@ -7404,6 +7458,7 @@ function refreshInstVisual(inst) {
       holder.position.set(col?0.78:-0.78,.33+lvl*.78,0);inst.group.add(holder);inst.items.push(holder);
     });drawInstLabel(inst);return;
   }
+  if (inst.type === 'fridgeSlim' || inst.type === 'chestFreezer') { drawInstLabel(inst); return; } // stock inside closed unit
   (inst.rows || []).forEach((row, rowIdx) => {
     if (!row.product || row.qty <= 0) return;
     const p = byId[row.product], lay = rowLayout(inst, rowIdx);
@@ -7440,7 +7495,7 @@ function drawInstLabel(inst) {
   const rows = inst.rows || [];
   if (!rows.some((r) => r.product)) {
     c.fillStyle = '#facc15'; c.font = '900 44px sans-serif'; c.textAlign = 'center';
-    c.fillText(FURNITURE[inst.type].name.toUpperCase() + ' — 3 ROWS x 10 EMPTY', w / 2, h / 2);
+    c.fillText(FURNITURE[inst.type].name.toUpperCase() + ` — ${rows.length} ROWS x 10 EMPTY`, w / 2, h / 2);
   } else {
     const colW = w / rows.length;
     rows.forEach((row, i) => {
@@ -7500,7 +7555,7 @@ function addToInst(inst, productId, qty) {
 }
 function canStockInst(inst, productId) {
   const p = byId[productId];
-  if (!inst || inst.type !== p.cat) return false;
+  if (!inst || furnitureCat(inst.type) !== p.cat) return false;
   if (p.lic && licenceStatus(p.lic) !== 'active') return false; // locked/grace/expired: no new shelving
   return inst.rows.some((r) => !r.product || (r.product === productId && r.qty < ROW_CAP));
 }
@@ -7541,14 +7596,16 @@ function placeFurniture(type, x, z, rot = 0, saved = null) {
   };
   if (type !== 'checkout') {
     const { cv, tex } = canvasTex(1024, 112, () => {});
-    const label = new THREE.Mesh(new THREE.PlaneGeometry(type === 'produce' ? 2.2 : 3.2, 0.36),
+    const labelW = type === 'produce' ? 2.2 : type === 'fridgeSlim' ? 1.05 : type === 'chestFreezer' ? 1.6 : 3.2;
+    const label = new THREE.Mesh(new THREE.PlaneGeometry(labelW, 0.36),
       new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }));
-    label.position.set(0, type === 'fridge' ? 2.78 : type === 'storage' ? 2.62 : type === 'produce' ? 1.86 : 2.3, type === 'produce' ? 0.2 : 0.3);
+    label.position.set(0, type === 'fridge' ? 2.78 : type === 'fridgeSlim' ? 2.12 : type === 'chestFreezer' ? 1.18 : type === 'storage' ? 2.62 : type === 'produce' ? 1.86 : 2.3,
+      type === 'produce' ? 0.2 : type === 'fridgeSlim' || type === 'chestFreezer' ? 0.52 : 0.3);
     group.add(label);
     inst.label = { cv, tex };
     for (const t of priceTags) {
       const tagCv = canvasTex(512, 96, () => {});
-      const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.17),
+      const tag = new THREE.Mesh(new THREE.PlaneGeometry(type === 'fridgeSlim' || type === 'chestFreezer' ? 0.58 : 0.86, 0.17),
         new THREE.MeshStandardMaterial({ map: tagCv.tex, roughness: 0.6 }));
       tag.position.set(t.x ?? 0.9, t.y, t.z);
       group.add(tag);
@@ -7732,7 +7789,10 @@ function buildOutsideStock() {
   s.position.set(STOCK_AREA.x, 2.72, 8.36); scene.add(s); // on storefront, facing street
   // generator model (hidden until delivered crate is placed by player)
   const gen = new THREE.Group(); gen.position.set(G.genPos?.x ?? 0, genGroundY(G.genPos?.z ?? 0), G.genPos?.z ?? 0); gen.rotation.y = G.genPos?.rot || 0; scene.add(gen);
-  buildGeneratorModel(gen); // realistic detailed gen (Shem), not a box
+  const procedural = new THREE.Group(); procedural.name = 'gen-procedural'; gen.add(procedural);
+  gen.userData.procedural = procedural;
+  buildGeneratorModel(procedural); // fallback until hero GLB streams in
+  gen.userData.exhaust = procedural.userData.exhaust;
   // fuel gauge on the gen (redrawn as fuel changes)
   const gauge = canvasTex(384, 128, () => {});
   const gaugeMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.28),
@@ -7842,6 +7902,42 @@ function buildGeneratorModel(gen) {
   box(0.2, 0.26, 0.1, 0x111827, -0.3, 0.52, -0.31, { parent: gen, mat: black });
   tube(-0.18, 0.58, -0.2, -0.05, 0.66, -0.05, 0.01);
   gen.traverse((o) => { if (o.isMesh) o.receiveShadow = true; });
+}
+// Realistic hero generator GLB (Poly Haven portable_generator, CC0) as
+// THE player gen (Shem 2026-12-28). Streams deferred; procedural model
+// is only the fallback until it lands, then it is removed.
+function attachHeroGenerator() {
+  const gen = window.__genGroup;
+  if (!gen || gen.userData.heroGen || !modelCache['hero-generator']) return false;
+  const obj = modelCache['hero-generator'].scene.clone(true);
+  const bb = new THREE.Box3().setFromObject(obj);
+  const size = bb.getSize(new THREE.Vector3());
+  const s = 1.28 / Math.max(size.x, size.z, 0.001); // real portable-gen footprint
+  obj.scale.setScalar(s);
+  const bb2 = new THREE.Box3().setFromObject(obj);
+  const c = bb2.getCenter(new THREE.Vector3());
+  const wrap = new THREE.Group(); wrap.name = 'gen-hero-glb';
+  obj.position.set(-c.x, -bb2.min.y, -c.z);
+  wrap.add(obj);
+  let tris = 0;
+  wrap.traverse((o) => { if (o.isMesh) {
+    o.castShadow = !LOW_END; o.receiveShadow = true;
+    const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
+  } });
+  if (gen.userData.procedural) { gen.remove(gen.userData.procedural); gen.userData.procedural = null; }
+  gen.add(wrap);
+  gen.userData.heroGen = true;
+  gen.userData.heroSize = [+(size.x * s).toFixed(2), +(size.y * s).toFixed(2), +(size.z * s).toFixed(2)];
+  gen.userData.heroTris = Math.round(tris);
+  gen.userData.exhaust = new THREE.Vector3(-0.52, gen.userData.heroSize[1] * 0.85, -0.28);
+  // fuel gauge sits small on the front face of the real unit
+  const gaugeMesh = gen.children.find((o) => o.isMesh && o.material?.map === gen.userData.gauge?.tex);
+  if (gaugeMesh) {
+    gaugeMesh.position.set(0.16, gen.userData.heroSize[1] * 0.62, gen.userData.heroSize[2] / 2 + 0.012);
+    gaugeMesh.scale.setScalar(0.5);
+  }
+  syncGeneratorVisual();
+  return true;
 }
 function updateGeneratorFx(dt) {
   const gen = window.__genGroup;
@@ -8063,24 +8159,30 @@ function spawnTrash(x, z, type) {
   type = type || pickTrashType();
   if (type === 'water' && x === undefined) {
     // spills happen by the fridge/freezer, not anywhere
-    const fr = G.furniture.find((f) => f.type === 'fridge');
+    const fr = G.furniture.find((f) => isColdType(f.type));
     if (!fr) type = 'dust';
     else { const fp = localToWorld(fr, (Math.random() - 0.5) * 1.6, 1.15 + Math.random() * 0.5); x = fp.x; z = fp.z; }
   }
   if (type === 'fingerprints' && x === undefined) {
-    const fr = G.furniture.find((f) => f.type === 'fridge');
+    const fr = G.furniture.find((f) => isColdType(f.type));
     if (!fr) type = 'nylon';
     else { const fp = localToWorld(fr, (Math.random() - 0.5) * 0.8, 0.62); x = fp.x; z = fp.z; }
   }
   if (x === undefined) {
-    const c = G.customers[Math.floor(Math.random() * G.customers.length)];
-    x = c ? c.pos.x + (Math.random() - 0.5) : (Math.random() - 0.5) * 14;
-    z = c ? c.pos.z + (Math.random() - 0.5) : -4 + Math.random() * 10;
-    x = clamp(x, -10.4, 10.4); z = clamp(z, -7.4, 7.6);
+    // Dirt must land where a person can reach it: resample out of
+    // furniture footprints, else the cleaner locks onto unreachable
+    // dirt and the shop stays dirty for days (Shem report).
+    for (let tries = 0; tries < 8; tries++) {
+      const c = G.customers[Math.floor(Math.random() * G.customers.length)];
+      x = c ? c.pos.x + (Math.random() - 0.5) : (Math.random() - 0.5) * 14;
+      z = c ? c.pos.z + (Math.random() - 0.5) : -4 + Math.random() * 10;
+      x = clamp(x, -10.4, 10.4); z = clamp(z, -7.4, 7.6);
+      if (typeof pointInFurniture !== 'function' || !pointInFurniture(x, z, 0.42)) break;
+    }
   }
   const mesh = makeTrashMesh(type);
   mesh.position.set(x, type === 'fingerprints' ? 0 : 0.02, z);
-  if (type === 'fingerprints') { const fr = G.furniture.find((f) => f.type === 'fridge'); mesh.rotation.y = fr ? (fr.rot || 0) : 0; }
+  if (type === 'fingerprints') { const fr = G.furniture.find((f) => isColdType(f.type)); mesh.rotation.y = fr ? (fr.rot || 0) : 0; }
   else mesh.rotation.y = Math.random() * Math.PI * 2;
   scene.add(mesh);
   const t = { x, z, type, mesh, tapsLeft: (DIRT_CLEAN[type] || {}).taps || 1 };
@@ -8154,6 +8256,23 @@ function updateTrash(dt) {
       if (o.name === 'water-surface' && o.material) o.material.opacity = 0.92 + Math.sin(wt * 2.2 + t.x) * 0.08;
       if (o.name === 'water-drop' && o.material) o.material.opacity = 0.62 + Math.sin(wt * 3.1 + o.position.x * 9) * 0.18;
     });
+  }
+  // Visible reason, once a day: dirt piling up is a choice with a cause
+  // (cleaner off shift / on break / protesting / absent / none hired),
+  // never silent slacking the player cannot read.
+  if (G.open && G.trash.length >= 5 && G.dirtyReasonDay !== G.day) {
+    const cleanerRec = ensureStaffState().roster.find((r) => r.role === 'cleaner');
+    const cleanerActor = cleanerRec ? staffActorOf(cleanerRec) : null;
+    const working = cleanerActor && cleanerActor.state === 'working' && !cleanerActor.leaving;
+    if (!working) {
+      G.dirtyReasonDay = G.day;
+      const why = !cleanerRec ? 'you never hire cleaner — na you go clean am, or hire for 👥 Staff'
+        : cleanerRec.absentDay === G.day ? `${cleanerRec.name} absent today (${cleanerRec.absentReason || 'no show'})`
+        : G.staff?.protest?.active && cleanerRec.unpaid > 0 ? `${cleanerRec.name} dey protest — no pay, no work`
+        : cleanerActor?.state === 'break' ? `${cleanerRec.name} dey on break ☕ — e go resume soon`
+        : `${cleanerRec.name} shift don finish / never start (${STAFF_SHIFTS[cleanerRec.shift]?.label || ''}) — hire evening/full cleaner or clean am yourself`;
+      toast(`🗑 Shop ${cleanliness()}% clean (${G.trash.length} dirt) — ${why}. Customers dey reduce while e dirty.`, 'bad');
+    }
   }
   if (!G.open || (G.atHome && !staffOnDuty('cleaner')) || !G.customers.length) return;
   G.trashT -= dt * Math.max(1, G.customers.length / 2.5);
@@ -8786,6 +8905,8 @@ async function loadModels() {
     ['truck-box', 'models/truck-box.glb'],
     ['van-mini', 'models/van-mini.glb'],
     ['fridge', 'models/fridge-display.glb'],
+    ['fridge-slim', 'models/hero/fridge-slim-real.glb'],
+    ['chest-freezer', 'models/hero/chest-freezer-real.glb'],
     // Photoreal hero props (Poly Haven CC0, scripts/fetch-assets.mjs,
     // assets-manifest.json). Deferred + optional: procedural game never
     // waits on them, they stream in and dress the store/street.
@@ -8794,15 +8915,16 @@ async function loadModels() {
     ['hero-jacaranda', 'models/hero/jacaranda-real.glb'],
     ['hero-shutter', 'models/hero/shutter-real.glb'],
     ['hero-street-lamp', 'models/hero/street-lamp-real.glb'],
+    ['hero-generator', 'models/hero/generator-real.glb'], // player gen, realistic GLB
     ['shoe-sneaker', 'models/hero/shoe-sneaker-real.glb'],
     ['shoe-oxford', 'models/hero/shoe-oxford-real.glb'],
     ['shoe-slipper', 'models/hero/shoe-slipper-real.glb'],
     ['shoe-boot', 'models/hero/shoe-boot-real.glb'],
   ]; // Rocketbox humans MIT; hands/cars/truck/van CC0 (LICENSE-*.txt)
-  const OPTIONAL = new Set(['fridge', 'truck-box', 'van-mini', 'danfo-classic',
+  const OPTIONAL = new Set(['fridge', 'fridge-slim', 'chest-freezer', 'truck-box', 'van-mini', 'danfo-classic',
     'hero-checkout-desk', 'hero-cash-register',
     'hero-jacaranda', 'hero-shutter',
-    'hero-street-lamp',
+    'hero-street-lamp', 'hero-generator',
     'shoe-sneaker', 'shoe-oxford', 'shoe-slipper', 'shoe-boot']);
   let loadedCount = 0;
   const total = essential.length; // progress = playable load, deferred streams behind
@@ -8819,10 +8941,11 @@ async function loadModels() {
     if (k.startsWith('car-')) attachTrafficModels();
     if (k === 'truck-box' || k === 'van-mini') attachVehicleModels();
     if (k.startsWith('prod-')) { for (const f of G.furniture) if (instStock(f) > 0) refreshInstVisual(f); refreshCompetitorProducts(); }
-    if (k === 'fridge') refreshFridgeVisuals();
+    if (k === 'fridge' || k === 'fridge-slim' || k === 'chest-freezer') refreshFridgeVisuals();
     if (k.startsWith('human-')) { spawnCityWorkers(); if (typeof danfo !== 'undefined' && danfo.group) ensureDanfoPeople(); }
     if (k === 'danfo-classic' && typeof danfo !== 'undefined' && danfo.attachModel) danfo.attachModel(modelCache[k].scene);
-    if (k.startsWith('hero-')) placeHeroAsset(k);
+    if (k === 'hero-generator') attachHeroGenerator();
+    else if (k.startsWith('hero-')) placeHeroAsset(k);
     if (k.startsWith('shoe-') && typeof attachFpShoes === 'function') attachFpShoes();
   };
   // batches of 2-3: never decode everything in one frame burst
@@ -8849,16 +8972,19 @@ async function loadModels() {
   setTimeout(() => stream().catch(() => {}), TOUCH_EARLY ? 3000 : 800);
 }
 function refreshFridgeVisuals() {
-  if (!modelCache.fridge) return;
-  for (const inst of G.furniture.filter((f) => f.type === 'fridge')) {
-    const { group } = buildFurnitureMesh('fridge');
+  for (const inst of G.furniture.filter((f) => isColdType(f.type))) {
+    if (inst.type === 'fridge' && !modelCache.fridge) continue;
+    if (inst.type === 'fridgeSlim' && !modelCache['fridge-slim']) continue;
+    if (inst.type === 'chestFreezer' && !modelCache['chest-freezer']) continue;
+    if (inst.group.userData.realModel) continue;
+    const { group } = buildFurnitureMesh(inst.type);
     group.position.copy(inst.group.position); group.rotation.copy(inst.group.rotation);
     group.userData.furnitureId = inst.id;
     const labelMesh = inst.group.children.find((o) => o.material?.map === inst.label?.tex);
     const tagMeshes = inst.group.children.filter((o) => inst.tagMeshes?.some((t) => t.tex === o.material?.map));
     scene.remove(inst.group); inst.group = group; scene.add(group);
     if (labelMesh) group.add(labelMesh);
-    tagMeshes.forEach((t, i) => { t.position.set(1.18, .41 + i * .55, .505); group.add(t); });
+    tagMeshes.forEach((t) => { group.add(t); }); // keep local tag spots per variant
     inst.items = []; refreshInstVisual(inst);
   }
 }
@@ -11005,7 +11131,7 @@ function updateAudio(dt) {
   // Rain on the roof: quieter + duller indoors/in the Danfo, full outside.
   if (audioLoops.rain?.f) audioLoops.rain.f.frequency.setTargetAtTime(underRoof ? 620 : 1400, t, 0.25);
   set(audioLoops.rain, ensureLifeState().weather==='rain' ? (underRoof?0.013:0.045) : 0);
-  const fridgeOn = inside && G.furniture.some((f) => f.type === 'fridge') && (!G.powerOut || G.genOn);
+  const fridgeOn = inside && G.furniture.some((f) => isColdType(f.type)) && (!G.powerOut || G.genOn);
   set(audioLoops.fridge, fridgeOn ? 0.013 : 0);
   const genD = G.genOn && G.genPos ? spatial(G.genPos.x, G.genPos.z) : null;
   set(audioLoops.gen, genD ? 0.085 * genD.gain : 0, 0.2);
@@ -11864,7 +11990,7 @@ function findInstFor(productId) {
       ['toShelf','browsing'].includes(c.state)).length;
     insts.sort((a,b) => load(a) - load(b));
   }
-  return insts[0] || G.furniture.find((f) => f.type === byId[productId].cat) || null;
+  return insts[0] || G.furniture.find((f) => furnitureCat(f.type) === byId[productId].cat) || null;
 }
 // Customers pathfind (A* on a 0.5m grid) because furniture can now be
 // placed anywhere/anyhow — fixed aisle lanes no longer exist.
@@ -12707,11 +12833,16 @@ function proximityInteractTarget() {
       const where = rowNo >= 0 ? `row ${rowNo + 1}` : `free row ${freeNo + 1}`;
       return { kind: 'stock', inst: near, obj: near.group, prompt: `<b>E</b> Stock ${p.name} x${G.carryQty} → ${where} (10/row)${dropHint}` };
     }
-    if (near && near.type === p.cat) return { kind: 'wrong', inst: near, obj: near.group, prompt: `All 3 rows full for ${p.name} here — another ${FURNITURE[p.cat].name} or drop am${dropHint}` };
+    if (near && furnitureCat(near.type) === p.cat) return { kind: 'wrong', inst: near, obj: near.group, prompt: `All rows full for ${p.name} here — another fridge/freezer or drop am${dropHint}` };
     if (near) return { kind: 'wrong', inst: near, obj: near.group, prompt: `${p.name} no fit ${FURNITURE[near.type].name} — needs ${FURNITURE[p.cat].name}${dropHint}` };
     const dest = G.furniture.find((f) => canStockInst(f, p.id));
     if (!dest) return { kind: 'nodest', prompt: `No free row for ${p.name} — BUILD ${FURNITURE[p.cat].name} 🔨${dropHint}` };
     return { kind: 'carry', inst: dest, obj: dest.group, prompt: `Carrying ${p.name} x${G.carryQty} → ${FURNITURE[dest.type].name} free row${dropHint}` };
+  }
+  if (!G.carrying && typeof staffActors !== 'undefined') {
+    const talker = staffActors.find((a) => a.state === 'complaint' && !a.leaving && dist(player.pos, a.pos) < 2.4);
+    if (talker) return { kind: 'staffTalk', recId: talker.rec.id, obj: talker.obj,
+      prompt: `<b>E</b> Talk to ${talker.rec.name} 🙏 — complaint before e go home` };
   }
   if (G.trashCarry > 0 && dist(player.pos, TRASH_BIN) < 2.0)
     return { kind: 'trashBin', obj: window.__trashBin, prompt: `<b>E</b> Throw ${G.trashCarry} trash for bin 🗑 · shop ${cleanliness()}% clean` };
@@ -13030,6 +13161,7 @@ function interact() {
     const b=t.inst.stored.pop();G.carrying=b.id;G.carryQty=b.qty;carryBox.userData.band.material=MAT(byId[b.id].color);
     updateCarryingUI();refreshInstVisual(t.inst);SFX.pickup();toast(`📦 Took ${byId[b.id].name} x${b.qty} from storage`);save();return;
   }
+  if(t.kind==='staffTalk'){openStaffTalk(t.recId);return;}
   if(t.kind==='dirt'){cleanDirt(t.dirt);return;}
   if(t.kind==='trashBin'){disposeTrash();return;}
   if(t.kind==='radio'){toggleRadio();return;}
@@ -13855,7 +13987,7 @@ function updatePower(dt) {
     drawFuelGauge();
   }
   updateLighting();
-  const fridgeStocked = G.furniture.some((f) => f.type === 'fridge' && instStock(f) > 0);
+  const fridgeStocked = G.furniture.some((f) => isColdType(f.type) && instStock(f) > 0);
   if (G.powerOut && !G.genOn && fridgeStocked) {
     G.fridgeWarmT += dt;
     if (G.fridgeWarmT >= 18 && !G.fridgeWarned) {
@@ -13865,8 +13997,8 @@ function updatePower(dt) {
     if (G.fridgeWarmT >= 55) {
       let spoiled = 0;
       for (const f of G.furniture) {
-        while (f.type === 'fridge' && instStock(f) > 0 && spoiled < 3) { const pid = instProducts(f)[0]; if (!pid || takeFromInst(f, pid) < 0) break; spoiled++; }
-        if (f.type === 'fridge') drawInstLabel(f);
+        while (isColdType(f.type) && instStock(f) > 0 && spoiled < 3) { const pid = instProducts(f)[0]; if (!pid || takeFromInst(f, pid) < 0) break; spoiled++; }
+        if (isColdType(f.type)) drawInstLabel(f);
       }
       syncProductStock();
       G.fridgeWarmT = 30; // next spoilage sooner if outage continues
@@ -13947,7 +14079,7 @@ function openPanel(mode) {
   document.body.classList.toggle('panel-competitor', mode === 'competitor');
   $('panel').classList.remove('hidden');
   $('panel-title').textContent = mode === 'build' ? '🔨 Build your store'
-    : mode === 'order' ? '📦 Order stock (truck delivery <1 min)' : mode === 'competitor' ? `🏪 ${(activeRival && rivalInside(activeRival)) ? activeRival.name + ' (' + activeRival.owner + ')' : 'Mama T Store'} prices vs yours` : mode === 'staff' ? '👥 Staff — hire, assign, pay' : mode === 'goals' ? '🎯 Goals — milestones + expansion' : mode === 'lights' ? '💡 Shop lights — master + zones' : mode === 'life' ? '🌟 Life — regulars, weather, supplier, marketing, house, reviews, save' : mode === 'inventory' ? '🧺 Inventory' : '🏷 Prices';
+    : mode === 'order' ? '📦 Order stock (truck delivery <1 min)' : mode === 'competitor' ? `🏪 ${(activeRival && rivalInside(activeRival)) ? activeRival.name + ' (' + activeRival.owner + ')' : 'Mama T Store'} prices vs yours` : mode === 'staffTalk' ? '🙏 Staff talk — complaint' : mode === 'staff' ? '👥 Staff — hire, assign, pay' : mode === 'goals' ? '🎯 Goals — milestones + expansion' : mode === 'lights' ? '💡 Shop lights — master + zones' : mode === 'life' ? '🌟 Life — regulars, weather, supplier, marketing, house, reviews, save' : mode === 'inventory' ? '🧺 Inventory' : '🏷 Prices';
   document.querySelectorAll('#panel-tabs button').forEach((b) =>
     b.classList.toggle('active', b.dataset.tab === mode));
   renderPanel();
@@ -14019,6 +14151,7 @@ function renderPanel() {
   body.innerHTML = '';
   if (panelMode === 'inventory') { renderInventoryPanel(body); return; }
   if (panelMode === 'life') { renderLifePanel(body); return; }
+  if (panelMode === 'staffTalk') { renderStaffTalkPanel(body); return; }
   if (panelMode === 'staff') { renderStaffPanel(body); return; }
   if (panelMode === 'goals') { renderGoalsPanel(body); return; }
   if (panelMode === 'lights') {
@@ -16404,6 +16537,8 @@ function staffStatusText(rec) {
   if (G.staff?.protest?.active&&rec.unpaid>0) return '✊ protesting outside — no pay, no work';
   if (rec.refusedDay === G.day) return '🚫 refused shift — unpaid wages';
   if (!a) return staffShiftActive(rec) ? 'coming…' : 'off shift · home';
+  if (a.state === 'complaint') return '🙏 wan talk to Oga — complaint pending';
+  if (rec.pendingComplaint) return '🙏 complaint pending — tap TALK';
   if (a.state === 'break') return '☕ on break';
   if (rec.breakPending && rec.breakDay !== G.day) return `☕ break due ${fmtHour(staffBreakAt(rec))} — ${rec.breakWaitReason || 'waiting cover/approval'}`;
   if (a.state === 'training') return '🎓 training';
@@ -16470,10 +16605,8 @@ function fireStaff(id) {
   for (const other of st.roster) other.morale = clamp(other.morale - (owed > 0 ? 9 : 4), 0, 100);
   if (owed > 0) bumpRep(-0.8, 'staff fired with wages owed');
   if (actor) {
-    releaseStaffClaims(actor);
-    actor.leaving = true; actor.state = 'leaving'; actor.taskLabel = 'fired — going home';
+    startStaffLeaving(actor, 'fired — going home', null);
     setBubble(actor, 'Na so? I dey go…', true, 3);
-    actor.path = staffRoute(actor.pos, { x: actor.pos.x < 0 ? -13.4 : 13.4, z: 12.4 });
   }
   toast(owed > 0 ? `👋 ${rec.name} fired · ${fmt(owed)} wages still owed (pay for Staff panel)`
     : `👋 ${rec.name} fired · wages settled`, owed > 0 ? 'bad' : '');
@@ -16592,16 +16725,51 @@ function payAllWages() {
   if (panelMode === 'staff') renderPanel();
   return paid;
 }
+// Staff going home (Shem 2026-12-28, 10:26pm screenshot): everybody used
+// to finalize on the same frame and converge on ONE door waypoint,
+// avoidance + body solver shoving them round in circles inside, with no
+// stuck watchdog on the leaving path. Fix: staggered single-file exit,
+// per-person door lane + despawn point, leaving watchdog repath, and a
+// guaranteed despawn so nobody loops forever.
+function staffHomeRoute(actor) {
+  const laneX = 0.55 + (Math.abs(actor.rec.id) % 3) * 0.4; // 0.55/0.95/1.35 inside door gap
+  const side = actor.pos.x < 0.8 ? -1 : 1;
+  const out = { x: side * (13.3 + (Math.abs(actor.rec.id) % 3) * 0.45),
+    z: 11.9 + (Math.abs(actor.rec.id) % 3) * 0.55 };
+  actor.homeOut = out;
+  const inside = actor.pos.z < 7.6 && Math.abs(actor.pos.x) < 11;
+  if (!inside) return [{ x: out.x, z: out.z }];
+  const avoidPoints = staffActors.filter((o) => o !== actor && o.pos)
+    .map((o) => ({ x: o.pos.x, z: o.pos.z }));
+  return [...routeInside(actor.pos, { x: laneX, z: 6.9 }, null, avoidPoints),
+    { x: laneX, z: 9.7 },
+    { x: side * (3.6 + (Math.abs(actor.rec.id) % 4) * 0.9), z: 11.3 + (Math.abs(actor.rec.id) % 3) * 0.4 },
+    out];
+}
+function startStaffLeaving(actor, label, bubble) {
+  if (!actor || actor.leaving) return false;
+  releaseStaffClaims(actor);
+  actor.leaving = true; actor.state = 'leaving'; actor.taskLabel = label;
+  actor.leaveT = 0; actor.repaths = 0;
+  actor.stuckT = 0; actor.stuckX = actor.pos.x; actor.stuckZ = actor.pos.z;
+  // Single-file: each person already heading out adds a short wait at
+  // their post instead of five bodies arriving at the door together.
+  const ahead = staffActors.filter((o) => o !== actor && o.leaving).length;
+  actor.leaveDelay = Math.min(6, ahead * 1.25);
+  actor.path = staffHomeRoute(actor);
+  actor.faceTarget = null; actor.vel.x = 0; actor.vel.z = 0;
+  if (bubble) setBubble(actor, bubble, false, 2.6);
+  return true;
+}
 function finalizeStaffShift(rec, actor, why = 'shift end') {
   const st = ensureStaffState();
   const earned = staffEarnedDue(rec);
   rec.workedHours = 0;
   if (earned > 0) { rec.unpaid = (rec.unpaid || 0) + earned; st.dueToday += earned; }
   if (actor && !actor.leaving) {
-    releaseStaffClaims(actor);
-    actor.leaving = true; actor.state = 'leaving'; actor.taskLabel = 'going home';
-    setBubble(actor, 'Shift don finish, I dey go 🏠', false, 2.6);
-    actor.path = staffRoute(actor.pos, { x: actor.pos.x < 0 ? -13.4 : 13.4, z: 12.4 });
+    // After-shift complaint: walk to boss first if grievance + boss near.
+    if (why !== 'day end' && startStaffComplaintWalk(rec, actor)) { /* talks, then home */ }
+    else startStaffLeaving(actor, 'going home', 'Shift don finish, I dey go 🏠');
   }
   if (rec.unpaid > 0) {
     if (st.autoPay) {
@@ -17206,15 +17374,31 @@ function updateStockerStored(actor) {
   return true;
 }
 // ---- cleaner work ----------------------------------------------------------
+function cleanerSpotFor(actor, t) {
+  // Reachable standing spot: try 8 sides, skip furniture footprints.
+  const base = Math.atan2(-t.x, 2 - t.z);
+  let best = null, bd = 1e9;
+  for (let k = 0; k < 8; k++) {
+    const a = base + k * Math.PI / 4;
+    const spot = { x: clamp(t.x + Math.sin(a) * 0.68, -10.4, 10.4),
+      z: clamp(t.z + Math.cos(a) * 0.68, -7.4, 7.5) };
+    if (typeof pointInFurniture === 'function' && pointInFurniture(spot.x, spot.z, 0.3)) continue;
+    const d = dist(actor.pos, spot);
+    if (d < bd) { bd = d; best = spot; }
+  }
+  return best || { x: t.x, z: clamp(t.z + 0.9, -7.4, 7.5) };
+}
 function updateCleaner(actor, dt) {
   const rec = actor.rec;
   if (actor.trashCarry >= 5 || (actor.trashCarry > 0 && !G.trash.length)) {
-    if (!staffAt(actor, TRASH_BIN, 1.0)) {
+    actor.binT = (actor.binT || 0) + dt;
+    if (!staffAt(actor, TRASH_BIN, 1.0) && !(actor.binT > 18 && staffAt(actor, TRASH_BIN, 2.3))) {
       if (!actor.path.length) staffGoTo(actor, { x: TRASH_BIN.x - 0.8, z: TRASH_BIN.z - 0.4 });
-      actor.taskLabel = `taking trash to bin (${actor.trashCarry}/5)`;
+      actor.taskLabel = `taking trash to bin (${actor.trashCarry}/5) · shop ${cleanliness()}% clean`;
       actor.working = null; showStaffProp(actor, 'parker');
       return;
     }
+    actor.binT = 0;
     const n = actor.trashCarry; actor.trashCarry = 0;
     G.cleanedToday += n; G.xp += n; bumpRep(0.15 * n, 'clean shop');
     SFX.bin(); setBubble(actor, 'Bin don collect 🗑', false, 2);
@@ -17223,27 +17407,48 @@ function updateCleaner(actor, dt) {
   }
   let task = actor.task;
   if (!task || task.kind !== 'clean' || !G.trash.includes(task.trash)) {
-    const hazards = G.trash.filter((t) => !t.claimedBy || t.claimedBy === rec.id);
+    const now = performance.now() / 1000;
+    const hazards = G.trash.filter((t) => (!t.claimedBy || t.claimedBy === rec.id)
+      && !(t.cleanerSkipUntil > now));
     hazards.sort((a, b) => ((a.type === 'water' ? 0 : a.type === 'dust' ? 1 : 2)
       - (b.type === 'water' ? 0 : b.type === 'dust' ? 1 : 2)) || dist(actor.pos, a) - dist(actor.pos, b));
     if (!hazards.length) {
       const post = staffPost(actor);
+      const skipped = G.trash.length;
       if (!staffAt(actor, post, 0.6)) { if (!actor.path.length) staffGoTo(actor, post); actor.taskLabel = 'going to clean post'; }
-      else { staffFace(actor, post.face, dt); actor.taskLabel = 'shop clean — watching floor'; actor.working = null; showStaffProp(actor, actor.trashCarry ? 'parker' : null); }
+      else { staffFace(actor, post.face, dt);
+        actor.taskLabel = skipped ? `hard dirt dey (${skipped}) — go retry soon · shop ${cleanliness()}% clean`
+          : `shop clean ${cleanliness()}% — watching floor`;
+        actor.working = null; showStaffProp(actor, actor.trashCarry ? 'parker' : null); }
       return;
     }
     const t = hazards[0]; t.claimedBy = rec.id;
-    const towardCentre = Math.atan2(-t.x, 2 - t.z);
-    const spot = { x: t.x + Math.sin(towardCentre) * 0.62, z: t.z + Math.cos(towardCentre) * 0.62 };
-    actor.task = task = { kind: 'clean', trash: t, spot, progress: 0 };
+    const spot = cleanerSpotFor(actor, t);
+    actor.task = task = { kind: 'clean', trash: t, spot, progress: 0, goT: 0, tries: 0 };
     staffGoTo(actor, spot);
-    actor.taskLabel = `going to ${t.type}`;
+    actor.taskLabel = `going to clean ${t.type} · ${G.trash.length} dirt · shop ${cleanliness()}% clean`;
     return;
   }
   const t = task.trash, def = DIRT_CLEAN[t.type] || DIRT_CLEAN.wrapper;
-  if (!staffAt(actor, task.spot, 0.55)) {
+  if (!staffAt(actor, task.spot, 0.62) && dist(actor.pos, t) > 1.05) {
+    // Anti-stall: unreachable dirt must never lock the cleaner for days.
+    // Retry from another side, then skip that dirt briefly and clean
+    // the rest — progress stays visible either way.
+    task.goT = (task.goT || 0) + dt;
+    if (task.goT > 13) {
+      task.goT = 0; task.tries = (task.tries || 0) + 1;
+      if (task.tries >= 2) {
+        t.claimedBy = null;
+        t.cleanerSkipUntil = performance.now() / 1000 + 25;
+        actor.task = null; actor.path = [];
+        setBubble(actor, 'That dirt hard reach — I go clean others first 🧹', false, 2.4);
+        return;
+      }
+      task.spot = cleanerSpotFor(actor, t);
+      actor.path = []; staffGoTo(actor, task.spot);
+    }
     if (!actor.path.length) staffGoTo(actor, task.spot);
-    actor.taskLabel = `going to ${t.type}`;
+    actor.taskLabel = `going to clean ${t.type} · ${G.trash.length} dirt · shop ${cleanliness()}% clean`;
     actor.working = null;
     showStaffProp(actor, def.tool === 'mop' ? 'mop' : def.tool === 'cloth' ? 'cloth' : def.tool === 'broom-parker' ? 'broom' : 'parker');
     return;
@@ -17251,9 +17456,13 @@ function updateCleaner(actor, dt) {
   staffFace(actor, Math.atan2(t.x - actor.pos.x, t.z - actor.pos.z), dt);
   actor.working = def.tool === 'mop' ? 'mop' : def.tool === 'cloth' ? 'wipe' : 'sweep';
   showStaffProp(actor, def.tool === 'mop' ? 'mop' : def.tool === 'cloth' ? 'cloth' : def.tool === 'broom-parker' ? 'broom' : 'parker');
-  actor.taskLabel = `${def.verb.split(' ').slice(1, 3).join(' ')}…`;
   task.progress += dt;
   const need = (def.taps || 1) * clamp(1.7 - staffEff(rec, 'speed', actor) * 0.2, 0.55, 1.7);
+  const pct = Math.min(99, Math.round(task.progress / need * 100));
+  actor.taskLabel = `cleaning ${t.type} ${pct}% · ${G.trash.length} dirt · shop ${cleanliness()}% clean`;
+  // Visible progress: dirt shrinks/fades as the cleaner works it.
+  const shrink = clamp(1 - task.progress / need * 0.55, 0.45, 1);
+  t.mesh.scale.setScalar(shrink);
   if (task.progress >= need) {
     G.trash = G.trash.filter((x) => x !== t);
     scene.remove(t.mesh);
@@ -17268,6 +17477,217 @@ function updateCleaner(actor, dt) {
     save(); updateHUD();
   }
 }
+
+// ---- staff complaints: after-shift walk to boss (Shem) -------------------
+// At shift end a staff member with a real grievance walks to the boss
+// (if you dey around shop), waits a short while, then goes home — the
+// complaint stays pending for the Staff panel, never a forced modal.
+// Dialogue choices carry consequences: morale, wages, breaks, customers.
+let activeStaffTalk = null; // {recId, kind}
+function staffComplaintFor(rec, actor) {
+  const st = ensureStaffState();
+  if (rec.complaintDay && G.day - rec.complaintDay < 2) return null;
+  if (rec.pendingComplaint) return rec.pendingComplaint;
+  let kind = null, text = '';
+  if (rec.unpaid > 0 && (rec.strikes >= 1 || !st.autoPay)) {
+    kind = 'wages';
+    text = `Oga, abeg make we talk. My wages ${fmt(rec.unpaid)} still dey unpaid. I dey work, but transport + food no dey wait. When I go collect am?`;
+  } else if (rec.breakDelayDay === G.day || (rec.breakPending && rec.breakDay !== G.day)) {
+    kind = 'break';
+    text = `Oga, my break time don pass (${fmtHour(staffBreakAt(rec))}) and I never rest. ${rec.breakWaitReason ? 'Dem say ' + rec.breakWaitReason + '. ' : ''}Body no be firewood o.`;
+  } else if (rec.role === 'cleaner' && G.trash.length >= 6) {
+    kind = 'dirty';
+    text = `Oga, dirt don plenty for shop (${G.trash.length} spots, ${cleanliness()}% clean). One cleaner no fit hold am alone when customers plenty. I need help or better tools.`;
+  } else if (queue().length >= 4 || st.theftToday > 0) {
+    kind = 'customers';
+    text = st.theftToday > 0
+      ? `Oga, thief wahala today don tire me. Customers dey shout, queue long, and na we dey collect the vex. Make we get support abeg.`
+      : `Oga, queue don long well-well and customers dey vex for us. We dey try, but hands no reach.`;
+  } else if (rec.morale < 45) {
+    kind = 'morale';
+    text = `Oga, make I no lie — morale don low (${Math.round(rec.morale)}/100). Work dey, but appreciation no dey. E dey affect how I dey work.`;
+  } else if (actor && actor.fatigue > 78) {
+    kind = 'tired';
+    text = `Oga, body don tire today well-well. Shift long, break small. If e continue like this, mistake go plenty.`;
+  } else if (rec.wage <= (STAFF_ROLES[rec.role]?.wage?.[0] || 0) + 100 && rec.xp > 40) {
+    kind = 'raise';
+    text = `Oga, I don dey deliver for this shop, but my wage still be ${fmt(rec.wage)}/day — na entry level be that. Make we review am small.`;
+  }
+  if (!kind) return null;
+  rec.pendingComplaint = { kind, text, day: G.day };
+  return rec.pendingComplaint;
+}
+function startStaffComplaintWalk(rec, actor) {
+  const c = staffComplaintFor(rec, actor);
+  if (!c || !actor || actor.leaving) return false;
+  if (staffActors.some((a) => a !== actor && a.state === 'complaint')) return false;
+  // Only walk to boss if boss dey around shop; otherwise pending in panel.
+  if (G.atHome || Math.abs(player.pos.x) > 12 || player.pos.z > 12.5 || player.pos.z < -9) return false;
+  releaseStaffClaims(actor);
+  actor.state = 'complaint'; actor.complaintT = 0; actor.path = [];
+  actor.complaintStart = performance.now();
+  actor.taskLabel = 'wan talk to Oga 🙏';
+  setBubble(actor, 'Oga, abeg I wan talk small 🙏', true, 3.2);
+  toast(`🙏 ${rec.name} (${STAFF_ROLES[rec.role].label}) wan talk before e go home — walk near am, press E. Or later for 👥 Staff panel.`);
+  return true;
+}
+function updateStaffComplaint(actor, dt) {
+  const rec = actor.rec;
+  actor.complaintT = (actor.complaintT || 0) + dt;
+  const dx = player.pos.x - actor.pos.x, dz = player.pos.z - actor.pos.z;
+  const d = Math.hypot(dx, dz);
+  actor.taskLabel = 'wan talk to Oga 🙏 — press E near am';
+  // Real-time cap (not game dt): talker can never wedge the closing
+  // exit, even on a slow phone. Closing time = shorter wait.
+  const waitCap = (!G.open || hourOfDay() >= 22) ? 20000 : 35000;
+  if (performance.now() - (actor.complaintStart || 0) > waitCap || G.atHome) {
+    // No forced wait, no loop: go home, complaint stays pending.
+    rec.morale = clamp(rec.morale - 2, 0, 100);
+    setBubble(actor, 'Oga busy… I go raise am tomorrow', false, 2.6);
+    startStaffLeaving(actor, 'going home', null);
+    return;
+  }
+  if (d > 1.7) {
+    if (!actor.path.length || actor.complaintT % 2 < dt) {
+      const spot = { x: player.pos.x - dx / (d || 1) * 1.35, z: player.pos.z - dz / (d || 1) * 1.35 };
+      actor.path = staffRoute(actor.pos, spot);
+    }
+  } else {
+    actor.path = [];
+    staffFace(actor, Math.atan2(dx, dz), dt);
+    actor.working = null;
+  }
+  const moving = actor.path.length ? moveAlong(actor, actor.path, dt) : false;
+  poseHuman(actor, dt, moving, moving ? actor.walkSpeed : 0);
+}
+function openStaffTalk(recId) {
+  const rec = ensureStaffState().roster.find((r) => r.id === recId);
+  if (!rec) return false;
+  if (!rec.pendingComplaint) staffComplaintFor(rec, staffActorOf(rec));
+  if (!rec.pendingComplaint) { toast(`${rec.name} no get complaint now — morale ${Math.round(rec.morale)}/100`); return false; }
+  activeStaffTalk = { recId, kind: rec.pendingComplaint.kind };
+  openPanel('staffTalk');
+  return true;
+}
+function resolveStaffComplaint(choice) {
+  const rec = ensureStaffState().roster.find((r) => r.id === activeStaffTalk?.recId);
+  if (!rec || !rec.pendingComplaint) { closePanel(); return false; }
+  const kind = rec.pendingComplaint.kind;
+  const actor = staffActorOf(rec);
+  let msg = '', bubble = '';
+  const bonus = 500;
+  if (choice === 'later') {
+    rec.morale = clamp(rec.morale - 3, 0, 100);
+    msg = `You tell ${rec.name} make e wait. Morale -3 (${Math.round(rec.morale)}). Complaint still pending — e fit grow.`;
+    bubble = 'Okay Oga… tomorrow sha';
+    // stays pending, but not re-walked today
+    rec.complaintDay = G.day;
+  } else if (choice === 'dismiss') {
+    rec.morale = clamp(rec.morale - 11, 0, 100);
+    rec.trust = clamp((rec.trust ?? 50) - 6, 0, 100);
+    if (rec.morale < 30) rec.strikes = (rec.strikes || 0) + 1;
+    bumpRep(-0.3, 'staff complaint dismissed');
+    msg = `You dismiss ${rec.name}. Morale -11 (${Math.round(rec.morale)}), trust drop${rec.morale < 30 ? ', strike risk up — quit/protest fit follow' : ''}. Customers fit notice cold service.`;
+    bubble = 'Na so e be… 😔';
+    rec.pendingComplaint = null; rec.complaintDay = G.day;
+  } else if (choice === 'bonus') {
+    if (G.money < bonus) { toast(`💵 Bonus na ${fmt(bonus)} — money no reach`, 'bad'); SFX.error(); return false; }
+    G.money -= bonus;
+    rec.morale = clamp(rec.morale + 9, 0, 100);
+    rec.trust = clamp((rec.trust ?? 50) + 4, 0, 100);
+    msg = `You give ${rec.name} ${fmt(bonus)} bonus + listen. Morale +9 (${Math.round(rec.morale)}). E go work with better heart — customers go feel am.`;
+    bubble = 'Thank you Oga! 🙏';
+    rec.pendingComplaint = null; rec.complaintDay = G.day;
+  } else if (choice === 'fix') {
+    // Concrete fix per complaint kind — wages/breaks/customers/dirty.
+    if (kind === 'wages') {
+      const due = rec.unpaid;
+      if (due > 0 && G.money >= due) {
+        payStaffWages(rec);
+        msg = `You pay ${rec.name} wages ${fmt(due)} full. Morale +8. No protest from am.`;
+        bubble = 'Wages don land, thank you Oga! 💵';
+      } else {
+        ensureStaffState().protest.promisedDay = G.day + 1;
+        rec.morale = clamp(rec.morale + 3, 0, 100);
+        msg = `Money no reach full wages now — you promise ${rec.name} tomorrow (Day ${G.day + 1}). Morale +3, protest hold till then. Break promise = wahala.`;
+        bubble = 'Tomorrow, Oga. I dey hold you to am.';
+      }
+    } else if (kind === 'break' || kind === 'tired') {
+      rec.breakApprovedDay = G.day + 1;
+      rec.breakSlotMin = Math.max(-60, (rec.breakSlotMin || 0) - 45);
+      rec.morale = clamp(rec.morale + 7, 0, 100);
+      if (actor) actor.fatigue = Math.max(0, actor.fatigue - 30);
+      msg = `You approve ${rec.name} break tomorrow + move am 45 mins earlier (${fmtHour(staffBreakAt(rec))}). Morale +7, fatigue drop.`;
+      bubble = 'Break approved — body go rest ☕';
+    } else if (kind === 'raise') {
+      rec.wage += 200;
+      rec.morale = clamp(rec.morale + 10, 0, 100);
+      msg = `You raise ${rec.name} wage to ${fmt(rec.wage)}/day. Morale +10 (${Math.round(rec.morale)}). Cost dey, but retention + service up.`;
+      bubble = 'Wage review! Thank you Oga 🙏';
+    } else if (kind === 'dirty') {
+      const cost = 600;
+      if (G.money < cost) { toast(`🧹 Better cleaning tools na ${fmt(cost)} — money no reach`, 'bad'); SFX.error(); return false; }
+      G.money -= cost;
+      rec.morale = clamp(rec.morale + 7, 0, 100);
+      rec.xp = (rec.xp || 0) + 6;
+      // Tools help now: nearest dirt gets cleaned faster via xp/speed,
+      // and half the current dirt is cleared as deep-clean session.
+      let cleared = 0;
+      for (const t of [...G.trash]) {
+        if (cleared >= Math.ceil(G.trash.length / 2)) break;
+        G.trash = G.trash.filter((x) => x !== t); scene.remove(t.mesh); cleared++;
+      }
+      G.cleanedToday += cleared;
+      msg = `You buy better tools (${fmt(cost)}) + deep-clean session with ${rec.name}: ${cleared} dirt cleared, shop now ${cleanliness()}% clean. Morale +7. Customers go notice.`;
+      bubble = 'Tools don land — shop go shine ✨';
+    } else if (kind === 'customers') {
+      rec.morale = clamp(rec.morale + 6, 0, 100);
+      bumpRep(0.4, 'backed staff vs rude customers');
+      for (const c of G.customers) if (c.state === 'queue') c.patience = Math.min(120, c.patience + 8);
+      msg = `You back ${rec.name} publicly + calm queue. Morale +6, reputation +0.4, waiting customers patience up.`;
+      bubble = 'Oga stand for us today 💪';
+    } else { // morale
+      rec.morale = clamp(rec.morale + 8, 0, 100);
+      rec.trust = clamp((rec.trust ?? 50) + 5, 0, 100);
+      msg = `You listen proper + appreciate ${rec.name} work. Morale +8 (${Math.round(rec.morale)}), trust up.`;
+      bubble = 'Thank you for listening, Oga 🙏';
+    }
+    if (kind !== 'wages' || rec.unpaid <= 0) rec.morale = clamp(rec.morale, 0, 100);
+    rec.pendingComplaint = null; rec.complaintDay = G.day;
+  }
+  toast(`🙏 ${msg}`, choice === 'dismiss' ? 'bad' : 'good');
+  if (actor && bubble) setBubble(actor, bubble, false, 3);
+  if (actor && actor.state === 'complaint') startStaffLeaving(actor, 'going home', null);
+  activeStaffTalk = null;
+  SFX.chime(); save(); updateHUD(); closePanel();
+  return true;
+}
+function renderStaffTalkPanel(body) {
+  const rec = ensureStaffState().roster.find((r) => r.id === activeStaffTalk?.recId);
+  if (!rec || !rec.pendingComplaint) {
+    body.innerHTML = '<div class="psub" style="padding:10px">No complaint pending.</div>';
+    return;
+  }
+  const c = rec.pendingComplaint;
+  const head = document.createElement('div'); head.className = 'staff-former';
+  head.innerHTML = `${staffFaceHTML(rec)}<br><b>${rec.name}</b> · ${STAFF_ROLES[rec.role].icon} ${STAFF_ROLES[rec.role].label} · morale ${Math.round(rec.morale)}/100 · wage ${fmt(rec.wage)}/day${rec.unpaid > 0 ? ` · owed ${fmt(rec.unpaid)}` : ''} · break ${fmtHour(staffBreakAt(rec))}<br><br>“${c.text}”<br><br><span class="psub">Your choice get consequence — morale, wages, breaks, customers.</span>`;
+  body.appendChild(head);
+  const fixLabel = { wages: rec.unpaid > 0 && G.money >= rec.unpaid ? `✅ PAY WAGES ${fmt(rec.unpaid)} NOW` : '🤝 PROMISE PAY TOMORROW',
+    break: '☕ APPROVE BREAK + 45 MINS EARLIER', tired: '☕ APPROVE BREAK + 45 MINS EARLIER',
+    raise: '💵 RAISE WAGE +₦200/DAY', dirty: '🧹 BUY TOOLS ₦600 + DEEP CLEAN',
+    customers: '💪 BACK STAFF + CALM QUEUE', morale: '🙏 LISTEN + APPRECIATE' }[c.kind] || '✅ FIX AM';
+  const mk = (label, choice, cls = 'pay') => {
+    const b = document.createElement('button'); b.className = 'staff-btn ' + cls;
+    b.style.cssText = 'display:block;width:calc(100% - 16px);margin:8px;padding:13px;font-size:15px';
+    b.textContent = label; b.onclick = () => resolveStaffComplaint(choice);
+    body.appendChild(b);
+  };
+  mk(fixLabel, 'fix');
+  mk('🎁 GIVE ₦500 BONUS + LISTEN', 'bonus');
+  mk('⏳ LATER — NOT TODAY (morale -3)', 'later', '');
+  mk('🚫 DISMISS AM (morale -11, strike risk)', 'dismiss', '');
+}
+
 // ---- security + theft ------------------------------------------------------
 function maybeTheft(c, p, inst, row) {
   ensureStaffState();
@@ -17393,17 +17813,65 @@ function updateStaff(dt) {
     }
     const onRoster = st.roster.includes(rec);
     // Shift over (or fired): settle wages once, walk home, despawn off-street.
-    if (!actor.leaving && onRoster && !staffShiftActive(rec, hour)
+    if (!actor.leaving && actor.state !== 'complaint' && !actor.shiftFinalized
+      && onRoster && !staffShiftActive(rec, hour)
       && hour >= (STAFF_SHIFTS[rec.shift]?.end ?? 22)) {
+      actor.shiftFinalized = true; // settle once — complaint walk must not reset
       finalizeStaffShift(rec, actor, 'shift end');
     }
     if (actor.leaving) {
-      const moving = actor.path.length ? moveAlong(actor, actor.path, dt) : false;
+      actor.leaveT = (actor.leaveT || 0) + dt;
+      let moving = false;
+      if ((actor.leaveDelay || 0) > 0) {
+        // Wait at post for single-file exit; face the door meanwhile.
+        actor.leaveDelay -= dt;
+        staffFace(actor, Math.atan2(0.95 - actor.pos.x, 8.2 - actor.pos.z), dt);
+        actor.stuckT = 0; actor.stuckX = actor.pos.x; actor.stuckZ = actor.pos.z;
+      } else {
+        moving = actor.path.length ? moveAlong(actor, actor.path, dt) : false;
+        // Circling/stuck watchdog (same idea as customers): barely moved
+        // in 1.45s while heading home = repath round whoever is blocking,
+        // flip avoidance side, sidestep clear. No infinite circles.
+        actor.stuckT = (actor.stuckT || 0) + dt;
+        if (actor.stuckT >= 1.45) {
+          const displaced = Math.hypot(actor.pos.x - (actor.stuckX ?? actor.pos.x),
+            actor.pos.z - (actor.stuckZ ?? actor.pos.z));
+          if (moving && displaced < 0.3 && actor.path.length) {
+            actor.repaths = (actor.repaths || 0) + 1;
+            actor.avoidSide = -(actor.avoidSide || 1);
+            actor.path = staffHomeRoute(actor);
+            const target = actor.path[0];
+            if (target) {
+              const dx = target.x - actor.pos.x, dz = target.z - actor.pos.z;
+              const d = Math.hypot(dx, dz) || 1;
+              const sidePos = { x: actor.pos.x + (-dz / d) * actor.avoidSide * 0.55,
+                z: actor.pos.z + (dx / d) * actor.avoidSide * 0.55 };
+              if (!pointInFurniture(sidePos.x, sidePos.z, 0.34)) {
+                actor.pos.x = sidePos.x; actor.pos.z = sidePos.z;
+                if (actor.pos.z < 8.4) collide(actor.pos, 0.3);
+              }
+            }
+            actor.vel.x = 0; actor.vel.z = 0;
+          }
+          actor.stuckT = 0; actor.stuckX = actor.pos.x; actor.stuckZ = actor.pos.z;
+        }
+        // Guarantee: long-leaving staff already outside head straight off;
+        // absolute cap so a wedged actor can never circle the shop forever.
+        if (actor.leaveT > 32 && actor.pos.z > 9.4 && actor.homeOut)
+          actor.path = [{ ...actor.homeOut }];
+      }
       poseHuman(actor, dt, moving, moving ? actor.walkSpeed : 0);
-      if (!actor.path.length || actor.pos.z > 11.8 && Math.abs(actor.pos.x) > 12.8) {
+      if ((actor.leaveDelay || 0) <= 0
+        && (!actor.path.length
+          || (actor.pos.z > 11.4 && Math.abs(actor.pos.x) > 12.6)
+          || actor.leaveT > 60)) {
         scene.remove(actor.obj); actor.bubbleEl?.remove();
         staffActors.splice(i, 1);
       }
+      continue;
+    }
+    if (actor.state === 'complaint' && !actor.leaving) {
+      updateStaffComplaint(actor, dt);
       continue;
     }
     if (st.protest.active && onRoster && rec.unpaid>0) {
@@ -17433,9 +17901,11 @@ function updateStaff(dt) {
     // After close: staff head home automatically (path out + despawn),
     // unless a trusted key holder is opening for the day.
     const shopClosed = !G.open || ['closing','locked','shutterDown'].includes(G.shopLock);
-    if (shopClosed && onRoster && !actor.leaving && !st.protest.active) {
+    if (shopClosed && onRoster && !actor.leaving && actor.state !== 'complaint' && !st.protest.active) {
       if (rec.trustedKey && actor.pos.z > 7.6 && trustedStaffOpen(rec, actor)) { /* opened */ }
-      else if (hour >= 12 || G.shopLock === 'locked') { finalizeStaffShift(rec, actor, 'shop close'); continue; }
+      else if (hour >= 12 || G.shopLock === 'locked') {
+        if (!actor.shiftFinalized) { actor.shiftFinalized = true; finalizeStaffShift(rec, actor, 'shop close'); }
+        continue; }
     }
     // Locked shop: staff wait outside, never clip through the shutter.
     const lockedOut = (G.landlordLocked || ['locked', 'shutterDown'].includes(G.shopLock))
@@ -17476,8 +17946,11 @@ function updateStaff(dt) {
     }
     if (actor.state === 'break' || actor.state === 'training') {
       const spot = staffBreakSpot(actor);
+      actor.stateT = (actor.stateT || 0) + dt;
       const moving = actor.path.length ? moveAlong(actor, actor.path, dt) : false;
-      if (!moving && staffAt(actor, spot, 0.8)) {
+      // Watchdog: break/training can never wedge forever on an
+      // unreachable spot — after 22s trying, they rest where they stand.
+      if ((!moving && staffAt(actor, spot, 0.8)) || actor.stateT > 22) {
         staffFace(actor, spot.face, dt);
         actor.working = actor.state === 'break' ? 'break' : 'training';
         showStaffProp(actor, actor.state === 'break' ? 'phone' : null);
@@ -17492,7 +17965,7 @@ function updateStaff(dt) {
             actor.fatigue = 0; rec.morale = clamp(rec.morale + 3, 0, 100);
             setBubble(actor, 'Break finish, back to work 💪', false, 2.2);
           }
-          actor.state = 'working'; actor.working = null; actor.path = [];
+          actor.state = 'working'; actor.working = null; actor.path = []; actor.stateT = 0;
           showStaffProp(actor, null); save();
           if (panelMode === 'staff') renderPanel();
         }
@@ -17645,8 +18118,12 @@ function staffState() {
     candidates: st.candidates.map((c) => ({ id: c.id, name: c.name, preferred: c.preferred,
       wage: c.wage, speed: c.speed, accuracy: c.accuracy, variant: c.variant })),
     actors: staffActors.map((a) => ({ name: a.rec.name, role: a.rec.role, state: a.state,
+      taskLabel: a.taskLabel || null, trashCarry: a.trashCarry || 0,
+      complaint: a.rec.pendingComplaint?.kind || null, morale: Math.round(a.rec.morale),
       task: a.taskLabel, model: a.modelName, x: +a.pos.x.toFixed(2), z: +a.pos.z.toFixed(2),
-      carry: a.carry ? { ...a.carry } : null, trashCarry: a.trashCarry, leaving: !!a.leaving })),
+      carry: a.carry ? { ...a.carry } : null, trashCarry: a.trashCarry, leaving: !!a.leaving,
+      leaveT: +(a.leaveT || 0).toFixed(1), leaveDelay: +(a.leaveDelay || 0).toFixed(1),
+      repaths: a.repaths || 0, path: a.path?.length || 0 })),
     autoPay: st.autoPay, breakPolicy: st.breakPolicy, wageDue: staffWageDueTotal(), paidToday: st.paidToday,
     theftToday: st.theftToday, stoppedToday: st.stoppedToday, attemptsToday: st.attemptsToday,
     servedByStaff: st.servedByStaff, stockedByStaff: st.stockedByStaff, cleanedByStaff: st.cleanedByStaff,
@@ -17747,6 +18224,7 @@ function renderStaffPanel(body) {
         const b = document.createElement('button'); b.className = 'staff-btn ' + cls;
         b.textContent = label; b.disabled = disabled; b.onclick = fn; btns.appendChild(b); return b;
       };
+      if (rec.pendingComplaint) mkBtn('🙏 TALK — COMPLAINT', () => openStaffTalk(rec.id), 'pay');
       if (rec.unpaid > 0) mkBtn(`PAY ${fmt(rec.unpaid)}`, () => payStaffWages(rec), 'pay');
       if (rec.breakPending && rec.breakDay !== G.day) mkBtn('☕ APPROVE BREAK', () => approveStaffBreak(rec.id), 'pay');
       mkBtn(rec.training >= 5 ? '🎓 MAX' : `🎓 TRAIN ${fmt(800 + rec.training * 400)}`,
@@ -18398,7 +18876,7 @@ window.__game = {
   instFront: (productId) => { const f = findInstFor(productId); return f ? instFront(f) : null; },
   frontOf: (type) => { const f = G.furniture.find((x) => x.type === type); return f ? instFront(f) : null; },
   boxPos: (id) => { const b = G.boxes.find((x) => x.productId === id); return b ? { x: b.x, z: b.z } : null; },
-  genPos: () => G.genPos ? { ...G.genPos } : null, generatorDeliveryState, startGeneratorPlacement, focusTarget: () => { const t = focusedInteractTarget(); return t ? { kind:t.kind, name:t.focusName, prompt:t.prompt, distance:t.focusDistance } : null; }, interactTargetInfo: () => { const t = interactTarget(); return { kind:t.kind, focused:!!t.focused, name:t.focusName || null, prompt:t.prompt }; }, busSignPos: () => window.__busSignPos, homeBusSignPos: () => window.__homeBusSignPos, cameraState: () => ({ lockedCheckout: G.lockedCheckout, atHome: G.atHome, yaw: +player.yaw.toFixed(3), pitch: +player.pitch.toFixed(3) }), homeSpawn: () => ({ ...HOME_SPAWN }), placeHomeSpawn, homeState, ensureHomeDetail, startHouseShopTravel, interactHome, beginHomePosture, endHomePosture, setWardrobeOpen, chooseHomeOutfit, chooseHomeShoe, bodyState:()=>window.__bodyState?.(), startHomeCook, startHomeEat, mealState, rainState, playerUnderRoof, deferPayment, reopenPayment, nepaAlertState: () => ({ ...G.nepaAlert, text: $('nepa-alert-text')?.textContent || '', action: $('nepa-gen-off')?.textContent || '', visible: !$('nepa-alert')?.classList.contains('hidden') }), dismissNepaAlert, nepaAlertAction, checkoutAlert: () => $('checkout-alert')?.textContent || '', tryGenerator, genState: () => ({ owned: G.genOwned, placed: !!G.genPlaced, pos: G.genPos ? { x:+G.genPos.x.toFixed(2), z:+G.genPos.z.toFixed(2), rot:+(G.genPos.rot||0).toFixed(3) } : null, delivery: generatorDeliveryState(), on: G.genOn, starting: G.genStarting, fuel: +G.fuel.toFixed(2), powerOut: G.powerOut }), stockAreaPos: () => ({ ...STOCK_AREA }), posPos: () => serveSpot(), servePos: () => serveSpot(), queuePos: (i = 0) => queueSlot(i),
+  genPos: () => G.genPos ? { ...G.genPos } : null, generatorDeliveryState, startGeneratorPlacement, focusTarget: () => { const t = focusedInteractTarget(); return t ? { kind:t.kind, name:t.focusName, prompt:t.prompt, distance:t.focusDistance } : null; }, interactTargetInfo: () => { const t = interactTarget(); return { kind:t.kind, focused:!!t.focused, name:t.focusName || null, prompt:t.prompt }; }, busSignPos: () => window.__busSignPos, homeBusSignPos: () => window.__homeBusSignPos, cameraState: () => ({ lockedCheckout: G.lockedCheckout, atHome: G.atHome, yaw: +player.yaw.toFixed(3), pitch: +player.pitch.toFixed(3) }), homeSpawn: () => ({ ...HOME_SPAWN }), placeHomeSpawn, homeState, ensureHomeDetail, startHouseShopTravel, interactHome, beginHomePosture, endHomePosture, setWardrobeOpen, chooseHomeOutfit, chooseHomeShoe, bodyState:()=>window.__bodyState?.(), startHomeCook, startHomeEat, mealState, rainState, playerUnderRoof, deferPayment, reopenPayment, nepaAlertState: () => ({ ...G.nepaAlert, text: $('nepa-alert-text')?.textContent || '', action: $('nepa-gen-off')?.textContent || '', visible: !$('nepa-alert')?.classList.contains('hidden') }), dismissNepaAlert, nepaAlertAction, checkoutAlert: () => $('checkout-alert')?.textContent || '', tryGenerator, genState: () => ({ owned: G.genOwned, placed: !!G.genPlaced, pos: G.genPos ? { x:+G.genPos.x.toFixed(2), z:+G.genPos.z.toFixed(2), rot:+(G.genPos.rot||0).toFixed(3) } : null, delivery: generatorDeliveryState(), on: G.genOn, starting: G.genStarting, fuel: +G.fuel.toFixed(2), powerOut: G.powerOut, heroGen: !!window.__genGroup?.userData.heroGen, heroSize: window.__genGroup?.userData.heroSize || null, heroTris: window.__genGroup?.userData.heroTris || 0, procedural: !!window.__genGroup?.userData.procedural }), stockAreaPos: () => ({ ...STOCK_AREA }), posPos: () => serveSpot(), servePos: () => serveSpot(), queuePos: (i = 0) => queueSlot(i),
   checkoutTapPoints: () => { const co = checkoutInst(); if (!co) return null; return {
     items: (G.checkout?.conveyorMeshes || []).map((m, i) => ({ i, ...screenPointOf(m, 0.12) })),
     terminal: screenPointOf(co.group.userData.computer, 0.28),
@@ -18439,7 +18917,12 @@ window.__game = {
   staffBreakDecision: (id) => { const r = ensureStaffState().roster.find((x) => x.id === id); const a = r && staffActorOf(r); return a ? staffBreakDecision(a) : null; },
   forceTheftNext: () => { const c = G.customers.find((x) => x.state !== 'gone' && x.state !== 'leaving'); if (c) c.forceTheft = true; return !!c; },
   setStaffBreakDue: () => { for (const r of ensureStaffState().roster) r.breakDay = 0; return true; },
-  staffActors: () => staffActors, setQaFreeze: (on) => { G.qaFreeze = !!on; return G.qaFreeze; }, staffProtestState, checkStaffProtest, toggleTrustedKey, staffTrust, trustedStaffOpen, generatePowerProfile, payPartWages, negotiateWages, promiseWages, ignoreProtest, forceStaffAbsence, callInBackup,
+  staffActors: () => staffActors, staffComplaintFor, openStaffTalk, resolveStaffComplaint,
+  forceComplaint: (role, kind) => { const rec = ensureStaffState().roster.find((r) => r.role === role);
+    if (!rec) return false; rec.complaintDay = 0;
+    rec.pendingComplaint = { kind, day: G.day, text: 'QA complaint: ' + kind };
+    const a = staffActorOf(rec); if (a) { a.state = 'complaint'; a.complaintT = 0; a.path = []; a.complaintStart = performance.now(); }
+    return true; }, setQaFreeze: (on) => { G.qaFreeze = !!on; return G.qaFreeze; }, staffProtestState, checkStaffProtest, toggleTrustedKey, staffTrust, trustedStaffOpen, generatePowerProfile, payPartWages, negotiateWages, promiseWages, ignoreProtest, forceStaffAbsence, callInBackup,
   staffTeleport: (role, x, z, face = 0) => { const a = staffActors.find((v) => v.rec.role === role); if (!a) return false; a.pos.set(x, 0, z); a.path = []; a.obj.rotation.y = face; a.faceTarget = face; return true; },
   addDeliveryBox: (id, opts) => addDeliveryBox(id, opts || {}),
   audioState, perfState, applyQuality, setMuted, unlockAudio, playSfx: (name, arg) => { unlockAudio(); return SFX[name] ? (SFX[name](arg), true) : false; },

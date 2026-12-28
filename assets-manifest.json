@@ -262,6 +262,32 @@
       "sha256_16": "3219a05ac5781e34",
       "fetched": "2026-12-27",
       "optimized": "gltf-transform meshopt/webp"
+    },
+    {
+      "file": "public/models/hero/fridge-slim-real.glb",
+      "source": "mint",
+      "id": "white-top-freezer-refrigerator",
+      "licence": "CC0 1.0",
+      "commercial": true,
+      "attributionRequired": false,
+      "page": "https://mint.gg/free-3d-models/white-top-freezer-refrigerator",
+      "bytes": 648028,
+      "sha256_16": "9fa2b5ae59794b23",
+      "fetched": "2026-12-28",
+      "optimized": "gltf-transform meshopt/webp"
+    },
+    {
+      "file": "public/models/hero/chest-freezer-real.glb",
+      "source": "mint",
+      "id": "chest-freezer",
+      "licence": "CC0 1.0",
+      "commercial": true,
+      "attributionRequired": false,
+      "page": "https://mint.gg/free-3d-models/chest-freezer",
+      "bytes": 699260,
+      "sha256_16": "f10f176f766b2270",
+      "fetched": "2026-12-28",
+      "optimized": "gltf-transform meshopt/webp"
     }
   ]
 }
