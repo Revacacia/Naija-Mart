@@ -34,6 +34,11 @@ const PRODUCTS = [
   { id: 'plantain', name: 'Plantain Chips', short: 'PLANTAIN', color: 0x16a34a, cost: 300, price: 500, fair: 575, box: 10, cap: 30, stock: 0, cat: 'produce' },
   { id: 'milk', name: 'Milk Tin', short: 'MILK', color: 0x2563eb, cost: 595, price: 850, fair: 950, box: 10, cap: 30, stock: 0, cat: 'fridge' },
   { id: 'apple', name: 'Apple Drink', short: 'APPLE DRINK', color: 0x65a30d, cost: 395, price: 600, fair: 685, box: 10, cap: 30, stock: 0, cat: 'fridge' },
+  { id: 'coffee', name: 'Coffee', short: 'COFFEE', color: 0x5b3418, cost: 1450, price: 2200, fair: 2425, box: 8, cap: 30, stock: 0, cat: 'shelf' },
+  { id: 'pasta', name: 'Pasta', short: 'PASTA', color: 0x1d4ed8, cost: 650, price: 1000, fair: 1100, box: 10, cap: 30, stock: 0, cat: 'shelf' },
+  { id: 'cereal', name: 'Cereal', short: 'CEREAL', color: 0xf59e0b, cost: 1250, price: 1900, fair: 2100, box: 8, cap: 30, stock: 0, cat: 'shelf' },
+  { id: 'sugar', name: 'Sugar', short: 'SUGAR', color: 0x0ea5e9, cost: 550, price: 850, fair: 950, box: 10, cap: 30, stock: 0, cat: 'shelf' },
+  { id: 'biscuit', name: 'Biscuit', short: 'BISCUIT', color: 0xb45309, cost: 350, price: 600, fair: 675, box: 10, cap: 30, stock: 0, cat: 'shelf' },
   // Licence categories (Shem): optional expansion lines. Higher margin,
   // slower demand than groceries, so the licence is a choice with a
   // payback period — never a mandatory tax on the starting shop.
@@ -1393,7 +1398,7 @@ function canvasTex(w, h, draw) {
   draw(cv.getContext('2d'), w, h);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = TOUCH_EARLY ? 1 : 4;
+  tex.anisotropy = TOUCH_EARLY ? 4 : 8;
   return { cv, tex };
 }
 function signPlane(w, h, draw, opts = {}) {
@@ -7102,15 +7107,15 @@ function productLabelTex(p) {
     football: ['#ffffff', '#111827', '#f0fdf4'], earbuds: ['#f8fafc', '#0ea5e9', '#eff6ff'],
     charger: ['#0ea5e9', '#facc15', '#eff6ff'], torch: ['#374151', '#facc15', '#fff7ed'],
     lotion: ['#fde68a', '#db2777', '#fff7ed'], shampoo: ['#0f766e', '#facc15', '#f0fdfa'],
-    soap: ['#f9a8d4', '#7c3aed', '#fdf2f8'],
+    soap: ['#f9a8d4', '#7c3aed', '#fdf2f8'], coffee: ['#3f2412', '#d97706', '#fff7e0'], pasta: ['#1d4ed8', '#facc15', '#eff6ff'], cereal: ['#f59e0b', '#dc2626', '#fff7e0'], sugar: ['#0ea5e9', '#ffffff', '#f0f9ff'], biscuit: ['#92400e', '#facc15', '#fff7e0'],
   };
   const [main, accent, bg] = palettes[p.id] || ['#16a34a', '#facc15', '#ffffff'];
-  const { tex } = canvasTex(512, 640, (c, w, h) => {
+  const { tex } = canvasTex(1024, 1280, (c0, w0, h0) => { const c=c0; c.scale(2,2); const w=512, h=640;
     const grad = c.createLinearGradient(0, 0, 0, h); grad.addColorStop(0, bg); grad.addColorStop(1, main);
     c.fillStyle = grad; c.fillRect(0, 0, w, h);
     c.fillStyle = accent; c.fillRect(0, 0, w, 86); c.fillRect(0, h - 64, w, 64);
     c.fillStyle = '#ffffff'; c.textAlign = 'center';
-    c.font = '900 44px sans-serif'; c.fillText('NAIJA MART', w / 2, 58);
+    c.font = '900 42px sans-serif'; c.fillText(({noodles:'CHOP WELL',garri:'MAMA FRESH',rice:'GOLDEN GRAIN',bread:'SUNRISE',sausage:'HOT BITE',plantain:'CRUNCH TIME',milk:'FRESH COW',apple:'ORCHARD POP',coffee:'ROAST HOUSE',pasta:'BELLA KITCHEN',cereal:'MORNING RING',sugar:'SWEET CRYSTAL',biscuit:'GOLDEN CRUNCH'}[p.id] || 'NAIJA MART'), w / 2, 58);
     c.fillStyle = '#111827'; c.font = '900 64px sans-serif';
     const words = p.name.toUpperCase().split(' ');
     words.forEach((word, i) => c.fillText(word, w / 2, 168 + i * 68));
@@ -7166,6 +7171,25 @@ function productLabelTex(p) {
       c.beginPath(); c.moveTo(0, -42); c.quadraticCurveTo(8, -92, 34, -116); c.stroke();
       c.fillStyle = '#16a34a'; c.beginPath(); c.ellipse(76, -96, 58, 28, -0.55, 0, 7); c.fill();
       c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.ellipse(-62, -18, 24, 44, 0.45, 0, 7); c.fill();
+    } else if (p.id === 'coffee') {
+      c.fillStyle='#fff7e0';c.beginPath();c.ellipse(0,42,145,82,0,0,7);c.fill();
+      c.fillStyle='#5b3418';c.beginPath();c.ellipse(0,28,118,58,0,0,7);c.fill();
+      c.strokeStyle='#d97706';c.lineWidth=18;c.beginPath();c.arc(142,34,48,-1.2,1.2);c.stroke();
+      c.strokeStyle='#fff';c.lineWidth=10;for(const x of[-55,0,55]){c.beginPath();c.moveTo(x,-42);c.bezierCurveTo(x-25,-82,x+25,-105,x,-145);c.stroke();}
+      c.fillStyle='#3f2412';for(const [x,y] of [[-105,118],[-35,132],[42,120],[108,134]]){c.save();c.translate(x,y);c.rotate(.6);c.beginPath();c.ellipse(0,0,34,22,0,0,7);c.fill();c.strokeStyle='#d97706';c.lineWidth=5;c.beginPath();c.moveTo(-28,0);c.quadraticCurveTo(0,12,28,0);c.stroke();c.restore();}
+    } else if (p.id === 'pasta') {
+      c.strokeStyle='#facc15';c.lineWidth=15;c.lineCap='round';for(let i=-5;i<=5;i++){c.beginPath();c.moveTo(i*25,118);c.bezierCurveTo(i*25-45,20,i*25+45,-45,i*25,-118);c.stroke();}
+      c.fillStyle='#dc2626';c.beginPath();c.arc(-92,-82,42,0,7);c.arc(92,-82,42,0,7);c.fill();c.fillStyle='#16a34a';c.beginPath();c.ellipse(0,-122,72,28,-.3,0,7);c.fill();
+    } else if (p.id === 'cereal') {
+      c.fillStyle='#2563eb';c.beginPath();c.ellipse(0,58,158,78,0,0,Math.PI);c.fill();c.fillStyle='#fff';c.beginPath();c.ellipse(0,48,150,52,0,0,7);c.fill();
+      c.strokeStyle='#d97706';c.lineWidth=17;for(let i=0;i<16;i++){const a=i*2.4;c.beginPath();c.arc(Math.cos(a)*105,42+Math.sin(a)*30,22,0,7);c.stroke();}
+      c.fillStyle='#dc2626';c.beginPath();c.arc(105,-72,48,0,7);c.fill();c.fillStyle='#16a34a';c.beginPath();c.ellipse(132,-116,42,18,-.5,0,7);c.fill();
+    } else if (p.id === 'sugar') {
+      c.fillStyle='#fff';c.beginPath();c.moveTo(-130,118);c.lineTo(-88,-72);c.lineTo(88,-72);c.lineTo(130,118);c.closePath();c.fill();
+      c.fillStyle='#bae6fd';for(let i=0;i<70;i++){c.fillRect(-105+((i*47)%210),-48+((i*31)%145),9,9);}
+      c.strokeStyle='#0284c7';c.lineWidth=10;c.beginPath();c.moveTo(-88,-72);c.lineTo(88,-72);c.stroke();
+    } else if (p.id === 'biscuit') {
+      for(const [x,y,r] of [[-78,28,-.3],[72,8,.25],[0,92,.1]]){c.save();c.translate(x,y);c.rotate(r);c.fillStyle='#d97706';c.beginPath();c.arc(0,0,82,0,7);c.fill();c.strokeStyle='#92400e';c.lineWidth=8;c.stroke();c.fillStyle='#78350f';for(let i=0;i<12;i++){c.beginPath();c.arc(Math.cos(i*2.2)*48,Math.sin(i*2.2)*48,9,0,7);c.fill();}c.restore();}
     } else {
       // Licence-line packaging art: bold fictional pack illustration.
       c.fillStyle = accent; c.beginPath(); c.arc(0, 0, 118, 0, 7); c.fill();
@@ -7176,7 +7200,13 @@ function productLabelTex(p) {
     }
     c.restore();
     c.fillStyle = '#ffffff'; c.font = '900 36px sans-serif';
-    c.fillText(p.id === 'milk' ? 'EVAPORATED • 170g' : p.id === 'apple' ? 'SPARKLING • 50cl' : p.id === 'rice' ? 'LONG GRAIN • 5kg' : p.id === 'garri' ? 'FRESH • 2kg' : p.lic ? 'LICENSED • QUALITY' : 'FRESH • QUALITY', w / 2, h - 22);
+    c.fillText(p.id === 'milk' ? 'EVAPORATED • 170g' : p.id === 'apple' ? 'SPARKLING • 50cl' : p.id === 'rice' ? 'LONG GRAIN • 5kg' : p.id === 'garri' ? 'FRESH • 2kg' : p.id === 'coffee' ? 'RICH ROAST • 250g' : p.id === 'pasta' ? 'SPAGHETTI • 500g' : p.id === 'cereal' ? 'HONEY RINGS • 400g' : p.id === 'sugar' ? 'GRANULATED • 1kg' : p.id === 'biscuit' ? 'BUTTER • 200g' : p.lic ? 'LICENSED • QUALITY' : 'FRESH • QUALITY', w / 2, h - 22);
+    c.fillStyle='rgba(255,255,255,.92)'; c.fillRect(330,h-150,150,70);
+    c.fillStyle='#111827'; let bx=340; for(let i=0;i<28;i++){const bw=(i*7)%4+1;c.fillRect(bx,h-142,bw,42);bx+=bw+3;}
+    c.font='700 17px sans-serif'; c.fillText('8 901234 567890',405,h-88);
+    c.textAlign='left'; c.font='900 25px sans-serif'; c.fillStyle='#ffffff';
+    c.fillText(({coffee:'250g',pasta:'500g',cereal:'400g',sugar:'1kg',biscuit:'200g',noodles:'70g',bread:'800g',sausage:'120g',plantain:'100g'}[p.id]||''),28,h-92);
+    c.textAlign='center';
     // gloss streak
     c.fillStyle = 'rgba(255,255,255,.16)'; c.beginPath();
     c.moveTo(56, 0); c.lineTo(176, 0); c.lineTo(76, h); c.lineTo(0, h); c.lineTo(0, 180); c.closePath(); c.fill();
@@ -7196,14 +7226,14 @@ function labelTexture(file) {
   return _labelTexCache[file];
 }
 const PRODUCT_MODELS = {
-  noodles: { model: 'prod-chip-bag', h: 0.36, label: 'noodles-packet-front.jpg', lw: 0.82, lh: 0.8 },
-  plantain: { model: 'prod-pouch', h: 0.38, label: 'plantain-chips-packet-front.jpg', lw: 0.8, lh: 0.78, tint: 0x9be15d },
-  garri: { model: 'prod-pouch', h: 0.46, label: 'garri-bag-front.jpg', lw: 0.8, lh: 0.78, tint: 0xf5e6c8 },
+  noodles: { model: 'prod-chip-bag', h: 0.36, label: 'noodles-packet-front.jpg', lw: 0.94, lh: 0.92 },
+  plantain: { model: 'prod-pouch', h: 0.38, label: 'plantain-chips-packet-front.jpg', lw: 0.92, lh: 0.9, tint: 0x9be15d },
+  garri: { model: 'prod-pouch', h: 0.46, label: 'garri-bag-front.jpg', lw: 0.92, lh: 0.9, tint: 0xf5e6c8 },
   rice: { model: 'prod-sack', h: 0.2, len: 0.58, label: 'rice-bag-front.jpg', topLabel: true, override: 0xf3ead2 },
   bread: { model: 'prod-bread-loaf', h: 0.26, elongate: 1.35, label: 'bread-wrapper-band.jpg', band: true },
   sausage: { model: 'prod-croissant', h: 0.2, label: 'sausage-roll-wrapper.jpg', band: true },
   milk: { model: 'prod-tin', h: 0.28, squeeze: 0.78, label: 'milk-tin-wrap.jpg', wrap: true },
-  apple: { model: 'prod-carton', h: 0.38, label: 'apple-drink-carton-front.jpg', lw: 0.84, lh: 0.82 },
+  apple: { model: 'prod-carton', h: 0.38, label: 'apple-drink-carton-front.jpg', lw: 0.94, lh: 0.92 },
   // Licence lines: real CC0 models (Mint) + fictional hangtags/packaging.
   backpack: { model: 'prod-backpack', file: 'models/products/backpack.glb', h: 0.46, tag: 'NAIJA SCHOOL\nBACKPACK', lazy: true },
   handbag: { model: 'prod-handbag', file: 'models/products/handbag.glb', h: 0.42, tag: 'LAGOS LADY\nHANDBAG', lazy: true },
@@ -7213,6 +7243,16 @@ const PRODUCT_MODELS = {
   earbuds: { model: 'prod-earbuds', file: 'models/products/earbuds.glb', h: 0.3, tag: 'SOUNDMAX\nEARBUDS', lazy: true },
   lotion: { model: 'prod-lotion', file: 'models/products/lotion.glb', h: 0.42, tag: 'GLOW SKIN\nLOTION', lazy: true },
   shampoo: { model: 'prod-shampoo', file: 'models/products/shampoo.glb', h: 0.42, tag: 'FRESH HAIR\nSHAMPOO', lazy: true },
+  blocks: { model: 'prod-blocks', file: 'models/products/blocks.glb', h: 0.34, tag: 'BUILD UP\nBLOCKS', lazy: true },
+  football: { model: 'prod-football', file: 'models/products/football.glb', h: 0.36, tag: 'STREET STAR\nFOOTBALL', lazy: true },
+  charger: { model: 'prod-charger', file: 'models/products/charger.glb', h: 0.34, tag: 'VOLTMAX\nFAST CHARGER', lazy: true },
+  torch: { model: 'prod-torch', file: 'models/products/torch.glb', h: 0.4, tag: 'NEPA READY\nTORCH', lazy: true },
+  soap: { model: 'prod-soap', file: 'models/products/soap.glb', h: 0.24, tag: 'SOFT GLOW\nSOAP', lazy: true },
+  coffee: { model: 'prod-carton', h: 0.42, boxLabel: true, tint: 0x8a5a36 },
+  pasta: { model: 'prod-carton', h: 0.46, boxLabel: true, tint: 0x2f6fed },
+  cereal: { model: 'prod-carton', h: 0.5, boxLabel: true, tint: 0xf59e0b },
+  sugar: { model: 'prod-pouch', h: 0.44, boxLabel: true, tint: 0xe0f2fe },
+  biscuit: { model: 'prod-chip-bag', h: 0.38, boxLabel: true, tint: 0xd97706 },
 };
 const _productModelLoading = new Set();
 function ensureProductModel(p) {
@@ -7234,8 +7274,11 @@ function productGlbMesh(p) {
   model.traverse((o) => {
     if (o.isMesh) {
       o.castShadow = true; o.receiveShadow = true;
+      o.material = o.material.clone();
+      if ('envMapIntensity' in o.material) o.material.envMapIntensity = 0.9;
+      if ('roughness' in o.material) o.material.roughness = clamp(o.material.roughness ?? 0.55, 0.32, 0.92);
+      for (const k of ['map','normalMap','roughnessMap','metalnessMap']) if (o.material[k]) o.material[k].anisotropy = 8;
       if (cfg.tint || cfg.override) {
-        o.material = o.material.clone();
         if (cfg.override) { o.material.map = null; o.material.color.set(cfg.override); o.material.roughness = 0.95; }
         else o.material.color.set(cfg.tint);
       }
@@ -7253,13 +7296,13 @@ function productGlbMesh(p) {
   g.add(model);
   const W = (bb2.max.x - bb2.min.x), H = (bb2.max.y - bb2.min.y), D = (bb2.max.z - bb2.min.z);
   if (cfg.tag) {
-    const tag = signPlane(Math.min(0.2, W * 0.55), 0.11, (c, w, h) => {
+    const tag = signPlane(Math.min(0.27, Math.max(0.19, W * 0.62)), 0.17, (c, w, h) => {
       c.fillStyle = '#fffdf5'; c.fillRect(0, 0, w, h);
       c.strokeStyle = '#0b6e3c'; c.lineWidth = 10; c.strokeRect(6, 6, w - 12, h - 12);
       c.fillStyle = '#0b3d24'; c.textAlign = 'center'; c.textBaseline = 'middle';
       const lines = cfg.tag.split('\n');
-      c.font = '900 52px sans-serif'; c.fillText(lines[0], w / 2, h * 0.34);
-      c.font = '900 44px sans-serif'; c.fillStyle = '#b45309'; c.fillText(lines[1] || '', w / 2, h * 0.7);
+      c.font = '900 64px sans-serif'; c.fillText(lines[0], w / 2, h * 0.34);
+      c.font = '900 54px sans-serif'; c.fillStyle = '#b45309'; c.fillText(lines[1] || '', w / 2, h * 0.7);
     });
     tag.position.set(W * 0.28, H * 0.24, D / 2 + 0.012); tag.rotation.z = -0.08; g.add(tag);
     const tagBack = tag.clone(); tagBack.position.set(-W * 0.28, H * 0.24, -D / 2 - 0.012);
@@ -7268,7 +7311,7 @@ function productGlbMesh(p) {
     loop.position.set(W * 0.28, H * 0.24 + 0.085, D / 2 + 0.01); g.add(loop);
     return g;
   }
-  const labelMat = new THREE.MeshStandardMaterial({ map: labelTexture(cfg.label), roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -2 });
+  const labelMat = new THREE.MeshStandardMaterial({ map: productLabelTex(p), roughness: 0.34, bumpMap: productLabelTex(p), bumpScale: 0.12, polygonOffset: true, polygonOffsetFactor: -2 }); labelMat.map.anisotropy = 8;
   if (cfg.wrap) {
     const wrap = new THREE.Mesh(new THREE.CylinderGeometry(W / 2 + 0.003, W / 2 + 0.003, H * 0.62, 26, 1, true), labelMat);
     wrap.position.y = H * 0.46; wrap.rotation.y = Math.PI; g.add(wrap);
@@ -7280,9 +7323,17 @@ function productGlbMesh(p) {
     s.rotation.x = -Math.PI / 2; s.rotation.z = Math.PI / 2;
     s.position.y = H + 0.004; g.add(s);
   } else {
-    const s = new THREE.Mesh(new THREE.PlaneGeometry(W * cfg.lw, H * cfg.lh), labelMat);
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(W * (cfg.lw || 0.94), H * (cfg.lh || 0.92)), labelMat);
     s.position.set(0, H / 2, D / 2 + 0.004); g.add(s);
     const sb = s.clone(); sb.position.z = -D / 2 - 0.004; sb.rotation.y = Math.PI; g.add(sb);
+    if (cfg.boxLabel) {
+      for (const sx of [-1, 1]) {
+        const side = new THREE.Mesh(new THREE.PlaneGeometry(D * 0.92, H * 0.86), labelMat);
+        side.position.set(sx * (W / 2 + 0.004), H / 2, 0); side.rotation.y = sx * Math.PI / 2; g.add(side);
+      }
+      const top = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.92, D * 0.92), labelMat);
+      top.rotation.x = -Math.PI / 2; top.position.y = H + 0.004; g.add(top);
+    }
   }
   return g;
 }
@@ -9124,11 +9175,6 @@ async function loadModels() {
     ['hand-grip', 'models/hand-grip.glb'],
   ];
   const deferred = [
-    ['danfo-classic', 'models/danfo-classic.glb'],
-    ['human-staff-female-adult-07', 'models/human-staff-female-adult-07.glb'],
-    ['human-staff-male-adult-05', 'models/human-staff-male-adult-05.glb'],
-    ['human-female-adult-03', 'models/human-female-adult-03.glb'],
-    ['human-male-adult-04', 'models/human-male-adult-04.glb'],
     ['prod-chip-bag', 'models/products/chip-bag.glb'],
     ['prod-pouch', 'models/products/pouch.glb'],
     ['prod-sack', 'models/products/sack.glb'],
@@ -9136,15 +9182,20 @@ async function loadModels() {
     ['prod-croissant', 'models/products/croissant.glb'],
     ['prod-tin', 'models/products/tin.glb'],
     ['prod-carton', 'models/products/carton.glb'],
+    ['fridge', 'models/fridge-display.glb'],
+    ['fridge-slim', 'models/hero/fridge-slim-real.glb'],
+    ['chest-freezer', 'models/hero/chest-freezer-real.glb'],
+    ['danfo-classic', 'models/danfo-classic.glb'],
+    ['human-staff-female-adult-07', 'models/human-staff-female-adult-07.glb'],
+    ['human-staff-male-adult-05', 'models/human-staff-male-adult-05.glb'],
+    ['human-female-adult-03', 'models/human-female-adult-03.glb'],
+    ['human-male-adult-04', 'models/human-male-adult-04.glb'],
     ['car-taxi', 'models/cars/taxi-yellow.glb'],
     ['car-sedan', 'models/cars/sedan-black.glb'],
     ['car-suv', 'models/cars/suv-black.glb'],
     ['car-crossover', 'models/cars/crossover-white.glb'],
     ['truck-box', 'models/truck-box.glb'],
     ['van-mini', 'models/van-mini.glb'],
-    ['fridge', 'models/fridge-display.glb'],
-    ['fridge-slim', 'models/hero/fridge-slim-real.glb'],
-    ['chest-freezer', 'models/hero/chest-freezer-real.glb'],
     // Photoreal hero props (Poly Haven CC0, scripts/fetch-assets.mjs,
     // assets-manifest.json). Deferred + optional: procedural game never
     // waits on them, they stream in and dress the store/street.
@@ -19117,6 +19168,7 @@ window.__game = {
   spawnCustomer: (ids) => spawnCustomer(ids || null),
   startCheckout,
   giveBasketItems: (ids) => { const c = G.customers[0]; if (!c) return false; c.basket = ids.map((id) => ({ id, inst: null, row: 0 })); c.total = ids.reduce((a, id) => a + byId[id].price, 0); c.hasBasket = true; c.basketMesh.visible = true; syncBasketContents(c); return true; },
+  productState: () => PRODUCTS.map((p) => { const m = productMesh(p); let meshes=0,tris=0; m.traverse(o=>{if(o.isMesh){meshes++; const g=o.geometry; tris += (g.index ? g.index.count : g.attributes.position?.count || 0)/3;}}); return {id:p.id, real:!!m.userData.realProduct, model:PRODUCT_MODELS[p.id]?.model||null, labelPx:productLabelTex(p).image.width, meshes, tris:Math.round(tris)}; }),
   basketInfo: () => { const c = G.customers[0]; return c ? { visible: !!c.basketMesh?.visible, contents: c.basketContents || 0, slats: c.basketMesh?.userData.slatCount || 0, meshes: (() => { let n = 0; c.basketMesh?.traverse((o) => { if (o.isMesh) n++; }); return n; })() } : null; },
   setCustSpeed: (m) => { G.custSpeedMul = m; },
   setAmbient: (on) => { G.ambient = !!on; },

@@ -288,6 +288,71 @@
       "sha256_16": "f10f176f766b2270",
       "fetched": "2026-12-28",
       "optimized": "gltf-transform meshopt/webp"
+    },
+    {
+      "file": "public/models/products/football.glb",
+      "source": "mint",
+      "id": "classic-soccer-ball",
+      "licence": "CC0 1.0",
+      "commercial": true,
+      "attributionRequired": false,
+      "page": "https://mint.gg/free-3d-models/classic-soccer-ball",
+      "bytes": 138284,
+      "sha256_16": "73501fab6d601375",
+      "fetched": "2026-12-28",
+      "optimized": "gltf-transform meshopt/webp"
+    },
+    {
+      "file": "public/models/products/blocks.glb",
+      "source": "mint",
+      "id": "plastic-building-brick",
+      "licence": "CC0 1.0",
+      "commercial": true,
+      "attributionRequired": false,
+      "page": "https://mint.gg/free-3d-models/plastic-building-brick",
+      "bytes": 69484,
+      "sha256_16": "86922910562f9cea",
+      "fetched": "2026-12-28",
+      "optimized": "gltf-transform meshopt/webp"
+    },
+    {
+      "file": "public/models/products/charger.glb",
+      "source": "mint",
+      "id": "wall-charger",
+      "licence": "CC0 1.0",
+      "commercial": true,
+      "attributionRequired": false,
+      "page": "https://mint.gg/free-3d-models/wall-charger",
+      "bytes": 100720,
+      "sha256_16": "a0e717f9219314a6",
+      "fetched": "2026-12-28",
+      "optimized": "gltf-transform meshopt/webp"
+    },
+    {
+      "file": "public/models/products/torch.glb",
+      "source": "mint",
+      "id": "flashlight",
+      "licence": "CC0 1.0",
+      "commercial": true,
+      "attributionRequired": false,
+      "page": "https://mint.gg/free-3d-models/flashlight",
+      "bytes": 112128,
+      "sha256_16": "583a7b16340fd7ba",
+      "fetched": "2026-12-28",
+      "optimized": "gltf-transform meshopt/webp"
+    },
+    {
+      "file": "public/models/products/soap.glb",
+      "source": "mint",
+      "id": "pink-bar-of-soap",
+      "licence": "CC0 1.0",
+      "commercial": true,
+      "attributionRequired": false,
+      "page": "https://mint.gg/free-3d-models/pink-bar-of-soap",
+      "bytes": 53424,
+      "sha256_16": "299250589c4394b2",
+      "fetched": "2026-12-28",
+      "optimized": "gltf-transform meshopt/webp"
     }
   ]
 }

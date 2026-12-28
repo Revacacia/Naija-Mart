@@ -8,3 +8,6 @@ teddy bear, toy car, earbuds case, lotion bottle, shampoo bottle (optimized
 locally, lazy-loaded). Hangtags/packaging are original fictional artwork.
 Staff humans: Microsoft Rocketbox Female_Adult_07 + Male_Adult_05, MIT
 license, optimized locally; distinct from customer avatars.
+Added 2026-12-28: Mint CC0 football, building brick, wall charger, flashlight,
+pink bar of soap (optimized locally, lazy-loaded). Coffee/pasta/cereal/sugar/
+biscuit use existing CC0 carton/pouch/chip-bag shapes with original labels.
