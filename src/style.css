@@ -1258,3 +1258,53 @@ button:focus-visible,summary:focus-visible{outline:3px solid #facc15;outline-off
   #objective-text{font-size:13.5px}
   #toasts{top:calc(196px + env(safe-area-inset-top))!important}
 }
+
+/* ---- in-game phone, landscape (Shem Dec 29: vertical perfect,
+   horizontal issue). The portrait phone frame was squeezed into short
+   landscape height: Loan/End Day fell below the fold and the dock sat
+   off-screen, so home had to scroll. Landscape turns the phone wide
+   like a real phone rotated: widget left, 5x2 app grid right, dock
+   under the apps — everything visible, no scrolling. Portrait rules
+   above are untouched. ---- */
+@media (orientation:landscape) and (max-height:520px){
+  #phone-frame{width:min(760px,96vw);height:min(96dvh,430px);
+    border-width:8px;border-radius:36px}
+  .phone-status{padding:6px 20px 2px}
+  .phone-notch{width:72px;height:14px}
+  #phone-home{display:grid;grid-template-columns:208px minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr) auto;
+    grid-template-areas:"widget apps" "widget dock";
+    gap:10px 16px;padding:10px 16px 8px;overflow:hidden}
+  #phone-widget{grid-area:widget;margin:0;display:flex;flex-direction:column;
+    justify-content:center;padding:14px 16px}
+  #phone-widget-clock{font-size:34px}
+  #phone-apps{grid-area:apps;grid-template-columns:repeat(5,minmax(0,1fr));
+    gap:8px;align-content:center}
+  .phone-app{min-height:72px;font-size:13px}
+  .app-icon{width:52px;height:52px;font-size:26px}
+  #phone-dock{grid-area:dock;margin:0;padding:6px 10px}
+  #phone-dock .phone-app{min-height:54px}
+  #phone-dock .app-icon{width:44px;height:44px;font-size:22px}
+  #phone-home-bar{height:22px;margin:0 auto 2px}
+  #phone-home-bar::after{top:8px}
+  /* app screens use the same wide rotated-phone frame */
+  body.phone-app-open #panel{width:min(760px,96vw);height:min(96dvh,430px);
+    max-height:min(96dvh,430px);border-width:8px;border-radius:36px}
+  body.phone-app-open #panel-body{padding:10px 14px}
+}
+/* very short landscape (browser chrome eating height): same layout,
+   one size down so widget + 2 app rows + dock still fit whole */
+@media (orientation:landscape) and (max-height:380px){
+  #phone-frame{height:98dvh}
+  #phone-home{grid-template-columns:178px minmax(0,1fr);gap:8px 12px;padding:8px 12px 6px}
+  #phone-widget{padding:10px 12px}
+  #phone-widget-clock{font-size:26px}
+  #phone-widget-sub{font-size:12.5px}
+  #phone-widget-cash{font-size:16px;margin-top:5px}
+  .phone-app{min-height:62px;font-size:12px;gap:4px}
+  .app-icon{width:44px;height:44px;font-size:22px;border-radius:14px}
+  #phone-dock{padding:4px 8px}
+  #phone-dock .phone-app{min-height:46px}
+  #phone-dock .app-icon{width:38px;height:38px;font-size:19px}
+  body.phone-app-open #panel{height:98dvh;max-height:98dvh}
+}
