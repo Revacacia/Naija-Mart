@@ -1062,8 +1062,8 @@ function buildPuddles() {
   // pavement joints, shop forecourt. Dark, near-mirror roughness so the
   // overcast sky reflects; opacity follows wetness (builds + dries).
   puddleGroup = new THREE.Group(); puddleGroup.name = 'rain-puddles';
-  puddleMat = new THREE.MeshStandardMaterial({ color: 0x33424e, roughness: 0.06,
-    metalness: 0.25, transparent: true, opacity: 0, depthWrite: false });
+  puddleMat = new THREE.MeshStandardMaterial({ color: 0x8fb6c9, roughness: 0.03,
+    metalness: 0.35, transparent: true, opacity: 0, depthWrite: false, envMapIntensity: 2.4 });
   const geo = new THREE.CircleGeometry(1, 20);
   const add = (x, y, z, sx, sz, ry) => {
     const m = new THREE.Mesh(geo, puddleMat);
@@ -1112,10 +1112,14 @@ function updateLife(dt) {
   // only resolvable as streaks within ~20m, beyond that fog carries it).
   const raining = L.weather === 'rain' && typeof scene !== 'undefined';
   wetness = clamp(wetness + (raining ? dt / 7 : -dt / 45), 0, 1);
+  // Golden hour after rain: streets stay wet + puddles mirror houses
+  // even on a clear evening, drying only after sunset.
+  const _h=hourOfDay(), _ss=sunsetHour();
+  if(!raining && _h>_ss-1.6 && _h<_ss+0.2) wetness=Math.max(wetness,0.62);
   if (!puddleGroup && typeof scene !== 'undefined' && scene) buildPuddles();
   if (puddleGroup) {
     puddleGroup.visible = wetness > 0.03;
-    if (puddleMat) puddleMat.opacity = wetness * 0.62;
+    if (puddleMat) puddleMat.opacity = wetness * 0.78;
   }
   if (raining) {
     if (!rainPoints) {
@@ -1268,7 +1272,7 @@ function renderLifePanel(body) {
   head(`🏠 House progression — level ${houseLevel()}`);
   for (const [k, def] of Object.entries(HOUSE_UPGRADES)) row(`${def.icon} ${def.name}${L.house[k] ? ' ✓' : ''}`, `${def.blurb} · ${fmt(def.cost)}`, L.house[k] ? 'OWNED ✓' : 'BUY ' + fmt(def.cost), () => buyHouseUpgrade(k), !!L.house[k] || G.money < def.cost);
   head('🚌 Transport — Danfo fare vs bicycle');
-  row('🚌 Danfo fares', 'Short hop ₦200 · full House↔Mart ₦500 · fuel scarcity +20% · rain +10%. No money = fare debt, no softlock. Danfo Classic by Melange Studio (CC BY 4.0). Street layout inspired by OpenStreetMap Nigerian street structure; © OpenStreetMap contributors, ODbL — no map data copied.', null);
+  row('🚌 Danfo fares', 'Short hop ₦200 · full House↔Mart ₦500 · fuel scarcity +20% · rain +10%. No money = fare debt, no softlock. Danfo Classic by Melange Studio (CC BY 4.0). Ikeja street names/heights from OpenStreetMap (Allen Ave · Opebi Rd · Toyin St triangle, building levels median 3); © OpenStreetMap contributors, ODbL. Layout compressed to game scale around the mart/house so saves and the Danfo route keep working.', null);
   row(`🚲 Bicycle ${G.bike.owned ? 'owned · condition ' + Math.round(G.bike.condition ?? 100) + '% · ' + (G.bike.km || 0).toFixed(1) + 'km' : 'not owned'}`,
     G.bike.owned ? 'Wear slows you down. Service restores condition.' : 'Choice: BUY OWN ₦15,000 once (ride free after, repairs ₦1,500) or RENT ₦1,500/day at the bicycle. Danfo ₦500/trip.',
     G.bike.owned ? '🔧 REPAIR ₦1,500' : 'BUY ₦15,000', () => { G.bike.owned ? repairBicycle() : buyBicycle(); renderPanel(); });
@@ -1824,10 +1828,10 @@ function buildStore() {
       board.position.set(x-3.9,2.1,21.6);board.rotation.y=0.35;scene.add(board);
       box(0.09,2.1,0.09,0x4b5563,x-3.9,1.05,21.6,{cast:false});
     };
-    sideRoad(-28,'ADEOLA CLOSE'); sideRoad(28,'MARKET ROAD');
+    sideRoad(-28,'TOYIN STREET'); sideRoad(28,'OPEBI ROAD');
     const mainBoard=signPlane(3.2,0.6,(c,w,h)=>{c.fillStyle='#0b3d24';c.fillRect(0,0,w,h);
       c.fillStyle='#facc15';c.font='900 46px sans-serif';c.textAlign='center';c.textBaseline='middle';
-      c.fillText('NAIJA MART STREET',w/2,h/2);});
+      c.fillText('ALLEN AVENUE · IKEJA',w/2,h/2);});
     mainBoard.position.set(-13.5,2.2,12.6);mainBoard.rotation.y=0.25;scene.add(mainBoard);
     box(0.09,2.2,0.09,0x4b5563,-13.5,1.1,12.6,{cast:false});
   }
@@ -5303,10 +5307,10 @@ function danfoSweptAudit(){
 // or leaving stops it. Loitering to stage 3 costs a little reputation;
 // buying earns a little goodwill. Your choice, your consequence.
 const RIVAL_SHOPS = [
-  { id:'freshmart', name:'FRESHMART', owner:'Sister Funmi', x:4.4, z:28, ry:Math.PI/2, seed:3, color:0x16a34a, sub:'Adeola Street' },
-  { id:'priceking', name:'PRICE KING', owner:'Brother Chidi', x:47.6, z:47, ry:-Math.PI/2, seed:7, color:0x2563eb, sub:'Palm Avenue' },
-  { id:'unity', name:'UNITY STORES', owner:'Alhaji Musa', x:26, z:63.6, ry:Math.PI, seed:11, color:0xd97706, sub:'Unity Close' },
-  { id:'mamabisi', name:'MAMA BISI PROVISIONS', owner:'Mama Bisi', x:-120, z:-103.6, ry:0, seed:17, color:0x9d174d, sub:'South Avenue' },
+  { id:'freshmart', name:'FRESHMART', owner:'Sister Funmi', x:4.4, z:28, ry:Math.PI/2, seed:3, color:0x16a34a, sub:'Toyin Street' },
+  { id:'priceking', name:'PRICE KING', owner:'Brother Chidi', x:47.6, z:47, ry:-Math.PI/2, seed:7, color:0x2563eb, sub:'Opebi Road' },
+  { id:'unity', name:'UNITY STORES', owner:'Alhaji Musa', x:26, z:63.6, ry:Math.PI, seed:11, color:0xd97706, sub:'Isaac John Street' },
+  { id:'mamabisi', name:'MAMA BISI PROVISIONS', owner:'Mama Bisi', x:-120, z:-103.6, ry:0, seed:17, color:0x9d174d, sub:'Oduduwa Crescent' },
 ];
 let activeRival = null;
 const rivalRuntime = {}; // id -> {owner, loiterT, stage, boughtT, wasInside, repHit}
@@ -5553,7 +5557,7 @@ function buildDanfoCorridor() {
       c.fillText(text,cw/2,ch*0.46);c.fillStyle='#facc15';c.font='800 38px sans-serif';
       c.fillText(sub,cw/2,ch*0.78);},{double:true,emissive:true});
     m.position.set(x,y,z);m.rotation.y=ry;parent.add(m);return m;};
-  const dashTransforms=[],treeTransforms=[],lampTransforms=[],postTransforms=[],jointTransforms=[];
+  const dashTransforms=[],treeTransforms=[],lampTransforms=[],postTransforms=[],jointTransforms=[],crackTransforms=[];
   // Every street in one graph so pavements can stop at real junctions
   // (and at T-junctions mid-segment) instead of slabbing across the
   // crossing carriageway, while staying continuous through collinear
@@ -5611,8 +5615,19 @@ function buildDanfoCorridor() {
     const cx=(x1+x2)/2,cz=(z1+z2)/2,c=chunk(cx,cz,Math.max(30,len/2+24)),g=c.group;
     const rx=-Math.sin(h),rz=Math.cos(h),ux=Math.cos(h),uz=Math.sin(h);
     const jy=(segSeq++%4)*0.0016; // kill coplanar z-fighting at overlaps
-    B(g,len+4,0.04,16.5,opts.ground||0x8f9a72,cx,-0.035-jy,cz,-h); // grass apron, edge behind frontage
-    B(g,len+1.2,0.06,7.3,0x3a3f44,cx,0.012+jy,cz,-h);            // asphalt carriageway
+    B(g,len+4,0.04,16.5,opts.ground||0x7d8a63,cx,-0.035-jy,cz,-h); // grass apron, edge behind frontage
+    // wet cracked asphalt (after-rain sheen): shared photo texture,
+    // low roughness so golden sun + sky reflect off the carriageway
+    const tar=B(g,len+1.2,0.06,7.3,0x3a3f44,cx,0.012+jy,cz,-h);
+    tar.material=danfoCorridor._tarMat||(danfoCorridor._tarMat=(()=>{
+      const t=new THREE.TextureLoader().load('textures/asphalt-base.jpg');
+      t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(10,1);t.colorSpace=THREE.SRGBColorSpace;
+      return new THREE.MeshStandardMaterial({map:t,color:0xc3c9ce,roughness:.48,metalness:.05,
+        normalMap:ART_PBR.asphalt.normalMap,normalScale:new THREE.Vector2(.7,.7),
+        roughnessMap:ART_PBR.asphalt.roughnessMap,envMapIntensity:.85});})());
+    for(let d=3.5;d<len-2;d+=6.7){ // cracked/patchy spots, some places only
+      if(((d*13+len*7)%10)<4)continue;
+      crackTransforms.push({x:x1+ux*d+rx*((d%3)-1)*1.5,z:z1+uz*d+rz*((d%3)-1)*1.5,h,s:.8+((d*29)%10)/14});}
     const breaks=tBreaks(seg);
     const nearBreak=(d,pad)=>breaks.some(t=>Math.abs(d-t)<pad);
     // pavement pieces: continuous along the street, dropped at junctions
@@ -5629,6 +5644,8 @@ function buildDanfoCorridor() {
         pv.name='pavement';
         const kb=B(g,plen,0.13,0.26,0x6b7280,px+rx*side*3.78,0.065+jy,pz+rz*side*3.78,-h); // dark kerb
         kb.name='kerb';
+        const dr=B(g,plen,0.05,0.42,0x232a26,px+rx*side*4.12,0.028+jy,pz+rz*side*4.12,-h); // Lagos open drain
+        dr.name='open-drain';
         // grass verge is the apron itself behind the pavement (no extra slab)
         for(let d=p0+2.6;d<p1-0.4;d+=5.2)
           jointTransforms.push({x:x1+ux*d+rx*side*5.0,z:z1+uz*d+rz*side*5.0,h});
@@ -5683,9 +5700,72 @@ function buildDanfoCorridor() {
     zebra(g,x,z,0);
   }
   // buildings/shops along the route (chunked; fewer on low-end)
-  const shopNames=['MAMA NGOZI','BARBER','POS · PRINT','PHARMACY','BAKERY','TAILOR','PHONE REPAIR','COLD STORE','PROVISION','BUKA','SALON','BOOKSHOP'];
+  const shopNames=['HOTEL','BANK','PHARMACY','EATERY','LOUNGE','BOUTIQUE','PHONE SHOP','SUPERMARKET','OFFICE PLAZA','SALON','BARBER','BUKA','POS · PRINT','COLD STORE','TAILOR','BOOKSHOP'];
   const wallCols=[0xe8dcc0,0xdbeafe,0xfce7f3,0xdcfce7,0xf3d9a4,0xe5d3b3,0xd9e6d0];
   let buildingSeq=0;
+  // Ikeja converted-house/commercial facades (photo reference: Allen/
+  // Opebi/Toyin frontage = former houses turned hotels/offices/eateries,
+  // 2-4 storeys per OSM building:levels, balconies, AC units, burglar
+  // bars, shopfront shutters, weather stains). 4 shared canvas variants.
+  const facadeMats=[0,1,2,3].map(v=>{
+    const {tex}=canvasTex(256,384,(c,w,h)=>{
+      const base=['#e8dcc0','#dfe6ea','#f0e2c8','#e2d8ce'][v];
+      c.fillStyle=base;c.fillRect(0,0,w,h);
+      for(let i=0;i<900;i++){c.fillStyle=`rgba(90,75,55,${0.03+((i*37)%10)/220})`;
+        c.fillRect((i*173+v*61)%w,(i*269)%h,3,3);}
+      // rain stains under parapet + floor bands
+      for(let f=0;f<4;f++){const y=f*96;
+        c.fillStyle='rgba(70,60,45,.28)';c.fillRect(0,y,w,5);
+        for(let i=0;i<7;i++){c.fillStyle='rgba(80,70,55,.13)';
+          c.fillRect((i*41+v*23)%w,y+5,7,34+((i*29)%30));}
+        // windows with frames, glass gradient, burglar bars, AC
+        for(let i=0;i<3;i++){const x=18+i*82,wy=y+18;
+          c.fillStyle='#f4f1e8';c.fillRect(x-3,wy-3,58,64);
+          const gr=c.createLinearGradient(x,wy,x+52,wy+58);
+          gr.addColorStop(0,'#9fc4d8');gr.addColorStop(.45,'#33424e');gr.addColorStop(1,'#6d8a99');
+          c.fillStyle=gr;c.fillRect(x,wy,52,58);
+          c.strokeStyle='rgba(20,24,28,.85)';c.lineWidth=2;
+          for(let b=1;b<5;b++){c.beginPath();c.moveTo(x+b*10.4,wy);c.lineTo(x+b*10.4,wy+58);c.stroke();}
+          c.beginPath();c.moveTo(x,wy+29);c.lineTo(x+52,wy+29);c.stroke();
+          if((i+f+v)%2===0){c.fillStyle='#cfd6da';c.fillRect(x+30,wy+62,24,16);
+            c.fillStyle='#8b959c';for(let l=0;l<3;l++)c.fillRect(x+32,wy+65+l*4,20,2);}}
+        // balcony rail shadow line
+        c.fillStyle='rgba(40,36,30,.55)';c.fillRect(8,y+84,w-16,4);
+        for(let i=0;i<24;i++)c.fillRect(10+i*10,y+72,2,12);
+      }
+      // ground shopfront: shutter + dark opening
+      c.fillStyle='#2b333a';c.fillRect(14,h-74,104,74);
+      c.strokeStyle='rgba(190,200,205,.5)';c.lineWidth=2;
+      for(let y=h-68;y<h;y+=7){c.beginPath();c.moveTo(14,y);c.lineTo(118,y);c.stroke();}
+      c.fillStyle='#1d262e';c.fillRect(140,h-74,100,74);
+      c.fillStyle='rgba(160,200,220,.35)';c.fillRect(146,h-68,40,62);
+    });
+    return new THREE.MeshStandardMaterial({map:tex,roughness:.82,envMapIntensity:.45});
+  });
+  const fenceMat=(()=>{const {tex}=canvasTex(256,128,(c,w,h)=>{
+    c.fillStyle='#ddd3ba';c.fillRect(0,0,w,h);
+    for(let i=0;i<500;i++){c.fillStyle=`rgba(90,75,55,${0.04+((i*31)%10)/200})`;
+      c.fillRect((i*149)%w,(i*211)%h,3,3);}
+    c.fillStyle='#b9ac8e';c.fillRect(0,0,w,10); // coping
+    // electric fence wires + insulators
+    c.strokeStyle='rgba(30,30,30,.8)';c.lineWidth=2;
+    for(const y of[16,24,32]){c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke();}
+    c.fillStyle='#374151';for(let x=8;x<w;x+=32)c.fillRect(x,12,4,24);
+    // black metal gate (centre) with vertical bars
+    c.fillStyle='#14181c';c.fillRect(88,38,80,h-38);
+    c.strokeStyle='rgba(200,205,210,.55)';
+    for(let x=94;x<164;x+=9){c.beginPath();c.moveTo(x,40);c.lineTo(x,h);c.stroke();}
+    c.strokeStyle='#facc15';c.lineWidth=3;c.strokeRect(88,38,80,h-38);
+    c.fillStyle='rgba(70,60,45,.35)';c.fillRect(0,h-12,w,12); // splash stain
+  });return new THREE.MeshStandardMaterial({map:tex,roughness:.9});})();
+  const compoundMat=(()=>{const {tex}=canvasTex(128,128,(c,w,h)=>{
+    c.fillStyle='#a89a80';c.fillRect(0,0,w,h); // interlocking paving
+    c.strokeStyle='rgba(60,52,40,.55)';c.lineWidth=3;
+    for(let i=0;i<=4;i++){c.beginPath();c.moveTo(i*32,0);c.lineTo(i*32,h);c.stroke();
+      c.beginPath();c.moveTo(0,i*32);c.lineTo(w,i*32);c.stroke();}
+    for(let i=0;i<300;i++){c.fillStyle='rgba(70,60,45,.15)';c.fillRect((i*97)%w,(i*57)%h,2,2);}
+  });tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(3,1);
+    return new THREE.MeshStandardMaterial({map:tex,roughness:.6,envMapIntensity:.5});})();
   const building=(g,x0,z0,ry,w=6.4,d=5,h=3.6,label=null)=>{
     const horiz0=Math.abs(Math.cos(ry))>0.5;
     const hw=(horiz0?w:d)/2,hd=(horiz0?d:w)/2;
@@ -5697,14 +5777,36 @@ function buildDanfoCorridor() {
     }
     if(x===null){danfoCorridor.buildingsSkipped++;return null;}
     danfoCorridor.buildings.push({x,z,hw,hd,label:label||'building'});
-    const col=wallCols[buildingSeq%wallCols.length];buildingSeq++;
-    const body=B(g,w,h,d,col,x,h/2,z,ry);
-    B(g,w+0.55,0.24,d+0.55,buildingSeq%3?0x92400e:0x374151,x,h+0.22,z,ry);
-    // window/door strip facing road (local +z after ry)
+    const seq=buildingSeq++;
+    const col=wallCols[seq%wallCols.length];
+    // OSM building:levels for Allen/Opebi bbox: median 3, mostly 2-4
+    const levels=[2,3,3,4,3,2,5,3,4,3][seq%10];
+    const H=Math.max(h,levels*2.95);
+    const body=B(g,w,H,d,col,x,H/2,z,ry);
+    B(g,w+0.55,0.3,d+0.55,seq%3?0x6b4a2f:0x374151,x,H+0.18,z,ry); // parapet roof
+    if(seq%3===2){const tank=new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.62,1.15,12),
+      MAT(0x1f2937,{roughness:.85}));tank.position.set(x+Math.cos(ry)*w*0.28,H+0.9,z-Math.sin(ry)*w*0.28);g.add(tank);}
     const fx=Math.sin(ry),fz=Math.cos(ry);
-    B(g,w*0.72,1.05,0.08,0x1f2a33,x+fx*(d/2+0.05),h*0.55,z+fz*(d/2+0.05),ry);
-    B(g,0.95,2.05,0.09,0x4a2f18,x+fx*(d/2+0.06),1.03,z+fz*(d/2+0.06),ry);
-    if(label&&!LOW_END)sign(g,label,'open',x+fx*(d/2+0.14),h-0.42,z+fz*(d/2+0.14),ry,Math.min(3.4,w*0.62),'#ffffff','#0b3d24');
+    // photo-style facade skin (windows/balcony/AC/bars/shopfront)
+    const fac=new THREE.Mesh(new THREE.PlaneGeometry(w,H),facadeMats[seq%4]);
+    fac.position.set(x+fx*(d/2+0.04),H/2,z+fz*(d/2+0.04));fac.rotation.y=ry;fac.receiveShadow=true;g.add(fac);
+    if(!LOW_END){const facB=new THREE.Mesh(new THREE.PlaneGeometry(w,H),facadeMats[(seq+1)%4]);
+    facB.position.set(x-fx*(d/2+0.04),H/2,z-fz*(d/2+0.04));facB.rotation.y=ry+Math.PI;g.add(facB);
+    for(const sgn of[-1,1]){const facS=new THREE.Mesh(new THREE.PlaneGeometry(d,H),facadeMats[(seq+2)%4]);
+      facS.position.set(x+Math.cos(ry)*sgn*(w/2+0.04),H/2,z-Math.sin(ry)*sgn*(w/2+0.04));
+      facS.rotation.y=ry+sgn*Math.PI/2;g.add(facS);}}
+    // balcony slab on upper floor
+    if(levels>=2)B(g,w*0.8,0.12,0.85,0xd8cfb8,x+fx*(d/2+0.42),3.05,z+fz*(d/2+0.42),ry);
+    // Lagos perimeter fence + gate + interlocking compound strip
+    const fence=new THREE.Mesh(new THREE.PlaneGeometry(w+0.6,1.9),fenceMat);
+    fence.position.set(x+fx*(d/2+0.34),0.95,z+fz*(d/2+0.34));fence.rotation.y=ry;fence.receiveShadow=true;g.add(fence);
+    for(const sgn of[-1,1])B(g,0.34,2.15,0.34,0xcbbfa0,
+      x+fx*(d/2+0.34)+Math.cos(ry)*sgn*(w/2+0.3),1.07,
+      z+fz*(d/2+0.34)-Math.sin(ry)*sgn*(w/2+0.3),ry);
+    const comp=new THREE.Mesh(new THREE.PlaneGeometry(w+0.6,0.7),compoundMat);
+    comp.rotation.set(-Math.PI/2,0,-ry);comp.position.set(x+fx*(d/2+0.68),0.045,z+fz*(d/2+0.68));
+    comp.receiveShadow=true;g.add(comp);
+    if(label&&!LOW_END)sign(g,label,'open',x+fx*(d/2+0.16),Math.min(H-0.42,4.6),z+fz*(d/2+0.16),ry,Math.min(3.4,w*0.62),'#ffffff','#0b3d24');
     const horiz=Math.abs(Math.cos(ry))>0.5;
     addCollider(x-(horiz?w:d)/2,z-(horiz?d:w)/2,x+(horiz?w:d)/2,z+(horiz?d:w)/2);
     return body;
@@ -5756,14 +5858,14 @@ function buildDanfoCorridor() {
   }
   { // street-name signs so a stroll has somewhere to go
     const names=[
-      [14,21,'ADEOLA STREET','mart south neighbourhood',0],
-      [38,21,'PALM AVENUE','shops · suya · barber',0],
-      [54,21,'UNITY ROAD','east neighbourhood',0],
-      [2,34.5,'ADEOLA ST →','football pitch · Unity Close',Math.PI],
-      [26,50.5,'UNITY CLOSE','mini football pitch',Math.PI],
-      [-128,-74,'MIDDLE STREET','house south loop',0],
-      [-120,-90.5,'SOUTH AVENUE','house neighbourhood',Math.PI],
-      [-113,-44,'CHURCH CLOSE','north close',0],
+      [14,21,'TOYIN STREET','hotels · eateries · flats',0],
+      [38,21,'OPEBI ROAD','offices · plazas · suya',0],
+      [54,21,'ADENIYI JONES AVE','east neighbourhood',0],
+      [2,34.5,'TOYIN ST →','football pitch · Isaac John St',Math.PI],
+      [26,50.5,'ISAAC JOHN STREET','Ikeja GRA · mini pitch',Math.PI],
+      [-128,-74,'JOEL OGUNNAIKE ST','house south loop',0],
+      [-120,-90.5,'ODUDUWA CRESCENT','Ikeja GRA neighbourhood',Math.PI],
+      [-113,-44,'AROMIRE STREET','north close',0],
     ];
     for(const [x,z,text,sub,ry] of names){
       const g=chunk(x,z,34).group;
@@ -5780,7 +5882,7 @@ function buildDanfoCorridor() {
     B(g,0.18,0.06,8.5,0xffffff,26,0.05,46);
     for(const gx of[19,33]){B(g,0.12,1.6,0.12,0xffffff,gx,0.8,44.4);B(g,0.12,1.6,0.12,0xffffff,gx,0.8,47.6);
       B(g,0.12,0.12,3.3,0xffffff,gx,1.6,46);}
-    sign(g,'UNITY PITCH','street football',26,2.6,40.8,Math.PI,3.6,'#14532d','#ffffff');
+    sign(g,'ISAAC JOHN PITCH','street football',26,2.6,40.8,Math.PI,3.6,'#14532d','#ffffff');
   }
   { // suya spot + POS kiosk on Palm Avenue
     const g=landmark(43,28);
@@ -5788,7 +5890,7 @@ function buildDanfoCorridor() {
     const um=new THREE.Mesh(new THREE.ConeGeometry(1.9,0.7,10),MAT(0xdc2626,{roughness:0.9}));
     um.position.set(43,2.15,28);g.add(um);
     B(g,0.08,1.9,0.08,0x6b4423,43,0.95,28);
-    sign(g,'SUYA SPOT','Palm Avenue',43,2.9,26.9,Math.PI,3.0,'#7f1d1d','#ffffff');
+    sign(g,'SUYA SPOT','Opebi Road',43,2.9,26.9,Math.PI,3.0,'#7f1d1d','#ffffff');
     addCollider(41.6,27.2,44.4,28.8);
   }
   // rival shops: enterable interiors on the neighbourhood streets
@@ -5976,7 +6078,7 @@ function buildDanfoCorridor() {
     const cols=[0xe8dcc0,0xdbeafe,0xfce7f3,0xdcfce7,0xf3d9a4,0xe5d3b3,0xd9e6d0,0xfef3c7];
     for(let i=0;i<n;i++){ const t=(i+0.5)/n;
       backdrop.push({x:x0+(x1-x0)*t,z:z0+(z1-z0)*t,ry,w:8.8,d:6,
-        h:4+(((i*37+Math.round(x0+z0))%10)+10)%10/10*2.6,col:cols[(i+Math.abs(Math.round(x0)))%cols.length]});
+        h:[5.9,8.9,8.9,11.8,8.9,5.9,14.8,8.9][Math.abs(i*3+Math.round(x0+z0))%8],col:cols[(i+Math.abs(Math.round(x0)))%cols.length]});
       if(i%2===0)treeTransforms.push({x:x0+(x1-x0)*t+Math.sin(ry)*4.6,
         z:z0+(z1-z0)*t+Math.cos(ry)*4.6,s:1.05}); }
   };
@@ -6038,8 +6140,23 @@ function buildDanfoCorridor() {
     (d,it)=>{d.position.set(it.x,0.43,it.z);d.rotation.set(0,0,0);d.scale.set(1,1,1);});
   instanced(new THREE.BoxGeometry(0.09,0.012,2.2),MAT(0xa79f8d),jointTransforms,
     (d,it)=>{d.position.set(it.x,0.105,it.z);d.rotation.set(0,-it.h,0);d.scale.set(1,1,1);});
+  { // cracked asphalt decals: branching dark cracks + patch edge
+    const {tex}=canvasTex(256,256,(c,w,h)=>{c.clearRect(0,0,w,h);
+      c.strokeStyle='rgba(12,13,15,.92)';c.lineCap='round';
+      let sd=41;const rr=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
+      for(let i=0;i<9;i++){let x=30+rr()*190,y=20+rr()*40;c.lineWidth=2+rr()*3;
+        c.beginPath();c.moveTo(x,y);
+        for(let k=0;k<7;k++){x+=(rr()-.5)*56;y+=22+rr()*26;c.lineTo(x,y);}c.stroke();}
+      c.fillStyle='rgba(20,22,25,.35)';c.fillRect(58,150,130,74); // tar patch
+      c.strokeStyle='rgba(0,0,0,.6)';c.lineWidth=3;c.strokeRect(58,150,130,74);});
+    const cm=instanced(new THREE.PlaneGeometry(2.6,2.6),
+      new THREE.MeshStandardMaterial({map:tex,transparent:true,roughness:.5,depthWrite:false,
+        polygonOffset:true,polygonOffsetFactor:-2}),crackTransforms,
+      (d,it)=>{d.position.set(it.x,0.052,it.z);d.rotation.set(-Math.PI/2,0,-it.h);d.scale.setScalar(it.s);});
+    if(cm)cm.name='cracked-asphalt';
+  }
   const backdropBodies=instanced(new THREE.BoxGeometry(1,1,1),
-    new THREE.MeshStandardMaterial({roughness:0.9}),backdrop,
+    new THREE.MeshStandardMaterial({map:facadeMats[1].map,roughness:0.9}),backdrop,
     (d,it)=>{d.position.set(it.x,it.h/2,it.z);d.rotation.set(0,it.ry,0);d.scale.set(it.w,it.h,it.d);});
   if(backdropBodies){ backdropBodies.name='backdrop-buildings';
     backdrop.forEach((it,i)=>backdropBodies.setColorAt(i,new THREE.Color(it.col)));
@@ -15080,7 +15197,7 @@ function updatePowerSchedule() {
 function sunsetHour(day=G.day){ // variable sunset 6-8pm, seeded per day
   const r=powerRng(G.powerSeed||12345, day*331+7); return 18 + r()*2;
 }
-let _stars=null, _neonLight=null, _neonTrim=null;
+let _stars=null, _neonLight=null, _neonTrim=null, _goldenSky=null;
 function ensureNightSky(){
   if(_stars) return;
   const n=900, pos=new Float32Array(n*3);
@@ -15089,6 +15206,16 @@ function ensureNightSky(){
   const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
   _stars=new THREE.Points(geo,new THREE.PointsMaterial({color:0xffffff,size:0.55,sizeAttenuation:false,transparent:true,opacity:0,fog:false}));
   _stars.name='night-stars'; scene.add(_stars);
+  // Golden-hour sky dome: warm horizon gradient over the blue skybox,
+  // opacity follows golden factor (low sun right after rain).
+  const {tex:_gTex}=canvasTex(64,256,(c,w,h)=>{const gr=c.createLinearGradient(0,0,0,h);
+    gr.addColorStop(0,'rgba(70,90,140,0)');gr.addColorStop(.45,'rgba(240,160,90,.55)');
+    gr.addColorStop(.72,'rgba(255,150,60,.92)');gr.addColorStop(1,'rgba(255,120,50,.95)');
+    c.fillStyle=gr;c.fillRect(0,0,w,h);});
+  _goldenSky=new THREE.Mesh(new THREE.SphereGeometry(80,24,14),
+    new THREE.MeshBasicMaterial({map:_gTex,transparent:true,opacity:0,side:THREE.BackSide,
+      depthWrite:false,fog:false}));
+  _goldenSky.name='golden-sky';_goldenSky.renderOrder=2;_goldenSky.frustumCulled=false;scene.add(_goldenSky);
   // Warm-white neon trim around the red main sign + a soft amber
   // forecourt wash. Keep this neutral: saturated green light turned
   // the whole storefront/forecourt green in phone screenshots.
@@ -15118,29 +15245,38 @@ function updateLighting() {
   G.dark = shopDark();
   const weather = ensureLifeState().weather;
   const overcast = weather === 'rain' ? 1 : 0, heatHaze = weather === 'heat' ? 1 : 0;
-  sun.intensity = Math.max(0.015, 1.65 * daylight) * (overcast ? 0.34 : heatHaze ? 1.16 : 1);
-  sun.color.set(overcast ? 0xc3cfdb : h > sunset-1 ? 0xff8c42 : heatHaze ? 0xffe3ae : 0xfff2d0);
+  // Low golden sun right after rain (GTA Ikeja look): warm key light,
+  // long shadows, wet streets bouncing it back.
+  const golden = overcast ? 0 : clamp(1-Math.abs(h-(sunset-0.55))/1.15,0,1) * daylight;
+  window.__goldenHour = +golden.toFixed(3);
+  sun.intensity = Math.max(0.015, 1.65 * daylight) * (overcast ? 0.34 : heatHaze ? 1.16 : 1) * (1+golden*0.55);
+  sun.color.set(overcast ? 0xc3cfdb : golden>0.25 ? 0xffa64d : h > sunset-1 ? 0xff8c42 : heatHaze ? 0xffe3ae : 0xfff2d0);
   // Grey veil: rain fog closes in, sky dims/blurs behind cloud, exposure
   // drops; heat goes warm and hazy. Interior light stays the player's.
   if (scene.fog) {
-    scene.fog.color.set(night>0.7 ? 0x050914 : overcast ? 0x93a5b3 : heatHaze ? 0xd9c9a3 : 0xbfd4e2);
+    scene.fog.color.set(night>0.7 ? 0x050914 : overcast ? 0x93a5b3 : golden>0.25 ? 0xe9c294 : heatHaze ? 0xd9c9a3 : 0xbfd4e2);
     scene.fog.near = overcast ? 30 : heatHaze ? 46 : 58;
-    scene.fog.far = overcast ? 68 : heatHaze ? 86 : 94;
+    scene.fog.far = overcast ? 68 : golden>0.25 ? 82 : heatHaze ? 86 : 94;
   }
-  scene.backgroundIntensity = night>0.05 ? Math.max(0.03,(overcast?0.36:1)*(1-night*0.97)) : overcast ? 0.36 : heatHaze ? 1.06 : 1;
+  scene.backgroundIntensity = night>0.05 ? Math.max(0.03,(overcast?0.36:1-golden*0.38)*(1-night*0.97)) : overcast ? 0.36 : golden>0.25 ? 0.66 : heatHaze ? 1.06 : 1;
+  if(_goldenSky){_goldenSky.material.opacity=Math.min(1,golden*1.35);
+    _goldenSky.visible=golden>0.03;
+    _goldenSky.position.set(player.pos.x,0,player.pos.z);}
   if(_stars){_stars.visible=night>0.35&&!overcast;_stars.material.opacity=clamp((night-0.35)*1.4,0,0.95);
     _stars.position.set(player.pos.x,0,player.pos.z);}
   scene.backgroundBlurriness = overcast ? 0.5 : 0;
-  renderer.toneMappingExposure = overcast ? 1.02 : heatHaze ? 1.16 : night > 0.6 ? 1.04 : 1.03;
+  renderer.toneMappingExposure = overcast ? 1.02 : golden>0.25 ? 1.14 : heatHaze ? 1.16 : night > 0.6 ? 1.04 : 1.03;
   if (scene.environment) scene.environmentIntensity = 0.14 + 0.42 * daylight * (overcast ? 0.55 : 1);
   for (const sh of ART.shafts) {
     const zone = sh.userData.zone || 'aisles';
     const on = powered && lightZoneOn(zone);
     sh.children.forEach((m) => { m.material.opacity = on ? 0.09 + night * 0.16 : 0; });
   }
-  sun.position.set(player.pos.x + 18 - ((h - 8) / 12) * 36, 30 - Math.max(0, h - 17) * 9, player.pos.z + 22);
+  sun.position.set(player.pos.x + 18 - ((h - 8) / 12) * 36 - golden*16,
+    Math.max(5.5, 30 - Math.max(0, h - 17) * 9 - golden*13), player.pos.z + 22 - golden*8);
   sun.target.position.set(player.pos.x, 0, player.pos.z); sun.target.updateMatrixWorld();
-  hemi.intensity = 0.15 + 0.7 * daylight + (overcast ? 0.22 : 0) + (shopLightsLit() ? (G.assets.lights || 0) * 0.045 : 0);
+  hemi.intensity = 0.15 + 0.7 * daylight + (overcast ? 0.22 : 0) + golden*0.12 + (shopLightsLit() ? (G.assets.lights || 0) * 0.045 : 0);
+  hemi.color.set(golden>0.25 ? 0xffe0b8 : 0xeaf2f8);
   interiorLights.forEach((l) => {
     const zone = l.userData.zone || 'aisles';
     l.intensity = (powered && lightZoneOn(zone)) ? 9 + (G.assets.lights || 0) * 2.4 : 0;
@@ -19586,6 +19722,71 @@ function hudContext() {
   if (insideShopAt(player.pos)) return 'shop';
   return 'street';
 }
+// ---- GTA-style Ikeja HUD: minimap, health, street name -------------
+// Street names are the real Allen/Opebi/Toyin triangle + GRA streets
+// (OSM), mapped onto the compressed game graph so saves/route survive.
+const IKEJA_NAMED_STREETS=[
+  ['Allen Avenue',-46,17.2,54,17.2],['Toyin Street',14,17.2,14,66],
+  ['Toyin Street',-28,11,-28,38],['Opebi Road',38,17.2,38,66],
+  ['Adeniyi Jones Avenue',54,17.2,54,66],['Isaac John Street',14,54,54,54],
+  ['Isaac John Street',14,66,54,66],['Obafemi Awolowo Way',-46,-7,-28,11],
+  ['Obafemi Awolowo Way',-64,-29,-46,-7],['Aromire Street',-98,-70.55,-98,-40],
+  ['Joel Ogunnaike Street',-143,-70.55,-98,-70.55],
+  ['Oduduwa Crescent',-143,-94,-98,-94],['Joel Ogunnaike Street',-128,-94,-128,-70.55],
+  ['Adeniyi Jones Avenue',-28,38,54,38],['Allen Avenue',-28,11,14,17.2],
+];
+function streetNameAt(pos=player.pos){
+  if(insideShopAt(pos))return 'Naija Mart · Allen Avenue, Ikeja';
+  if(typeof insideHouseAt==='function'&&insideHouseAt(pos))return 'Home · Joel Ogunnaike St, Ikeja GRA';
+  let best=null;
+  for(const [name,x1,z1,x2,z2] of IKEJA_NAMED_STREETS){
+    const dx=x2-x1,dz=z2-z1,t=clamp(((pos.x-x1)*dx+(pos.z-z1)*dz)/(dx*dx+dz*dz),0,1);
+    const d=Math.hypot(pos.x-(x1+dx*t),pos.z-(z1+dz*t));
+    if(!best||d<best.d)best={name,d};
+  }
+  return best&&best.d<16?best.name+' · Ikeja':'Ikeja, Lagos';
+}
+let _minimapT=0;
+function updateGtaHud(){
+  const nameEl=$('street-name'); if(!nameEl)return;
+  const sn=streetNameAt();
+  if(nameEl.textContent!==sn)nameEl.textContent=sn;
+  clampHomeStats();
+  const health=Math.round(clamp(G.home.energy*.5+G.home.hunger*.3+G.home.freshness*.2,0,100));
+  const bar=$('health-bar'),num=$('health-num');
+  if(bar){bar.style.width=health+'%';
+    bar.style.background=health>55?'#4ade80':health>28?'#facc15':'#ef4444';}
+  if(num&&num.textContent!==String(health))num.textContent=String(health);
+  const cv=$('minimap'); if(!cv)return;
+  const now=performance.now(); if(now-_minimapT<160)return; _minimapT=now;
+  const c=cv.getContext('2d'),W=cv.width,H=cv.height,range=72,sc=W/range;
+  c.fillStyle='#3a4630';c.fillRect(0,0,W,H);
+  const px=x=>W/2+(x-player.pos.x)*sc, pz=z=>H/2+(z-player.pos.z)*sc;
+  const line=(x1,z1,x2,z2,col,w)=>{c.strokeStyle=col;c.lineWidth=w;c.lineCap='round';
+    c.beginPath();c.moveTo(px(x1),pz(z1));c.lineTo(px(x2),pz(z2));c.stroke();};
+  for(const [[x1,z1],[x2,z2]] of NEIGHBOURHOOD_STREETS)line(x1,z1,x2,z2,'#d6d2bc',4);
+  for(const [[x1,z1],[x2,z2]] of EXPLORATION_STUBS)line(x1,z1,x2,z2,'#d6d2bc',4);
+  for(let i=0;i<DANFO_CENTERLINE.length-1;i++)
+    line(DANFO_CENTERLINE[i][0],DANFO_CENTERLINE[i][1],DANFO_CENTERLINE[i+1][0],DANFO_CENTERLINE[i+1][1],'#f2ecd8',6);
+  line(-46,17.2,54,17.2,'#ffffff',7); // Allen Avenue
+  // mart + house + stops
+  c.fillStyle='#22c55e';c.fillRect(px(-11),pz(-8),22*sc,16*sc);
+  c.fillStyle='#facc15';c.font='900 9px sans-serif';c.fillText('MART',px(-8),pz(2));
+  c.fillStyle='#38bdf8';c.beginPath();c.arc(px(-120),pz(-80),4,0,7);c.fill();
+  c.fillStyle='#fff';c.fillText('HOME',px(-128),pz(-74));
+  c.fillStyle='#fbbf24';
+  for(const st of DANFO_STOPS){c.beginPath();c.arc(px(st.center.x),pz(st.center.z),2.6,0,7);c.fill();}
+  // north + player arrow (yaw: forward = sin,-cos)
+  c.fillStyle='#fff';c.font='900 11px sans-serif';c.fillText('N',W-14,14);
+  c.save();c.translate(W/2,H/2);c.rotate(player.yaw);
+  c.fillStyle='#fff';c.strokeStyle='#111';c.lineWidth=1.5;
+  c.beginPath();c.moveTo(0,-8);c.lineTo(5.5,6);c.lineTo(0,3);c.lineTo(-5.5,6);c.closePath();
+  c.fill();c.stroke();c.restore();
+}
+window.__ikejaState=()=>({street:streetNameAt(),golden:window.__goldenHour??null,
+  wetness:+wetness.toFixed(3),puddles:!!puddleGroup?.visible,
+  minimap:!!$('minimap'),health:$('health-num')?.textContent,
+  buildings:danfoCorridor.buildings?.length||0});
 function updateHUD() {
   // Context gate (pass 2): shop management chrome only inside the shop.
   // Danfo/house/street hide BUILD/ORDER/PRICES/LOAN + store objective.
@@ -19618,6 +19819,7 @@ function updateHUD() {
   const dayChip = $('day-chip');
   if (dayChip) dayChip.title = `Day ${G.day}${G.dark ? ' · no light' : G.powerOut && !G.genOn ? ' · NEPA out, daylight' : G.genOn ? ' · generator on' : ''}`;
   setHudText('clock', clockText());
+  updateGtaHud();
   const lvl = 'Store<br>level ' + storeLevel();
   if (_hudCache['level-text'] !== lvl) { _hudCache['level-text'] = lvl; $('level-text').innerHTML = lvl; }
   const barW = (G.xp % 100) + '%';
