@@ -1099,9 +1099,9 @@ function syncLifeVisuals() {
   if (L.event === 'road') for (let i = 0; i < 5; i++) { const cone = new THREE.Mesh(new THREE.ConeGeometry(0.22,0.55,10), new THREE.MeshStandardMaterial({ color:0xf97316 })); cone.position.set(-16 + i * 1.1,0.28,16.5); lifeVisuals.add(cone); }
   // house upgrade props in compound (visible proof of progression)
   const hx = (typeof HOME !== 'undefined' ? HOME.x : -92), hz = (typeof HOME !== 'undefined' ? HOME.z : -70);
-  if (L.house.solar) { const p = mkBox(2.4,0.1,1.5,0x1e3a8a,hx-2,3.35,hz-1); p.rotation.x = -0.35; }
-  if (L.house.betterHouse) { mkBox(3.2,1.1,0.25,0xf5e6c8,hx+4.6,0.55,hz+4.4); mkBox(0.16,2.6,0.16,0x374151,hx+4.6,1.3,hz+4.4); }
-  if (L.house.tv) mkBox(1.15,0.7,0.08,0x111827,hx+4.55,1.5,hz+2.2,-Math.PI/2);
+  if (L.house.solar) { const p = mkBox(2.4,0.1,1.5,0x1e3a8a,hx-2,4.02,hz-1); p.rotation.x = -0.35; } // on roof, never inside ceiling
+  if (L.house.betterHouse) { mkBox(3.2,0.18,0.25,0xf5e6c8,hx,3.92,hz+5.35); } // roof trim only: old wall cut through kitchen
+  if (L.house.tv) mkBox(0.08,1.1,0.08,0x374151,hx+3.8,4.35,hz-3.5); // roof antenna; TV itself is in parlour
   return lifeVisuals;
 }
 function updateLife(dt) {
@@ -3128,11 +3128,11 @@ function toggleRadio(){
 // apart, beyond camera far plane from each other. No pedestrian route
 // connects them; Danfo is the only travel between house and shop.
 const BUS_STOP={x:-8.7,z:11.15}, HOME={x:-120,z:-80}, HOME_BUS={x:-116.2,z:-67.85};
-const COMPOUND_GATE={x:-116.2,z:-75.9}; // fence line clear of carriageway/bus sweep
+const COMPOUND_GATE={x:-116.2,z:-73.4}; // fence OUTSIDE house south wall (-74.7), clear of carriageway
 const HOUSE_OFFSET={x:-92,z:-70}; // old house-local layout -> far neighbourhood
 const insideHouseAt=(pos)=>pos.x>HOME.x-5.75&&pos.x<HOME.x+5.75&&pos.z>HOME.z-5.25&&pos.z<HOME.z+5.25;
 const insideShopAt=(pos)=>pos.x>-11.05&&pos.x<11.05&&pos.z>(G.assets?.expanded?-14.0:-8.05)&&pos.z<8.35;
-const inCompoundAt=(pos)=>pos.x>HOME.x-7.2&&pos.x<HOME.x+7.9&&pos.z>HOME.z-6.2&&pos.z<HOME.z+7.45&&!insideHouseAt(pos);
+const inCompoundAt=(pos)=>pos.x>HOME.x-7.2&&pos.x<HOME.x+7.9&&pos.z>HOME.z-6.2&&pos.z<HOME.z+6.6&&!insideHouseAt(pos);
 function playerArea(pos=player.pos){return insideHouseAt(pos)?'house':insideShopAt(pos)?'shop':inCompoundAt(pos)?'compound':(pos.x<-104&&pos.z<-58?'homeStreet':pos.x>-38&&pos.z>-20&&pos.z<34?'shopStreet':danfoCorridorDistance(pos)<10?'corridor':'street');}
 let _prevPlayerArea=null;
 function syncPlayerArea(){const area=playerArea();G.atHome=area==='house';
@@ -3145,7 +3145,7 @@ function syncPlayerArea(){const area=playerArea();G.atHome=area==='house';
   _prevPlayerArea=area;return area;}
 // ONE home spawn place (Shem): bedroom doorway, clear of every
 // collider, camera facing the BED so sleep is visible immediately.
-const HOME_SPAWN={x:HOME.x-2.0,z:HOME.z-2.05,yaw:-0.72,pitch:-0.22}; // bedroom east walkway, pillows/bed diagonal in view, door behind
+const HOME_SPAWN={x:HOME.x-1.95,z:HOME.z-2.65,yaw:-0.72,pitch:-0.22}; // bedroom east walkway, pillows/bed diagonal in view, door behind
 function placeHomeSpawn(){
   G.atHome=true; ensureHomeDetail(); syncHomeVisibility(); G.lockedCheckout=false; // checkout keeps waiting if shop left unattended
   player.pos.set(HOME_SPAWN.x,0,HOME_SPAWN.z);
@@ -3199,13 +3199,13 @@ const HOME_TARGETS = [
   { kind: 'bedroomDoor', name: 'Bedroom door', x: -2.0, z: -1.2, r: 0.95 },
   { kind: 'homeTv', name: 'TV', x: 2.8, z: -3.55, r: 2.35 },
   { kind: 'sofa', name: 'Sofa', x: 2.8, z: -1.85, r: 2.15 },
-  { kind: 'chair', name: 'Armchair', x: 5.0, z: -3.3, r: 1.75 },
+  { kind: 'chair', name: 'Armchair', x: 4.78, z: -3.3, r: 1.75 },
   { kind: 'dining', name: 'Dining table', x: 1.05, z: 1.45, r: 1.75 },
   { kind: 'homeKitchen', name: 'Cooker', x: 2.7, z: 3.65, r: 1.95 },
   { kind: 'fridge', name: 'Fridge', x: 1.15, z: 3.75, r: 1.65 },
   { kind: 'houseShopDoor', name: 'Side door to compound', x: 4.85, z: 0.75, r: 1.85 },
   { kind: 'frontDoor', name: 'Front door', x: -0.6, z: 4.55, r: 1.65 },
-  { kind: 'bathroomDoor', name: 'Bathroom door', x: -3.85, z: 2.2, r: 1.5 },
+  { kind: 'bathroomDoor', name: 'Bathroom door', x: -3.92, z: 2.2, r: 1.5 },
   { kind: 'homeToilet', name: 'Toilet', x: -4.55, z: 2.85, r: 1.65 },
   { kind: 'homeSink', name: 'Bathroom sink', x: -4.55, z: 4.45, r: 1.65 },
   { kind: 'homeBath', name: 'Shower', x: -3.95, z: 4.35, r: 1.75 },
@@ -3445,19 +3445,19 @@ function buildWalkRoute() {
   };
   const hx=(x)=>x+HOUSE_OFFSET.x, hz=(z)=>z+HOUSE_OFFSET.z;
   // Compound ground: paving around house, grass edges, path to gate.
-  plane(15.4, 11.0, 0xb9ac8d, hx(-27.6), hz(-11.0), 0.002);
-  plane(11.8, 2.1, 0xcfc3a5, hx(-27.8), hz(-3.85), 0.012);
+  plane(15.4, 12.9, 0xb9ac8d, HOME.x-0.35, HOME.z-0.05, 0.002); // compound only, centred on house
+  plane(11.8, 1.25, 0xcfc3a5, HOME.x-0.4, HOME.z+5.95, 0.012); // south yard path house->gate
   plane(2.0, 8.8, 0xcfc3a5, hx(-21.25), hz(-8.2), 0.012);
-  plane(1.7, 2.6, 0xcfc3a5, COMPOUND_GATE.x, hz(-3.9), 0.014);
-  for (let i = 0; i < 9; i++) box(0.12, 0.018, 1.8, 0x8a7d63, hx(-33 + i * 1.35), 0.025, hz(-3.85), { cast:false });
+  plane(1.7, 1.5, 0xcfc3a5, COMPOUND_GATE.x, COMPOUND_GATE.z-0.55, 0.014);
+  for (let i = 0; i < 9; i++) box(0.12, 0.018, 1.1, 0x8a7d63, HOME.x-5.2 + i * 1.35, 0.025, HOME.z+5.95, { cast:false });
   // House street carriageway + pavements are the corridor road (one road,
   // no duplicate narrow slab under it). Local pieces: a bus-stop pavement
   // bay so the bench/sign/waiting spot sit on pavement, a gate pad from
   // fence to kerb, and a flush zebra crossing gate -> bus bay.
   box(7.2, 0.1, 4.9, 0xd8d2c2, HOME_BUS.x, 0.05, -65.85, { cast:false }); // bus bay pavement
   box(7.2, 0.13, 0.26, 0x6b7280, HOME_BUS.x, 0.065, -68.35, { cast:false }); // bay kerb
-  box(3.4, 0.1, 2.2, 0xd8d2c2, COMPOUND_GATE.x, 0.05, -75.1, { cast:false }); // gate pad
-  for (let i = 0; i < 6; i++) box(1.7, 0.02, 0.52, 0xffffff, COMPOUND_GATE.x, 0.055, -74.9 + i * 0.78, { cast:false }); // zebra gate->bus bay
+  box(3.4, 0.1, 1.7, 0xd8d2c2, COMPOUND_GATE.x, 0.05, -72.55, { cast:false }); // gate pad outside fence
+  for (let i = 0; i < 6; i++) box(1.7, 0.02, 0.52, 0xffffff, COMPOUND_GATE.x, 0.055, -72.35 + i * 0.72, { cast:false }); // zebra gate->bus bay
   // Shop side alley: paving, west fence/neighbour wall, bins kept clear
   // of the walking lane, sign visible from inside and outside.
   plane(2.9, 19.2, 0xa79f8d, -12.45, 0.8, 0.024);
@@ -3493,29 +3493,29 @@ function buildWalkRoute() {
     addCollider(Math.min(x1, x2) - 0.16, Math.min(z1, z2) - 0.16, Math.max(x1, x2) + 0.16, Math.max(z1, z2) + 0.16);
   };
   fenceRun(hx(-35.2), hz(-16.2), hx(-20.1), hz(-16.2));
-  fenceRun(hx(-35.2), hz(-16.2), hx(-35.2), hz(-5.9));
-  fenceRun(hx(-20.1), hz(-16.2), hx(-20.1), hz(-5.9));
-  fenceRun(hx(-35.2), hz(-5.9), hx(-25.05), hz(-5.9));
-  fenceRun(hx(-23.35), hz(-5.9), hx(-20.1), hz(-5.9));
-  for (const [x, z] of [[hx(-35.2),hz(-16.2)],[hx(-20.1),hz(-16.2)],[hx(-35.2),hz(-5.9)],[hx(-25.05),hz(-5.9)],[hx(-23.35),hz(-5.9)],[hx(-20.1),hz(-5.9)]]) {
+  fenceRun(hx(-35.2), hz(-16.2), hx(-35.2), COMPOUND_GATE.z);
+  fenceRun(hx(-20.1), hz(-16.2), hx(-20.1), COMPOUND_GATE.z);
+  fenceRun(hx(-35.2), COMPOUND_GATE.z, hx(-25.05), COMPOUND_GATE.z);
+  fenceRun(hx(-23.35), COMPOUND_GATE.z, hx(-20.1), COMPOUND_GATE.z);
+  for (const [x, z] of [[hx(-35.2),hz(-16.2)],[hx(-20.1),hz(-16.2)],[hx(-35.2),COMPOUND_GATE.z],[hx(-25.05),COMPOUND_GATE.z],[hx(-23.35),COMPOUND_GATE.z],[hx(-20.1),COMPOUND_GATE.z]]) {
     box(0.42, 2.15, 0.42, 0xb45309, x, 1.07, z);
     box(0.56, 0.18, 0.56, 0xfacc15, x, 2.22, z, { cast:false });
   }
   // Hinged compound gate (starts open so nobody is trapped; can close).
   compoundGateDoor = { group:new THREE.Group(), hinge:new THREE.Group(), angle:0, target:0, open:!!G.doors.compoundGate, openAngle:-1.85 };
-  compoundGateDoor.group.position.set(hx(-25.05), 0, hz(-5.9)); scene.add(compoundGateDoor.group);
+  compoundGateDoor.group.position.set(hx(-25.05), 0, COMPOUND_GATE.z); scene.add(compoundGateDoor.group);
   compoundGateDoor.group.add(compoundGateDoor.hinge);
   for (let i = 0; i < 6; i++) box(0.07, 1.65, 0.07, 0x14532d, 0.18 + i * 0.3, 0.95, 0, { parent:compoundGateDoor.hinge });
   box(1.68, 0.09, 0.09, 0x14532d, 0.85, 1.72, 0, { parent:compoundGateDoor.hinge });
   box(1.68, 0.09, 0.09, 0x14532d, 0.85, 0.35, 0, { parent:compoundGateDoor.hinge });
   box(1.68, 0.07, 0.07, 0xfacc15, 0.85, 1.05, 0, { parent:compoundGateDoor.hinge, cast:false });
-  compoundGateDoor.collider = addCollider(hx(-25.05), hz(-6.08), hx(-23.35), hz(-5.72));
+  compoundGateDoor.collider = addCollider(hx(-25.05), COMPOUND_GATE.z-0.18, hx(-23.35), COMPOUND_GATE.z+0.18);
   compoundGateDoor.angle = compoundGateDoor.target = compoundGateDoor.open ? compoundGateDoor.openAngle : 0;
   compoundGateDoor.hinge.rotation.y = compoundGateDoor.angle;
   compoundGateDoor.collider.disabled = compoundGateDoor.open;
   // Direction = small wall plaques on fence/alley wall, no giant boards.
-  plaque('MY HOUSE', hx(-22.4), 1.32, hz(-5.74), 0, 0.72);
-  plaque('NAIJA MART →', hx(-20.1), 1.32, hz(-5.74), 0, 0.88);
+  plaque('MY HOUSE', hx(-22.4), 1.32, COMPOUND_GATE.z+0.16, 0, 0.72);
+  plaque('NAIJA MART →', hx(-21.2), 1.32, COMPOUND_GATE.z+0.16, 0, 0.88);
   plaque('HOUSE GATE →', -13.82, 1.42, 7.9, Math.PI / 2, 0.88);
   // Neighbour houses / kiosk along route (visual depth, solid colliders).
   const neighbour = (x, z, w, d, h, color, roof, label) => {
@@ -3540,7 +3540,7 @@ function buildWalkRoute() {
     }
     addCollider(x - 0.3, z - 0.3, x + 0.3, z + 0.3);
   };
-  tree(hx(-34.2), hz(-4.2), 1.05); tree(hx(-21.2), hz(-14.8), 0.95); tree(hx(-21.4), hz(4.8), 1.0); tree(-15.7, 7.4, 0.9);
+  tree(HOME.x-8.1, HOME.z+6.9, 1.05); tree(HOME.x+7.15, HOME.z-5.55, 0.95); tree(hx(-21.4), hz(4.8), 1.0); tree(-15.7, 7.4, 0.9); // clear of house walls/roof
   const lamp = (x, z) => {
     box(0.09, 3.6, 0.09, 0x374151, x, 1.8, z);
     const head=box(0.42, 0.1, 0.42, 0xfff6dd, x, 3.66, z, { cast:false, emissive:0xffd9a0, emissiveIntensity:0.12 });
@@ -3552,9 +3552,9 @@ function buildWalkRoute() {
   // (Shem 2026-12-28): compound-gate lamp east of the gate pad clear of
   // the 1.7m gate swing + zebra path; alley-mouth lamp east edge clear
   // of the side-alley walking lane.
-  lamp(COMPOUND_GATE.x + 2.3, -74.6); lamp(hx(-20.9), hz(1.8)); lamp(-15.9, 6.2); lamp(-10.85, 10.2);
+  lamp(COMPOUND_GATE.x + 2.45, COMPOUND_GATE.z + 0.55); lamp(hx(-20.9), hz(1.8)); lamp(-15.9, 6.2); lamp(-10.85, 10.2); // outside fence, clear gate swing/zebra
   // Yellow guide dots: gate -> junction -> shop pavement (walking route).
-  const route = [[COMPOUND_GATE.x,hz(-5.2)],[HOME_BUS.x,HOME_BUS.z]]; // gate -> Danfo stop only
+  const route = [[COMPOUND_GATE.x,COMPOUND_GATE.z+0.55],[HOME_BUS.x,HOME_BUS.z]]; // gate -> Danfo stop only
   for (let i = 0; i < route.length - 1; i++) {
     const [x1,z1] = route[i], [x2,z2] = route[i+1], n = Math.max(2, Math.round(Math.hypot(x2-x1,z2-z1)/1.15));
     for (let j = 0; j < n; j++) {
@@ -3641,8 +3641,8 @@ function homePosturePrompt() {
 function beginHomePosture(kind, seat) {
   ensureHomeDetail(); clampHomeStats();
   const seats = {
-    sofa: { pos: homeLocal(2.8, -1.62), stand: homeLocal(2.8, -2.55), yaw: 0, pitch: -0.02, eye: 1.16 },
-    chair: { pos: homeLocal(5.0, -3.05), stand: homeLocal(5.0, -3.95), yaw: 0, pitch: -0.02, eye: 1.14 },
+    sofa: { pos: homeLocal(2.8, -1.42), stand: homeLocal(2.8, -2.48), yaw: 0, pitch: -0.02, eye: 1.16 },
+    chair: { pos: homeLocal(4.78, -3.05), stand: homeLocal(4.78, -3.95), yaw: 0, pitch: -0.02, eye: 1.14 },
     bed: { pos: homeLocal(-3.7, -3.18), stand: homeLocal(-2.15, -2.85), yaw: 0, pitch: 0.62, eye: 1.02 },
   };
   const def = seats[seat]; if (!def) return false;
@@ -4182,31 +4182,31 @@ function ensureHomeDetail() {
   // so the open panel never covers the bed/spawn view.
   mkInternal('bedroom', -2.6, -1.2, 1.2, 1.72, G.home.bedroomDoorOpen,
     addCollider(HOME.x - 2.62, HOME.z - 1.34, HOME.x - 1.38, HOME.z - 1.06), true);
-  mkInternal('bathroom', -4.3, 2.2, 0.9, -2.88, G.home.bathroomDoorOpen,
-    addCollider(HOME.x - 4.32, HOME.z + 2.06, HOME.x - 3.38, HOME.z + 2.34));
-  mkInternal('front', -1.2, 5.02, 1.18, 2.88, true,
+  mkInternal('bathroom', -4.45, 2.2, 1.05, 1.62, G.home.bathroomDoorOpen,
+    addCollider(HOME.x - 4.47, HOME.z + 2.06, HOME.x - 3.38, HOME.z + 2.34), true); // hinges east, opens flat to bathroom east wall, never over toilet
+  mkInternal('front', -1.2, 5.02, 1.18, 1.62, true, // opens inward flat to west jamb, clear of jackets/shoe rack
     addCollider(HOME.x - 1.22, HOME.z + 4.88, HOME.x + 0.02, HOME.z + 5.18));
 
   // ---- BEDROOM ---------------------------------------------------------------
   const bed = zone('sleep', 'Bed');
-  PL(bed, 3.35, 3.75, rugMat('#7c2d12', '#facc15'), -3.6, 0.055, -2.85, { rx: -Math.PI / 2 });
-  RB(bed, 2.42, 0.34, 3.48, darkWood, -3.7, 0.28, -2.8, { r: 0.05, cast: true });
-  for (const [x, z] of [[-4.78, -4.38], [-2.62, -4.38], [-4.78, -1.22], [-2.62, -1.22]])
+  PL(bed, 3.35, 3.3, rugMat('#7c2d12', '#facc15'), -3.6, 0.055, -3.0, { rx: -Math.PI / 2 });
+  RB(bed, 2.42, 0.34, 3.05, darkWood, -3.7, 0.28, -2.98, { r: 0.05, cast: true }); // foot inside bedroom partition
+  for (const [x, z] of [[-4.78, -4.38], [-2.62, -4.38], [-4.78, -1.58], [-2.62, -1.58]])
     CY(bed, 0.055, 0.07, 0.24, blackMetal, x, 0.12, z);
   RB(bed, 2.42, 1.18, 0.18, MAT(0x14532d, { roughness: 0.95 }), -3.7, 0.92, -4.52, { r: 0.07, cast: true });
   for (let i = 0; i < 4; i++) RB(bed, 0.48, 0.92, 0.08, MAT(i % 2 ? 0x166534 : 0x14532d, { roughness: 1 }),
     -4.48 + i * 0.52, 0.94, -4.4, { r: 0.05 });
-  RB(bed, 2.24, 0.34, 3.28, MAT(0xf8fafc, { roughness: 0.96 }), -3.7, 0.58, -2.8, { r: 0.09, cast: true });
+  RB(bed, 2.24, 0.34, 2.88, MAT(0xf8fafc, { roughness: 0.96 }), -3.7, 0.58, -2.98, { r: 0.09, cast: true });
   // mattress piping
   for (const s of [-1, 1]) {
-    const pipe = CY(bed, 0.022, 0.022, 3.22, MAT(0xdbeafe), -3.7 + s * 1.1, 0.74, -2.8); pipe.rotation.x = Math.PI / 2;
+    const pipe = CY(bed, 0.022, 0.022, 2.82, MAT(0xdbeafe), -3.7 + s * 1.1, 0.74, -2.98); pipe.rotation.x = Math.PI / 2;
   }
   // draped duvet with a wavy surface + folded ankara throw
-  const duvet = PL(bed, 2.34, 2.35, bedding, -3.7, 0.79, -2.18, { rx: -Math.PI / 2, segX: 18, segY: 18 });
+  const duvet = PL(bed, 2.34, 2.05, bedding, -3.7, 0.79, -2.42, { rx: -Math.PI / 2, segX: 18, segY: 18 });
   { const pos = duvet.geometry.attributes.position;
     for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(pos.getX(i) * 7) * 0.025 + Math.cos(pos.getY(i) * 6) * 0.02);
     pos.needsUpdate = true; duvet.geometry.computeVertexNormals(); }
-  RB(bed, 2.3, 0.09, 0.62, ankara, -3.7, 0.84, -1.38, { r: 0.04 });
+  RB(bed, 2.3, 0.09, 0.55, ankara, -3.7, 0.84, -1.72, { r: 0.04 });
   RB(bed, 2.26, 0.07, 0.34, MAT(0xf8fafc, { roughness: 0.96 }), -3.7, 0.82, -3.28, { r: 0.03 }); // folded sheet
   for (const x of [-4.28, -3.12]) {
     RB(bed, 0.88, 0.22, 0.58, MAT(0xffffff, { roughness: 0.98 }), x, 0.86, -4.08, { r: 0.1, rx: -0.12, cast: true });
@@ -4276,13 +4276,13 @@ function ensureHomeDetail() {
   RB(wardrobe, 0.55, 0.28, 0.62, MAT(0xfacc15), -5.02, 2.5, 0.65, { r: 0.03 });
   // laundry basket with clothes + slippers
   const laundry = zone(null);
-  lathe(laundry, [[0.24, 0], [0.3, 0.18], [0.34, 0.48]], MAT(0x38bdf8, { roughness: 0.8 }), -2.0, 0.04, -1.72);
-  TO(laundry, 0.34, 0.025, MAT(0x0284c7), -2.0, 0.52, -1.72, { rx: Math.PI / 2 });
-  SP(laundry, 0.24, MAT(0xf472b6, { roughness: 1 }), -2.05, 0.55, -1.72, { sx: 1, sy: 0.55, sz: 0.9 });
-  SP(laundry, 0.2, MAT(0xfacc15, { roughness: 1 }), -1.88, 0.58, -1.62, { sy: 0.5 });
-  for (const z of [-1.48, -1.24]) {
-    RB(laundry, 0.34, 0.055, 0.14, MAT(0xdc2626, { roughness: 0.9 }), -2.42, 0.075, z, { r: 0.025, ry: 0.08 });
-    TO(laundry, 0.075, 0.018, MAT(0x991b1b), -2.48, 0.12, z, { ry: Math.PI / 2, arc: Math.PI });
+  lathe(laundry, [[0.24, 0], [0.3, 0.18], [0.34, 0.48]], MAT(0x38bdf8, { roughness: 0.8 }), -5.02, 0.04, 3.72); // inside bathroom west wall, clear corridor/toilet/sink
+  TO(laundry, 0.34, 0.025, MAT(0x0284c7), -5.02, 0.52, 3.72, { rx: Math.PI / 2 });
+  SP(laundry, 0.24, MAT(0xf472b6, { roughness: 1 }), -5.07, 0.55, 3.72, { sx: 1, sy: 0.55, sz: 0.9 });
+  SP(laundry, 0.2, MAT(0xfacc15, { roughness: 1 }), -4.9, 0.58, 3.82, { sy: 0.5 });
+  for (const z of [3.5, 3.74]) {
+    RB(laundry, 0.34, 0.055, 0.14, MAT(0xdc2626, { roughness: 0.9 }), -4.55, 0.075, z, { r: 0.025, ry: 0.08 });
+    TO(laundry, 0.075, 0.018, MAT(0x991b1b), -4.61, 0.12, z, { ry: Math.PI / 2, arc: Math.PI });
   }
   // framed family art
   const art1 = signPlane(1.15, 0.82, (c, w, h) => {
@@ -4298,27 +4298,27 @@ function ensureHomeDetail() {
   const living = zone(null);
   PL(living, 4.55, 3.55, rugMat('#14532d', '#facc15'), 2.8, 0.055, -2.72, { rx: -Math.PI / 2 });
   const sofa = zone('sofa', 'Sofa');
-  RB(sofa, 3.18, 0.52, 1.08, sofaFabric, 2.8, 0.42, -1.85, { r: 0.09, cast: true });
-  RB(sofa, 3.18, 0.82, 0.3, sofaFabric, 2.8, 0.88, -1.38, { r: 0.1, cast: true });
+  RB(sofa, 3.18, 0.52, 1.08, sofaFabric, 2.8, 0.42, -1.65, { r: 0.09, cast: true });
+  RB(sofa, 3.18, 0.82, 0.3, sofaFabric, 2.8, 0.88, -1.18, { r: 0.1, cast: true });
   for (const s of [-1, 1]) {
-    RB(sofa, 0.36, 0.78, 1.12, sofaFabric, 2.8 + s * 1.48, 0.68, -1.85, { r: 0.1, cast: true });
-    CY(sofa, 0.045, 0.06, 0.18, darkWood, 2.8 + s * 1.38, 0.09, -2.28);
-    CY(sofa, 0.045, 0.06, 0.18, darkWood, 2.8 + s * 1.38, 0.09, -1.42);
+    RB(sofa, 0.36, 0.78, 1.12, sofaFabric, 2.8 + s * 1.48, 0.68, -1.65, { r: 0.1, cast: true });
+    CY(sofa, 0.045, 0.06, 0.18, darkWood, 2.8 + s * 1.38, 0.09, -2.08);
+    CY(sofa, 0.045, 0.06, 0.18, darkWood, 2.8 + s * 1.38, 0.09, -1.22);
   }
   for (const s of [-0.74, 0.74]) {
-    RB(sofa, 1.34, 0.24, 0.88, MAT(0x15803d, { roughness: 1 }), 2.8 + s, 0.74, -1.98, { r: 0.09 });
-    RB(sofa, 1.3, 0.62, 0.2, MAT(0x15803d, { roughness: 1 }), 2.8 + s, 0.98, -1.58, { r: 0.09, rx: -0.12 });
+    RB(sofa, 1.34, 0.24, 0.88, MAT(0x15803d, { roughness: 1 }), 2.8 + s, 0.74, -1.78, { r: 0.09 });
+    RB(sofa, 1.3, 0.62, 0.2, MAT(0x15803d, { roughness: 1 }), 2.8 + s, 0.98, -1.38, { r: 0.09, rx: -0.12 });
   }
-  RB(sofa, 0.52, 0.52, 0.16, ankara, 1.92, 0.98, -1.72, { r: 0.08, rz: 0.12, rx: -0.14 });
-  RB(sofa, 0.52, 0.52, 0.16, MAT(0xfacc15, { roughness: 0.98 }), 3.68, 0.98, -1.72, { r: 0.08, rz: -0.1, rx: -0.14 });
-  RB(sofa, 0.9, 0.07, 0.62, MAT(0xdc2626, { roughness: 1 }), 2.8, 0.9, -2.08, { r: 0.03, ry: 0.08 }); // throw
+  RB(sofa, 0.52, 0.52, 0.16, ankara, 1.92, 0.98, -1.52, { r: 0.08, rz: 0.12, rx: -0.14 });
+  RB(sofa, 0.52, 0.52, 0.16, MAT(0xfacc15, { roughness: 0.98 }), 3.68, 0.98, -1.52, { r: 0.08, rz: -0.1, rx: -0.14 });
+  RB(sofa, 0.9, 0.07, 0.62, MAT(0xdc2626, { roughness: 1 }), 2.8, 0.9, -1.88, { r: 0.03, ry: 0.08 }); // throw
   // armchair (separate focus/proximity target so sitting is discoverable)
   const armchair = zone('chair', 'Armchair');
-  RB(armchair, 1.02, 0.5, 1.0, MAT(0xb45309, { roughness: 1 }), 5.0, 0.42, -3.3, { r: 0.09, cast: true });
-  RB(armchair, 1.02, 0.78, 0.28, MAT(0xb45309, { roughness: 1 }), 5.0, 0.86, -2.9, { r: 0.09 });
-  RB(armchair, 0.72, 0.2, 0.72, MAT(0xd97706, { roughness: 1 }), 5.0, 0.72, -3.38, { r: 0.08 });
+  RB(armchair, 1.02, 0.5, 1.0, MAT(0xb45309, { roughness: 1 }), 4.78, 0.42, -3.3, { r: 0.09, cast: true }); // arms clear east wall
+  RB(armchair, 1.02, 0.78, 0.28, MAT(0xb45309, { roughness: 1 }), 4.78, 0.86, -2.9, { r: 0.09 });
+  RB(armchair, 0.72, 0.2, 0.72, MAT(0xd97706, { roughness: 1 }), 4.78, 0.72, -3.38, { r: 0.08 });
   for (const sx of [-1, 1]) RB(armchair, 0.2, 0.58, 0.92, MAT(0x92400e, { roughness: 1 }),
-    5.0 + sx * 0.48, 0.66, -3.3, { r: 0.08 });
+    4.78 + sx * 0.48, 0.66, -3.3, { r: 0.08 });
   // TV unit + realistic screen + soundbar/decoder
   const tv = zone('homeTv', 'TV');
   RB(tv, 3.05, 0.5, 0.52, darkWood, 2.8, 0.3, -4.55, { r: 0.035, cast: true });
@@ -4358,13 +4358,13 @@ function ensureHomeDetail() {
   CY(living, 0.085, 0.07, 0.14, ceramic, 3.34, 0.58, -3.28);
   TO(living, 0.055, 0.014, ceramic, 3.43, 0.58, -3.28, { ry: Math.PI / 2, arc: Math.PI });
   // bookshelf with leaning books, plant, floor lamp, wall clock/art
-  RB(living, 0.48, 2.05, 1.62, midWood, 5.18, 1.04, -0.6, { r: 0.03, cast: true });
+  RB(living, 0.48, 2.05, 1.62, midWood, 5.14, 1.04, -0.82, { r: 0.03, cast: true }); // clear side-door gap
   for (let i = 0; i < 4; i++) {
-    BX(living, 0.4, 0.045, 1.46, darkWood, 5.15, 0.38 + i * 0.5, -0.6);
+    BX(living, 0.4, 0.045, 1.46, darkWood, 5.11, 0.38 + i * 0.5, -0.82);
     for (let j = 0; j < 6; j++) {
       const bh = 0.3 + ((i + j) % 3) * 0.045;
       RB(living, 0.25, bh, 0.085, MAT([0xdc2626, 0x2563eb, 0xfacc15, 0x16a34a, 0xf472b6, 0x7c3aed][(i + j) % 6]),
-        5.13, 0.42 + i * 0.5 + bh / 2, -1.18 + j * 0.22, { r: 0.012, rx: j === 5 ? 0.16 : 0 });
+        5.09, 0.42 + i * 0.5 + bh / 2, -1.4 + j * 0.22, { r: 0.012, rx: j === 5 ? 0.16 : 0 });
     }
   }
   const plant = (parent, x, z, s = 1) => {
@@ -4377,7 +4377,7 @@ function ensureHomeDetail() {
       leaf.rotation.x = Math.sin(a) * 0.35;
     }
   };
-  plant(living, 0.45, -4.35, 1); plant(living, 0.35, 4.58, 0.82);
+  plant(living, 0.45, -4.35, 1); // second plant removed: it blocked entry/console
   CY(living, 0.16, 0.2, 0.05, blackMetal, 0.5, 0.05, -1.5);
   CY(living, 0.022, 0.022, 1.45, chrome, 0.5, 0.78, -1.5);
   lathe(living, [[0.34, 0], [0.28, 0.16], [0.22, 0.42]], MAT(0xfff1c2, { emissive: 0xffdf8a, emissiveIntensity: 0.5, roughness: 0.95 }), 0.5, 1.48, -1.5);
@@ -4598,8 +4598,8 @@ function ensureHomeDetail() {
   // ---- ENTRY ------------------------------------------------------------------
   const entry = zone(null);
   PL(entry, 1.75, 0.95, rugMat('#374151', '#facc15'), -0.6, 0.06, 4.42, { rx: -Math.PI / 2 });
-  RB(entry, 1.3, 0.68, 0.38, midWood, -3.55, 0.36, 4.62, { r: 0.035, cast: true });
-  for (let i = 0; i < 2; i++) BX(entry, 1.16, 0.04, 0.3, darkWood, -3.55, 0.28 + i * 0.34, 4.42);
+  RB(entry, 1.3, 0.68, 0.38, midWood, -2.35, 0.36, 4.62, { r: 0.035, cast: true }); // east of bathroom wall, west of front door
+  for (let i = 0; i < 2; i++) BX(entry, 1.16, 0.04, 0.3, darkWood, -2.35, 0.28 + i * 0.34, 4.42);
   const shoe = (x, y, z, c, ry = 0) => {
     const s = new THREE.Group(); s.position.set(x, y, z); s.rotation.y = ry; entry.add(s);
     RB(s, 0.32, 0.055, 0.14, MAT(0xffffff, { roughness: 0.8 }), 0, 0.03, 0, { r: 0.025 });
@@ -4607,10 +4607,10 @@ function ensureHomeDetail() {
     SP(s, 0.075, MAT(c, { roughness: 0.85 }), 0.13, 0.08, 0, { sx: 1.15, sy: 0.65, sz: 0.9 });
     if (micro) for (let i = 0; i < 3; i++) BX(s, 0.025, 0.015, 0.1, MAT(0xffffff), -0.02 + i * 0.055, 0.165, 0);
   };
-  shoe(-3.93, 0.72, 4.58, 0x111827); shoe(-3.93, 0.72, 4.76, 0x111827);
-  shoe(-3.53, 0.72, 4.58, 0xdc2626, 0.08); shoe(-3.53, 0.72, 4.76, 0xdc2626, -0.05);
-  shoe(-3.15, 0.38, 4.58, 0x2563eb); shoe(-3.15, 0.38, 4.76, 0x2563eb);
-  shoe(-3.85, 0.38, 4.58, 0xfacc15, -0.1); shoe(-3.85, 0.38, 4.76, 0xfacc15, 0.06);
+  shoe(-2.73, 0.72, 4.58, 0x111827); shoe(-2.73, 0.72, 4.76, 0x111827);
+  shoe(-2.33, 0.72, 4.58, 0xdc2626, 0.08); shoe(-2.33, 0.72, 4.76, 0xdc2626, -0.05);
+  shoe(-1.95, 0.38, 4.58, 0x2563eb); shoe(-1.95, 0.38, 4.76, 0x2563eb);
+  shoe(-2.65, 0.38, 4.58, 0xfacc15, -0.1); shoe(-2.65, 0.38, 4.76, 0xfacc15, 0.06);
   // hooks, jackets, bag, keys bowl, console mirror
   // Hooks/cloth live WEST of the doorway, never across the entrance.
   for (let i = 0; i < 4; i++) {
@@ -4814,7 +4814,7 @@ function buildHomeAndBus(){
   B(2.9,3.4,.18,0xe7d8b0,-4.05,1.7,-1.2); col(-5.5,-1.35,-2.6,-1.05);
   // bathroom east wall + north wall with door gap x[-4.3,-3.4]
   B(.18,3.4,2.8,0xdbeafe,-3.4,1.7,3.6); col(-3.55,2.2,-3.25,5);
-  B(1.2,3.4,.18,0xdbeafe,-4.9,1.7,2.2); col(-5.5,2.05,-4.3,2.35);
+  B(1.05,3.4,.18,0xdbeafe,-4.975,1.7,2.2); col(-5.5,2.05,-4.45,2.35); // 1.05m bathroom door gap
   // windows + curtains (north bedroom/living, east living)
   for(const [x,z,ry] of [[-3.7,-4.9,0],[0.6,-4.9,0],[5.4,-2.6,-Math.PI/2]]){
     const win=B(1.5,1.3,.06,0xbfe3f2,x,1.95,z,{cast:false,emissive:0x9fd4ee,emissiveIntensity:.5}); win.rotation.y=ry;
@@ -4829,18 +4829,18 @@ function buildHomeAndBus(){
   const archChildCount=g.children.length; // everything after = crude furniture replaced by lazy detail
   // BEDROOM: bed, blanket, pillows, wardrobe, bedside, rug, mirror, laundry
   rug(3.2,3.6,0x7c2d12,-3.6,-2.9);
-  B(2.3,.45,3.4,0x6b4423,-3.7,.3,-2.8); B(2.15,.28,3.2,0xf8fafc,-3.7,.55,-2.8);
-  B(2.2,.14,2.1,0x2563eb,-3.7,.72,-2.25); B(2.2,.1,.5,0xfacc15,-3.7,.74,-1.35,{cast:false});
+  B(2.3,.45,3.05,0x6b4423,-3.7,.3,-2.98); B(2.15,.28,2.88,0xf8fafc,-3.7,.55,-2.98);
+  B(2.2,.14,2.0,0x2563eb,-3.7,.72,-2.45); B(2.2,.1,.5,0xfacc15,-3.7,.74,-1.72,{cast:false});
   B(.85,.2,.55,0xffffff,-4.25,.78,-4.1); B(.85,.2,.55,0xffffff,-3.15,.78,-4.1);
-  B(2.35,.95,.16,0x6b4423,-3.7,.85,-4.55); col(-4.9,-4.6,-2.5,-1.0);
+  B(2.35,.95,.16,0x6b4423,-3.7,.85,-4.55); col(-4.9,-4.6,-2.5,-1.42); col(-2.45,-4.58,-1.8,-4.05); col(-5.34,3.4,-4.7,4.04); // bed+bedside; laundry inside bathroom, corridor clear
   B(.7,2.25,1.9,0x8a5a2b,-5.05,1.13,0.2); B(.06,2.0,.05,0x6b4423,-4.68,1.13,0.2,{cast:false});
   for(const dz of[-.45,.45])B(.05,.5,.05,0xfacc15,-4.66,1.15,0.2+dz,{cast:false});
   col(-5.45,-0.8,-4.6,1.2);
   B(.55,.55,.45,0x8a5a2b,-2.15,.28,-4.3); cyl(.09,.3,0x374151,-2.15,.72,-4.3);
   cyl(.2,.26,0xfff6dd,-2.15,.98,-4.3,{cast:false});
   B(.5,.7,.05,0xbfe3f2,-1.55,1.8,-4.88,{cast:false}); // mirror
-  cyl(.3,.5,0x38bdf8,-2.0,.25,-1.75); B(.45,.18,.4,0xf472b6,-2.0,.55,-1.75,{cast:false}); // laundry
-  B(.32,.07,.13,0xdc2626,-2.35,.05,-1.55,{cast:false}); B(.32,.07,.13,0xdc2626,-2.35,.05,-1.32,{cast:false}); // slippers
+  cyl(.3,.5,0x38bdf8,-5.02,.25,3.72); B(.45,.18,.4,0xf472b6,-5.02,.55,3.72,{cast:false}); // laundry bathroom
+  B(.32,.07,.13,0xdc2626,-4.55,.05,3.5,{cast:false}); B(.32,.07,.13,0xdc2626,-4.55,.05,3.74,{cast:false}); // slippers
   const photo=signPlane(.9,.7,(c,w,h)=>{c.fillStyle='#fef3c7';c.fillRect(0,0,w,h);c.fillStyle='#0b6e3c';c.font='900 64px sans-serif';c.textAlign='center';c.fillText('FAMILY',w/2,h/2);c.fillStyle='#dc2626';c.beginPath();c.arc(w/2,h*.72,34,0,7);c.fill();});
   photo.position.set(-3.7,2.2,-4.88);g.add(photo);
   // LIVING: TV unit, sofa, armchair, coffee table, rug, shelf, plant, lamp
@@ -4849,18 +4849,18 @@ function buildHomeAndBus(){
   B(2.6,1.45,.12,0x111827,2.8,1.5,-4.72);
   homeTvScreen=B(2.35,1.2,.04,0x38bdf8,2.8,1.5,-4.64,{cast:false,emissive:0x38bdf8,emissiveIntensity:.45});
   B(.5,.16,.35,0x111827,1.9,.58,-4.55,{cast:false}); B(.34,.3,.3,0x374151,3.8,.65,-4.55); // decoder + speaker
-  B(3.1,.55,1.05,0x0b6e3c,2.8,.45,-1.85); B(3.1,.75,.28,0x0b6e3c,2.8,.85,-1.42);
-  for(const s of[-1,1])B(.32,.7,1.05,0x095c33,2.8+s*1.42,.62,-1.85);
-  for(const s of[-.72,.72])B(1.3,.18,.85,0x16a34a,2.8+s,.78,-1.95,{cast:false});
-  B(.5,.5,.16,0xfacc15,1.95,.95,-1.62,{cast:false}); B(.5,.5,.16,0xdc2626,3.65,.95,-1.62,{cast:false}); // cushions
-  col(1.15,-2.45,4.45,-1.25);
-  B(1.0,.55,1.0,0xb45309,4.72,.45,-3.3); B(1.0,.75,.26,0xb45309,4.72,.85,-2.9); col(4.28,-3.72,5.16,-2.88);
+  B(3.1,.55,1.05,0x0b6e3c,2.8,.45,-1.65); B(3.1,.75,.28,0x0b6e3c,2.8,.85,-1.22);
+  for(const s of[-1,1])B(.32,.7,1.05,0x095c33,2.8+s*1.42,.62,-1.65);
+  for(const s of[-.72,.72])B(1.3,.18,.85,0x16a34a,2.8+s,.78,-1.75,{cast:false});
+  B(.5,.5,.16,0xfacc15,1.95,.95,-1.42,{cast:false}); B(.5,.5,.16,0xdc2626,3.65,.95,-1.42,{cast:false}); // cushions
+  col(1.15,-2.22,4.45,-1.05);
+  B(1.0,.55,1.0,0xb45309,4.78,.45,-3.3); B(1.0,.75,.26,0xb45309,4.78,.85,-2.9); col(4.2,-3.82,5.36,-2.78);
   B(1.5,.08,.8,0x8a5a2b,2.8,.42,-3.15); for(const [x,z] of [[2.15,-3.45],[3.45,-3.45],[2.15,-2.85],[3.45,-2.85]])B(.07,.42,.07,0x374151,x,.21,z);
   B(.42,.06,.3,0x2563eb,2.45,.5,-3.15,{cast:false}); cyl(.09,.14,0xffffff,3.2,.53,-3.1); // book + mug
   col(2.0,-3.6,3.6,-2.7);
-  B(.45,2.0,1.6,0x8a5a2b,5.2,1.0,-0.6); col(4.9,-1.45,5.5,0.25);
-  for(let i=0;i<4;i++){B(.36,.05,1.45,0x6b4423,5.18,.35+i*.5,-0.6,{cast:false});
-    for(let j=0;j<5;j++)B(.24,.34,.09,[0xdc2626,0x2563eb,0xfacc15,0x16a34a,0xf472b6][(i+j)%5],5.16,.55+i*.5,-1.15+j*.27,{cast:false});}
+  B(.45,2.0,1.6,0x8a5a2b,5.14,1.0,-0.82); col(4.88,-1.65,5.4,0.02); col(0.18,-4.62,0.72,-4.08); col(0.32,-1.68,0.68,-1.32); // shelf+plant+lamp
+  for(let i=0;i<4;i++){B(.36,.05,1.45,0x6b4423,5.11,.35+i*.5,-0.82,{cast:false});
+    for(let j=0;j<5;j++)B(.24,.34,.09,[0xdc2626,0x2563eb,0xfacc15,0x16a34a,0xf472b6][(i+j)%5],5.09,.55+i*.5,-1.37+j*.27,{cast:false});}
   cyl(.26,.45,0xb45309,0.45,.23,-4.35); const leaf=new THREE.Mesh(new THREE.SphereGeometry(.5,10,8),MAT(0x22c55e,{roughness:1}));
   leaf.position.set(0.45,1.05,-4.35);leaf.castShadow=true;g.add(leaf);
   cyl(.05,1.5,0x374151,0.5,.75,-1.5); cyl(.3,.4,0xfff6dd,0.5,1.68,-1.5,{cast:false}); // floor lamp
@@ -4890,7 +4890,7 @@ function buildHomeAndBus(){
   cyl(.3,.12,0xffffff,1.05,.9,1.45);
   for(const [x,z,c] of [[.93,1.37,0xf97316],[1.15,1.5,0xdc2626],[1.03,1.57,0xfacc15]]){
     const fr=new THREE.Mesh(new THREE.SphereGeometry(.1,10,8),MAT(c));fr.position.set(x,1.0,z);g.add(fr);}
-  col(0.18,0.92,1.92,1.98);
+  col(-0.28,0.3,2.38,2.6); // dining table + all four chairs
   const cal=signPlane(.75,.95,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);c.fillStyle='#dc2626';c.fillRect(0,0,w,90);c.fillStyle='#fff';c.font='900 58px sans-serif';c.textAlign='center';c.fillText('2027',w/2,66);c.fillStyle='#111';c.font='700 34px sans-serif';for(let r=0;r<5;r++)for(let colI=0;colI<7;colI++)c.fillText(String(r*7+colI+1),52+colI*62,150+r*62);});
   cal.position.set(1.15,2.0,4.88);cal.rotation.y=Math.PI;g.add(cal);
   // BATHROOM: tiles, toilet, sink+mirror, shower, bucket
@@ -4900,17 +4900,17 @@ function buildHomeAndBus(){
   B(.65,.85,.5,0xffffff,-5.1,.43,4.55); cyl(.26,.12,0xe0f2fe,-5.1,.92,4.5); B(.55,.8,.05,0xbfe3f2,-5.42,1.75,4.55,{cast:false});
   col(-5.45,4.25,-4.75,4.85);
   B(.08,1.1,.08,0x9aa0a6,-3.75,2.2,4.8); cyl(.17,.06,0x9aa0a6,-3.75,2.72,4.62);
-  B(.06,1.9,1.15,0x38bdf8,-4.15,1.15,4.35,{cast:false}); // shower curtain
+  B(.06,1.9,1.15,0x38bdf8,-4.15,1.15,4.35,{cast:false}); col(-4.2,3.78,-4.08,4.92); col(-4.9,3.25,-4.25,3.9); // shower glass+bucket, entry from east
   cyl(.27,.42,0x2563eb,-4.55,.21,3.55); cyl(.2,.3,0xfacc15,-4.05,.15,3.3); // bucket + bowl
   B(.7,.06,.45,0x16a34a,-4.45,.06,3.05,{cast:false}); // bath mat
   // ENTRY: mat, shoe rack + shoes, hooks, console, plant
   rug(1.7,.9,0x374151,-0.6,4.45);
-  B(1.25,.65,.35,0x8a5a2b,-3.55,.33,4.65); col(-4.2,4.45,-2.9,4.9);
-  for(let i=0;i<3;i++){B(.3,.11,.13,[0x111827,0xdc2626,0xffffff][i],-3.9+i*.36,.72,4.62,{cast:false});
-    B(.3,.11,.13,[0x2563eb,0xfacc15,0x16a34a][i],-3.9+i*.36,.36,4.62,{cast:false});}
+  B(1.25,.65,.35,0x8a5a2b,-2.35,.33,4.65); col(-3.02,4.42,-1.68,4.9); col(0.32,4.45,1.12,4.9); // shoe rack clear bathroom + console
+  for(let i=0;i<3;i++){B(.3,.11,.13,[0x111827,0xdc2626,0xffffff][i],-2.7+i*.36,.72,4.62,{cast:false});
+    B(.3,.11,.13,[0x2563eb,0xfacc15,0x16a34a][i],-2.7+i*.36,.36,4.62,{cast:false});}
   for(let i=0;i<4;i++)B(.07,.18,.07,0xfacc15,-2.55+i*.3,1.75,4.88,{cast:false});
   B(.42,.75,.12,0x2563eb,-2.35,1.25,4.84,{cast:false}); B(.42,.65,.12,0xdc2626,-1.85,1.3,4.84,{cast:false}); // jackets west of door
-  cyl(.24,.4,0xb45309,1.55,.2,4.6); const leaf2=leaf.clone();leaf2.position.set(1.55,.85,4.6);leaf2.scale.setScalar(.8);g.add(leaf2);
+  const leaf2=leaf.clone();leaf2.visible=false;g.add(leaf2); // entry plant removed, blocked console
   const hs=signPlane(2.8,.6,(c,w,h)=>{c.fillStyle='#0b3d24';c.fillRect(0,0,w,h);c.fillStyle='#facc15';c.font='900 58px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('MY HOUSE',w/2,h/2);});
   hs.position.set(0,2.65,-4.9);g.add(hs);
   g.children.slice(archChildCount).forEach((o)=>{ if(o!==homeTvScreen) o.userData.oldHomeFurniture=true; });
@@ -4923,7 +4923,7 @@ function buildHomeAndBus(){
   // route guidance home -> shop (Shem: unclear): yellow path dots from
   // front door to bus stop + pulsing beacon over the BUS sign
   for(let i=0;i<7;i++){const dot=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.04,14),MAT(0xfacc15,{emissive:0xfacc15,emissiveIntensity:.55}));
-    dot.position.set(HOME.x-0.6+i*0.1,0.05,HOME.z+5.45+i*0.24);scene.add(dot);} // door -> bus stop
+    dot.position.set(HOME.x-0.6+i*0.62,0.05,HOME.z+5.65+i*0.16);scene.add(dot);} // front door -> south yard -> gate
   box(1.7,.09,.45,0x9a6a3b,HOME_BUS.x,.48,HOME_BUS.z+0.05); // bench on pavement at Danfo stop
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(18,8),MAT(0x8f9a72));ground.rotation.x=-Math.PI/2;ground.position.set(HOME.x,-.03,HOME.z+8);ground.receiveShadow=true;scene.add(ground);
   // Danfo built lazily on first ride (people models stream in first).
