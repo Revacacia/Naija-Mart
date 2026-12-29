@@ -1295,9 +1295,15 @@ function renderLifePanel(body) {
 const DEVICE_MEMORY = navigator.deviceMemory || 0;
 const CORES = navigator.hardwareConcurrency || 8;
 const TOUCH_EARLY = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+const CONN = navigator.connection || {};
+const SAVE_DATA = !!CONN.saveData || /(^|-)2g$/.test(CONN.effectiveType || '');
+const SMALL_TOUCH = TOUCH_EARLY && Math.min(screen.width || 999, screen.height || 999) <= 430;
+// iOS Safari reports no deviceMemory and plenty of cores, so the old test
+// classed every iPhone as high-end and started it at full richness.
 const LOW_END = params.get('lowend') === '1'
   || (DEVICE_MEMORY > 0 && DEVICE_MEMORY <= 2)
-  || (TOUCH_EARLY && DEVICE_MEMORY > 0 && DEVICE_MEMORY <= 4 && CORES <= 4);
+  || (TOUCH_EARLY && DEVICE_MEMORY > 0 && DEVICE_MEMORY <= 4)
+  || (TOUCH_EARLY && SAVE_DATA);
 let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ antialias: !TOUCH_EARLY, alpha: false, stencil: false, powerPreference: 'high-performance' });
@@ -1307,7 +1313,7 @@ try {
   throw err;
 }
 renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, LOW_END ? 0.85 : TOUCH_EARLY ? 1.1 : 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, LOW_END ? 0.85 : TOUCH_EARLY ? 1 : 1.5));
 // Film-like response: ACES rolls off ceiling-light/sky highlights instead
 // of clipping to flat white; sRGB output keeps colours from oversaturating.
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1337,11 +1343,13 @@ new THREE.TextureLoader().load('textures/skybox.jpg', (tex) => {
   tex.mapping = THREE.EquirectangularReflectionMapping;
   tex.colorSpace = THREE.SRGBColorSpace;
   scene.background = tex;
-  // HDRI environment: same sky lights PBR reflections/ambient (PMREM once)
-  try { const pmrem = new THREE.PMREMGenerator(renderer);
+  if (LOW_END) return; // PMREM env pass is memory + compile time budget phones feel
+  const buildEnv = () => { try { const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromEquirectangular(tex).texture;
     scene.environmentIntensity = 0.5; ART.env = true; pmrem.dispose();
-  } catch { /* environment is enhancement only */ }
+  } catch { /* environment is enhancement only */ } };
+  if (TOUCH_EARLY && window.requestIdleCallback) requestIdleCallback(buildEnv, { timeout: 6000 });
+  else buildEnv();
 });
 const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 95);
 scene.add(camera); // hands are children of the camera
@@ -1421,11 +1429,11 @@ function canvasTex(w, h, draw) {
   draw(cv.getContext('2d'), w, h);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = TOUCH_EARLY ? 4 : 8;
+  tex.anisotropy = LOW_END ? 1 : TOUCH_EARLY ? 2 : 8;
   return { cv, tex };
 }
 function signPlane(w, h, draw, opts = {}) {
-  const { tex } = canvasTex(512, Math.round(512 * h / w), draw);
+  const SW = TOUCH_EARLY ? 384 : 512; const { tex } = canvasTex(SW, Math.round(SW * h / w), draw);
   const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7,
     side: THREE.FrontSide, // never DoubleSide: reverse reads mirrored
     emissive: opts.emissive ? 0xffffff : 0x000000,
@@ -1464,7 +1472,7 @@ function _noiseField(seed, cells) { // tileable value noise lattice
       + at(xi, yi + 1) * (1 - sm(xf)) * sm(yf) + at(xi + 1, yi + 1) * sm(xf) * sm(yf);
   };
 }
-function makePBR(seed, { roughBase = 0.8, roughVar = 0.25, strength = 1.6, size = 256 } = {}) {
+function makePBR(seed, { roughBase = 0.8, roughVar = 0.25, strength = 1.6, size = TOUCH_EARLY ? 128 : 256 } = {}) {
   const oct = [_noiseField(seed, 4), _noiseField(seed + 7, 8), _noiseField(seed + 13, 16), _noiseField(seed + 29, 32)];
   const height = new Float32Array(size * size);
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
@@ -1486,7 +1494,7 @@ function makePBR(seed, { roughBase = 0.8, roughVar = 0.25, strength = 1.6, size 
   }
   nCtx.putImageData(nImg, 0, 0); rCtx.putImageData(rImg, 0, 0);
   const mk = (cv) => { const t = new THREE.CanvasTexture(cv);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = TOUCH_EARLY ? 2 : 4; return t; };
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = LOW_END ? 1 : TOUCH_EARLY ? 2 : 4; return t; };
   ART.pbrMaps += 2;
   return { normalMap: mk(nCv), roughnessMap: mk(rCv) };
 }
@@ -1596,12 +1604,14 @@ function artEnhanceMaterials(root = scene) {
   });
   ART.sss += n; return n;
 }
-let _artQuality = LOW_END ? 3 : TOUCH_EARLY ? 1 : 0, _prevYaw = 0, _prevPitch = 0;
+let _artQuality = LOW_END ? 3 : TOUCH_EARLY ? 2 : 0, _prevYaw = 0, _prevPitch = 0;
 function artApplyQuality(level) {
   _artQuality = level;
-  const rich = level <= 1;
+  // Planar reflection re-renders the whole scene: desktop/high only.
+  // On touch it was the single biggest frame cost near the shop.
+  const rich = level === 0 && !TOUCH_EARLY;
   if (ART.floorReflection) ART.floorReflection.visible = rich;
-  for (const s of ART.shafts) s.visible = level <= 2;
+  for (const s of ART.shafts) s.visible = level <= (TOUCH_EARLY ? 1 : 2);
   if (!rich) { ART.blur = 0; }
 }
 function updateArt(dt) {
@@ -1620,25 +1630,30 @@ function updateArt(dt) {
   _pGeo.attributes.color.needsUpdate = true;
   // planar reflection only while near/inside the shop (its render pass is
   // the single most expensive art item; never pay it across the map)
-  if (ART.floorReflection && _artQuality <= 1) {
-    ART.floorReflection.visible = Math.hypot(player.pos.x, player.pos.z - 2) < 26;
+  if (ART.floorReflection) {
+    ART.floorReflection.visible = _artQuality === 0 && !TOUCH_EARLY
+      && Math.hypot(player.pos.x, player.pos.z - 2) < 26;
   }
   // selective motion blur: canvas only (HUD DOM stays sharp), angular
   // velocity driven, hard-capped, off for reduced-motion / low quality
   const angVel = dt > 0 ? Math.hypot(player.yaw - _prevYaw, player.pitch - _prevPitch) / dt : 0;
   _prevYaw = player.yaw; _prevPitch = player.pitch;
-  const target = (_artQuality <= 1 && !ART.reducedMotion)
+  const target = (_artQuality === 0 && !TOUCH_EARLY && !ART.reducedMotion)
     ? clamp((angVel - 1.6) * 0.22, 0, 0.35) : 0; // px, capped 0.35
   ART.blur += (target - ART.blur) * Math.min(1, dt * 14);
-  renderer.domElement.style.filter =
+  // A CSS filter on the WebGL canvas forces a full-screen compositor pass
+  // every frame on phones — that alone can hang budget GPUs. Desktop only,
+  // and only write the style when it actually changes.
+  const filter = TOUCH_EARLY ? '' :
     `saturate(1.18) contrast(1.085) brightness(1.0)${ART.blur > 0.03 ? ` blur(${ART.blur.toFixed(2)}px)` : ''}`;
+  if (filter !== ART._filter) { ART._filter = filter; renderer.domElement.style.filter = filter; }
 }
 window.__artState = () => ({ env: ART.env, pbrMaps: ART.pbrMaps,
   aoDecals: ART.aoDecals.length, shafts: ART.shafts.length,
   shaftsVisible: ART.shafts.filter((s) => s.visible).length,
   floorReflection: !!ART.floorReflection?.visible,
   particles: ART_PARTICLES, particlesAlive: ART.particlesAlive, sss: ART.sss,
-  motionBlur: true, motionBlurOn: _artQuality <= 1 && !ART.reducedMotion,
+  motionBlur: true, motionBlurOn: _artQuality === 0 && !TOUCH_EARLY && !ART.reducedMotion,
   motionBlurMax: 0.35, blur: +ART.blur.toFixed(3), grade: ART.grade,
   softShadows: renderer.shadowMap.type === THREE.PCFSoftShadowMap || _artQuality >= 3,
   quality: _artQuality });
@@ -1752,13 +1767,13 @@ function buildStore() {
   ART_PBR.tile.normalMap.repeat.set(11, 8); ART_PBR.tile.roughnessMap.repeat.set(11, 8);
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
   // Planar reflection: polished tile sheen, low-res, near-shop only
-  try { const refl = new Reflector(new THREE.PlaneGeometry(21.6, 15.6), {
-      clipBias: 0.003, textureWidth: TOUCH_EARLY ? 256 : 512,
-      textureHeight: TOUCH_EARLY ? 256 : 512, color: 0x9fb4c0 });
+  try { if (!TOUCH_EARLY) { const refl = new Reflector(new THREE.PlaneGeometry(21.6, 15.6), {
+      clipBias: 0.003, textureWidth: 512,
+      textureHeight: 512, color: 0x9fb4c0 });
     refl.rotation.x = -Math.PI / 2; refl.position.y = 0.004;
     refl.material.transparent = true; refl.material.opacity = 0.24;
     refl.material.depthWrite = false; refl.name = 'floor-reflection';
-    scene.add(refl); ART.floorReflection = refl;
+    scene.add(refl); ART.floorReflection = refl; }
   } catch { /* reflection is enhancement only */ }
   // green wayfinding stripe inlaid down the main aisle line
   const stripe = new THREE.Mesh(new THREE.PlaneGeometry(20.6, 0.28),
@@ -4999,11 +5014,9 @@ function buildDanfo() {
   danfo.attachModel = attachDanfoModel;
   if (typeof modelCache !== 'undefined' && modelCache['danfo-classic']) {
     attachDanfoModel(modelCache['danfo-classic'].scene);
-  } else if (typeof loadModel === 'function') {
-    loadModel('models/danfo-classic.glb')
-      .then((gltf) => attachDanfoModel(gltf.scene))
-      .catch(() => { danfo.modelAttached = false; });
   }
+  // Lazy: the 1.77MB Danfo Classic streams only when the player is near a
+  // stop / calls a ride (ensureDanfoModel). Procedural body covers until then.
   // Exhaust puffs pool.
   danfo.exhaust = [];
   for (let i = 0; i < 10; i++) {
@@ -6180,7 +6193,7 @@ function updateDanfoCorridor(dt,force=false) {
   }
 }
 
-function danfoRoute(toHome, fromStopId=null) {
+function danfoRoute(toHome, fromStopId=null) { window.__ensureModel?.('danfo-classic');
   // Generated from the real centreline: every intermediate stop is a
   // genuine driving leg with turns, landmarks and conductor calls.
   const fromIdx=fromStopId?DANFO_STOPS.findIndex(st=>st.id===fromStopId):(toHome?7:0);
@@ -6638,12 +6651,13 @@ function buildExterior() {
   const brickRgh = tl.load('textures/pbr/bricks097/Bricks097_1K-JPG_Roughness.jpg');
   for (const t of [brick, brickNor, brickRgh]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   brick.colorSpace = THREE.SRGBColorSpace;
-  const brickMat = (rx, ry, tint) => {
-    const t = brick.clone(); t.needsUpdate = true; t.repeat.set(rx, ry);
-    const n = brickNor.clone(); n.needsUpdate = true; n.repeat.set(rx, ry);
-    const r = brickRgh.clone(); r.needsUpdate = true; r.repeat.set(rx, ry);
-    return new THREE.MeshStandardMaterial({ map: t, normalMap: n, roughnessMap: r, color: tint, roughness: 1 });
-  };
+  brick.repeat.set(6, 2.4); brickNor.repeat.set(6, 2.4); brickRgh.repeat.set(6, 2.4);
+  brick.anisotropy = brickNor.anisotropy = LOW_END ? 1 : TOUCH_EARLY ? 2 : 4;
+  // One shared set: every clone() was a separate GPU upload of the same 1K
+  // maps (9 uploads for 3 walls). Tint still varies per wall.
+  const _brickMats = {};
+  const brickMat = (rx, ry, tint) => _brickMats[tint] ||
+    (_brickMats[tint] = new THREE.MeshStandardMaterial({ map: brick, normalMap: brickNor, roughnessMap: brickRgh, color: tint, roughness: 1 }));
   const FRAME = 0x9aa0a6, DARK = 0x2b2f33;
   // upper brick facade (above sign) + parapet
   const upper = box(22.4, 3.6, 0.45, 0, 0, 6.15, 8.2, { mat: brickMat(9, 1.6, 0xcbb9a8) });
@@ -6677,7 +6691,7 @@ function buildExterior() {
 
   // ---- big flat sign board (red board, white bold letters — reference style)
   box(16.5, 1.55, 0.35, 0xb91c1c, 0, 4.05, 8.28);
-  const { tex: signTex } = canvasTex(2048, 184, (c, w, h) => {
+  const { tex: signTex } = canvasTex(TOUCH_EARLY ? 1024 : 2048, TOUCH_EARLY ? 92 : 184, (c, w, h) => { if (TOUCH_EARLY) c.scale(0.5, 0.5); w = 2048; h = 184;
     c.fillStyle = '#b91c1c'; c.fillRect(0, 0, w, h);
     c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.font = '900 104px sans-serif';
@@ -7136,7 +7150,7 @@ function productLabelTex(p) {
     soap: ['#f9a8d4', '#7c3aed', '#fdf2f8'], coffee: ['#3f2412', '#d97706', '#fff7e0'], pasta: ['#1d4ed8', '#facc15', '#eff6ff'], cereal: ['#f59e0b', '#dc2626', '#fff7e0'], sugar: ['#0ea5e9', '#ffffff', '#f0f9ff'], biscuit: ['#92400e', '#facc15', '#fff7e0'],
   };
   const [main, accent, bg] = palettes[p.id] || ['#16a34a', '#facc15', '#ffffff'];
-  const { tex } = canvasTex(1024, 1280, (c0, w0, h0) => { const c=c0; c.scale(2,2); const w=512, h=640;
+  const LS = TOUCH_EARLY ? 1 : 2; const { tex } = canvasTex(512 * LS, 640 * LS, (c0, w0, h0) => { const c=c0; c.scale(LS,LS); const w=512, h=640;
     const grad = c.createLinearGradient(0, 0, 0, h); grad.addColorStop(0, bg); grad.addColorStop(1, main);
     c.fillStyle = grad; c.fillRect(0, 0, w, h);
     c.fillStyle = accent; c.fillRect(0, 0, w, 86); c.fillRect(0, h - 64, w, 64);
@@ -7270,7 +7284,7 @@ const _drinkTexCache = {};
 function drinkLabelTex(p) {
   if (_drinkTexCache[p.id]) return _drinkTexCache[p.id];
   const main = '#' + new THREE.Color(p.color).getHexString();
-  const { tex } = canvasTex(1024, 512, (c, w, h) => {
+  const { tex } = canvasTex(TOUCH_EARLY ? 512 : 1024, TOUCH_EARLY ? 256 : 512, (c, w, h) => { if (TOUCH_EARLY) c.scale(0.5, 0.5); w = 1024; h = 512;
     c.fillStyle = main; c.fillRect(0, 0, w, h);
     c.fillStyle = 'rgba(255,255,255,.92)'; c.fillRect(0, h * 0.3, w, h * 0.44);
     c.fillStyle = 'rgba(255,255,255,.4)';
@@ -7287,7 +7301,7 @@ function drinkLabelTex(p) {
       c.fillText('ICE COLD', cx, h * 0.87);
     }
   });
-  tex.anisotropy = 8; tex.wrapS = THREE.RepeatWrapping; tex.offset.x = 0.25; // centre a repeat on the front
+  tex.anisotropy = LOW_END ? 1 : TOUCH_EARLY ? 2 : 8; tex.wrapS = THREE.RepeatWrapping; tex.offset.x = 0.25; // centre a repeat on the front
   _drinkTexCache[p.id] = tex; return tex;
 }
 // Real product models (CC0: Mint + Poly Haven, see models/LICENSE-products.txt)
@@ -7296,7 +7310,7 @@ const _labelTexCache = {};
 function labelTexture(file) {
   if (!_labelTexCache[file]) {
     const t = new THREE.TextureLoader().load('textures/labels/' + file);
-    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = LOW_END ? 1 : TOUCH_EARLY ? 2 : 4;
     _labelTexCache[file] = t;
   }
   return _labelTexCache[file];
@@ -7357,11 +7371,11 @@ function productGlbMesh(p) {
   const model = src.scene.clone(true);
   model.traverse((o) => {
     if (o.isMesh) {
-      o.castShadow = true; o.receiveShadow = true;
+      o.castShadow = !TOUCH_EARLY; o.receiveShadow = true;
       o.material = o.material.clone();
       if ('envMapIntensity' in o.material) o.material.envMapIntensity = 0.9;
       if ('roughness' in o.material) o.material.roughness = clamp(o.material.roughness ?? 0.55, 0.32, 0.92);
-      for (const k of ['map','normalMap','roughnessMap','metalnessMap']) if (o.material[k]) o.material[k].anisotropy = 8;
+      for (const k of ['map','normalMap','roughnessMap','metalnessMap']) if (o.material[k]) o.material[k].anisotropy = LOW_END ? 1 : TOUCH_EARLY ? 2 : 8;
       if (cfg.tint || cfg.override) {
         if (cfg.override) { o.material.map = null; o.material.color.set(cfg.override); o.material.roughness = 0.95; }
         else o.material.color.set(cfg.tint);
@@ -9855,45 +9869,44 @@ async function loadModels() {
     ['human-female-adult-06', 'models/human-female-adult-06.glb'],
     ['human-male-adult-07', 'models/human-male-adult-07.glb'],
     ['hand-reach', 'models/hand-reach.glb'],
-    ['hand-grip', 'models/hand-grip.glb'],
+    // hand-grip (688KB) streams soon after: reach hands cover idle play,
   ];
-  const deferred = [
-    ['prod-chip-bag', 'models/products/chip-bag.glb'],
-    ['prod-pouch', 'models/products/pouch.glb'],
-    ['prod-sack', 'models/products/sack.glb'],
-    ['prod-bread-loaf', 'models/products/bread-loaf.glb'],
-    ['prod-croissant', 'models/products/croissant.glb'],
-    ['prod-tin', 'models/products/tin.glb'],
-    ['prod-carton', 'models/products/carton.glb'],
-    ['prod-soda-can', 'models/products/soda-can.glb'],
-    ['prod-soda-bottle', 'models/products/soda-bottle.glb'],
-    ['prod-energy-can', 'models/products/energy-can.glb'],
-    ['fridge', 'models/fridge-display.glb'],
-    ['danfo-classic', 'models/danfo-classic.glb'],
-    ['human-staff-female-adult-07', 'models/human-staff-female-adult-07.glb'],
-    ['human-staff-male-adult-05', 'models/human-staff-male-adult-05.glb'],
-    ['human-female-adult-03', 'models/human-female-adult-03.glb'],
-    ['human-male-adult-04', 'models/human-male-adult-04.glb'],
-    ['car-taxi', 'models/cars/taxi-yellow.glb'],
-    ['car-sedan', 'models/cars/sedan-black.glb'],
-    ['car-suv', 'models/cars/suv-black.glb'],
-    ['car-crossover', 'models/cars/crossover-white.glb'],
-    ['truck-box', 'models/truck-box.glb'],
-    ['van-mini', 'models/van-mini.glb'],
-    // Photoreal hero props (Poly Haven CC0, scripts/fetch-assets.mjs,
-    // assets-manifest.json). Deferred + optional: procedural game never
-    // waits on them, they stream in and dress the store/street.
-    ['hero-checkout-desk', 'models/hero/checkout-desk-real.glb'],
-    ['hero-cash-register', 'models/hero/cash-register-real.glb'],
-    ['hero-jacaranda', 'models/hero/jacaranda-real.glb'],
-    ['hero-shutter', 'models/hero/shutter-real.glb'],
-    ['hero-street-lamp', 'models/hero/street-lamp-real.glb'],
-    ['hero-generator', 'models/hero/generator-real.glb'], // player gen, realistic GLB
-    ['shoe-sneaker', 'models/hero/shoe-sneaker-real.glb'],
-    ['shoe-oxford', 'models/hero/shoe-oxford-real.glb'],
-    ['shoe-slipper', 'models/hero/shoe-slipper-real.glb'],
-    ['shoe-boot', 'models/hero/shoe-boot-real.glb'],
-  ]; // Rocketbox humans MIT; hands/cars/truck/van CC0 (LICENSE-*.txt)
+  // Tiered lazy loading (2026-12-29, phones hanging): the old list streamed
+  // ALL ~33 deferred GLBs (~9.5MB) minutes into play whether needed or not.
+  // Now: core products + 2 cars + current shoe stream soon; Danfo (1.77MB),
+  // fridge, generator, truck, staff, extra humans/cars/shoes and hero props
+  // load only when the game actually needs them; the 1.58MB jacaranda and
+  // 812KB cash register never load on touch/low-end at all.
+  const ALL_MODELS = {
+    'prod-chip-bag': 'models/products/chip-bag.glb', 'prod-pouch': 'models/products/pouch.glb',
+    'prod-sack': 'models/products/sack.glb', 'prod-bread-loaf': 'models/products/bread-loaf.glb',
+    'prod-croissant': 'models/products/croissant.glb', 'prod-tin': 'models/products/tin.glb',
+    'prod-carton': 'models/products/carton.glb',
+    'fridge': 'models/fridge-display.glb', 'danfo-classic': 'models/danfo-classic.glb',
+    'human-staff-female-adult-07': 'models/human-staff-female-adult-07.glb',
+    'human-staff-male-adult-05': 'models/human-staff-male-adult-05.glb',
+    'human-female-adult-03': 'models/human-female-adult-03.glb',
+    'human-male-adult-04': 'models/human-male-adult-04.glb',
+    'car-taxi': 'models/cars/taxi-yellow.glb', 'car-sedan': 'models/cars/sedan-black.glb',
+    'car-suv': 'models/cars/suv-black.glb', 'car-crossover': 'models/cars/crossover-white.glb',
+    'truck-box': 'models/truck-box.glb', 'van-mini': 'models/van-mini.glb',
+    'hero-checkout-desk': 'models/hero/checkout-desk-real.glb',
+    'hero-cash-register': 'models/hero/cash-register-real.glb',
+    'hero-jacaranda': 'models/hero/jacaranda-real.glb',
+    'hero-shutter': 'models/hero/shutter-real.glb',
+    'hero-street-lamp': 'models/hero/street-lamp-real.glb',
+    'hero-generator': 'models/hero/generator-real.glb',
+    'shoe-sneaker': 'models/hero/shoe-sneaker-real.glb',
+    'shoe-oxford': 'models/hero/shoe-oxford-real.glb',
+    'shoe-slipper': 'models/hero/shoe-slipper-real.glb',
+    'shoe-boot': 'models/hero/shoe-boot-real.glb', 'hand-grip': 'models/hand-grip.glb',
+  };
+  const currentShoeKey = ['shoe-sneaker','shoe-oxford','shoe-slipper','shoe-boot'][clamp(G.home.shoe || 0, 0, 3)];
+  const soon = ['hand-grip','prod-chip-bag','prod-pouch','prod-sack','prod-bread-loaf','prod-croissant',
+    'prod-tin','prod-carton','car-taxi','car-sedan', currentShoeKey,
+    ...(TOUCH_EARLY ? [] : ['human-female-adult-03','human-male-adult-04','car-suv','car-crossover',
+      'hero-checkout-desk','hero-cash-register','hero-jacaranda','hero-shutter','hero-street-lamp'])];
+  const deferred = soon.map((k) => [k, ALL_MODELS[k]]);
   const OPTIONAL = new Set(['fridge', 'truck-box', 'van-mini', 'danfo-classic',
     'hero-checkout-desk', 'hero-cash-register',
     'hero-jacaranda', 'hero-shutter',
@@ -9920,6 +9933,7 @@ async function loadModels() {
     if (k === 'hero-generator') attachHeroGenerator();
     else if (k.startsWith('hero-')) placeHeroAsset(k);
     if (k.startsWith('shoe-') && typeof attachFpShoes === 'function') attachFpShoes();
+    if (k === 'hand-grip' && typeof attachRealHands === 'function') attachRealHands();
   };
   // batches of 2-3: never decode everything in one frame burst
   const batch = async (defs, n) => {
@@ -9929,20 +9943,50 @@ async function loadModels() {
   attachRealHands();
   spawnCityWorkers();
   buildOutsideProps();
-  // Deferred models stream in behind the title/game; procedural fallbacks
-  // cover fridge/truck/van/products until their GLB lands.
+  // On-demand queue: one decode at a time, yielding between models so a
+  // GLB parse never lands in the same frame burst as gameplay.
+  const queued = new Set(); let queueBusy = false; const queue = [];
+  const pumpQueue = async () => {
+    if (queueBusy) return; queueBusy = true;
+    while (queue.length) {
+      const k = queue.shift(); queued.delete(k);
+      if (!modelCache[k] && ALL_MODELS[k]) await loadOne([k, ALL_MODELS[k]]).catch(() => {});
+      await new Promise((r) => setTimeout(r, TOUCH_EARLY ? 500 : 80));
+    }
+    queueBusy = false;
+  };
+  window.__ensureModel = (k) => {
+    if (modelCache[k] || queued.has(k) || !ALL_MODELS[k]) return false;
+    if (TOUCH_EARLY && (k === 'hero-jacaranda' || k === 'hero-cash-register')) return false;
+    queued.add(k); queue.push(k); pumpQueue(); return true;
+  };
+  window.__modelQueue = () => ({ loaded: Object.keys(modelCache), queued: [...queue] });
+  // Need watcher: heavy models arrive only when the save/game calls for them.
+  const watchNeeds = () => {
+    if (G.furniture.some((f) => f.type === 'fridge')) window.__ensureModel('fridge');
+    if (G.genOwned) window.__ensureModel('hero-generator');
+    if (G.pendingOrders.length) window.__ensureModel('truck-box');
+    if (G.loan) window.__ensureModel('van-mini');
+    if (G.staff.roster.length) { window.__ensureModel('human-staff-female-adult-07'); window.__ensureModel('human-staff-male-adult-05'); }
+    window.__ensureModel(['shoe-sneaker','shoe-oxford','shoe-slipper','shoe-boot'][clamp(G.home.shoe || 0, 0, 3)]);
+    try { if (G.mode === 'playing' && nearestDanfoStop(player.pos).dist < 30) window.__ensureModel('danfo-classic'); } catch {}
+    if (TOUCH_EARLY && G.mode === 'playing' && quality.level <= 2) {
+      // Street dressing only once the phone proves it can afford it.
+      window.__ensureModel('hero-shutter'); window.__ensureModel('hero-street-lamp'); window.__ensureModel('hero-checkout-desk');
+    }
+  };
+  setInterval(watchNeeds, 4000);
+  // Soon tier streams behind the title/game, one at a time with long yields;
+  // procedural fallbacks cover products/cars until their GLB lands.
   const stream = async () => {
-    // One at a time on touch devices, yielding between decodes so the
-    // first minutes of play never compete with a burst of GLB parsing.
     for (const def of deferred) {
       await loadOne(def).catch(() => {});
-      await new Promise((r) => setTimeout(r, TOUCH_EARLY ? 350 : 60));
+      await new Promise((r) => setTimeout(r, TOUCH_EARLY ? 700 : 60));
     }
     window.__allModelsReady = true;
-    attachTrafficModels(); attachVehicleModels();
+    attachTrafficModels(); attachVehicleModels(); watchNeeds();
   };
-  // Let the title/first play settle before streaming the rest.
-  setTimeout(() => stream().catch(() => {}), TOUCH_EARLY ? 3000 : 800);
+  setTimeout(() => stream().catch(() => {}), TOUCH_EARLY ? 4000 : 800);
 }
 function refreshFridgeVisuals() {
   for (const inst of G.furniture.filter((f) => isColdType(f.type))) {
@@ -11159,8 +11203,8 @@ function attachRealHands() {
   };
   handReachR = mk('hand-reach', false);
   handReachL = mk('hand-reach', true); // mirrored left hand, idle too
-  handGripR = mk('hand-grip', false);
-  handGripL = mk('hand-grip', true);
+  handGripR = mk('hand-grip', false) || mk('hand-reach', false);
+  handGripL = mk('hand-grip', true) || mk('hand-reach', true);
   if (!handReachR || !handReachL || !handGripR || !handGripL) return;
   handR.clear(); handL.clear();
   handGripR.visible = false; handGripL.visible = false;
@@ -19743,10 +19787,10 @@ let hudT = 1;
 // Adaptive quality ladder. Low-end phones start partway down it; any phone
 // that still struggles steps down every 2s, and steps back up if it recovers
 // (thermal dip, busy moment passed). Ladder: pixel ratio -> shadow size -> off.
-const quality = { level: LOW_END ? 3 : TOUCH_EARLY ? 1 : 0, fpsEma: 60, checkT: 0, upT: 0, told: false, frame: 0 };
+const quality = { level: LOW_END ? 3 : TOUCH_EARLY ? 2 : 0, fpsEma: 60, checkT: 0, upT: 0, told: false, frame: 0, longFrames: 0 };
 function applyQuality(level) {
   quality.level = clamp(level, 0, 4);
-  const pr = [Math.min(devicePixelRatio, 1.5), Math.min(devicePixelRatio, 1.1), 1, 0.85, 0.72][quality.level];
+  const pr = [Math.min(devicePixelRatio, 1.5), Math.min(devicePixelRatio, 1.1), 0.9, 0.8, 0.66][quality.level];
   renderer.setPixelRatio(pr);
   renderer.setSize(innerWidth, innerHeight);
   const shadowSize = quality.level >= 3 ? 0 : quality.level >= 1 || TOUCH_EARLY ? 512 : 1024;
@@ -19761,7 +19805,7 @@ function applyQuality(level) {
   camera.updateProjectionMatrix();
   if (scene.fog) { scene.fog.near = [58, 52, 44, 36, 30][quality.level]; scene.fog.far = camera.far; }
   interiorLights.forEach((pl, i) => { pl.visible = quality.level < 3 || i === 0; });
-  renderer.shadowMap.type = quality.level <= 1 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+  renderer.shadowMap.type = quality.level === 0 && !TOUCH_EARLY ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
   artApplyQuality(quality.level);
 }
 function perfState() {
@@ -19773,16 +19817,19 @@ function perfState() {
     deviceMemory: DEVICE_MEMORY || null, cores: CORES };
 }
 function adaptQuality(dt) {
-  if (dt > 0) quality.fpsEma = quality.fpsEma * 0.92 + (1 / clamp(dt, 1 / 240, 0.5)) * 0.08; // clamp: tab-switch gap counts once, real 2fps lag still adapts
+  if (dt > 0) quality.fpsEma = quality.fpsEma * 0.9 + (1 / clamp(dt, 1 / 240, 0.5)) * 0.1; // clamp: tab-switch gap counts once, real 2fps lag still adapts
+  if (dt > 0.25 && dt < 2) quality.longFrames++; // visible hang frames
   if (G.mode !== 'playing') return;
   quality.checkT += dt;
-  if (quality.checkT < 0.5) return;
+  if (quality.checkT < 0.35) return;
   quality.checkT = 0;
-  if (quality.fpsEma < 32 && quality.level < 4) {
-    applyQuality(quality.level + 1);
+  if (quality.fpsEma < 38 && quality.level < 4) {
+    // Severe lag: drop two rungs at once instead of hanging for seconds
+    // per rung. Phones that hang rarely recover one polite step at a time.
+    applyQuality(quality.level + (quality.fpsEma < 20 ? 2 : 1));
     quality.upT = 0;
-    if (!quality.told && quality.level >= 2) { quality.told = true; toast('Performance mode on — smooth play for your phone 📱'); }
-  } else if (quality.fpsEma > 57 && quality.level > (LOW_END ? 3 : TOUCH_EARLY ? 1 : 0)) {
+    if (!quality.told && quality.level >= 3) { quality.told = true; toast('Performance mode on — smooth play for your phone 📱'); }
+  } else if (quality.fpsEma > 57 && quality.level > (LOW_END ? 3 : TOUCH_EARLY ? 2 : 0)) {
     quality.upT += 1.2;
     if (quality.upT >= 10) { applyQuality(quality.level - 1); quality.upT = 0; }
   } else quality.upT = 0;
@@ -19874,9 +19921,9 @@ function tick(now) {
   requestAnimationFrame(tick);
   // Title orbit at ~30fps: full-rate rendering behind the title card
   // steals CPU/GPU from model download+decode and makes load feel laggy.
-  if (G.mode === 'title' && now - lastTitleRender < 33) { lastT = now; return; }
+  if (G.mode === 'title' && now - lastTitleRender < (TOUCH_EARLY ? 50 : 33)) { lastT = now; return; }
   if (G.mode === 'title') lastTitleRender = now;
-  const rawDt = (now - lastT) / 1000;
+  const rawDt = Math.min((now - lastT) / 1000, 0.5);
   const dt = Math.min(rawDt, 0.1);
   adaptQuality(rawDt);
   lastT = now;

@@ -1,0 +1,37 @@
+import { chromium } from 'playwright-core';
+const exe='/home/hatch/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome';
+const base=process.env.NM_URL||'http://localhost:4174/';
+const browser=await chromium.launch({executablePath:exe,args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']});
+let pass=0,fail=0;const errors=[];
+const check=(n,ok,x='')=>{console.log(`${ok?'PASS':'FAIL'} ${n} ${x}`);ok?pass++:fail++;if(!ok)process.exitCode=1;};
+async function profile(name,opts,url){
+  const ctx=await browser.newContext(opts);const page=await ctx.newPage();
+  let bytes=0,reqs=0;const byType={};
+  page.on('response',async r=>{try{const b=await r.body();bytes+=b.length;reqs++;const t=r.request().resourceType();byType[t]=(byType[t]||0)+b.length;}catch{}});
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+  page.on('pageerror',e=>errors.push(String(e)));
+  await page.addInitScript(()=>{window.__long=[];try{new PerformanceObserver(l=>{for(const e of l.getEntries())window.__long.push(Math.round(e.duration));}).observe({entryTypes:['longtask']});}catch{}});
+  const t0=Date.now();
+  await page.goto(url,{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>window.__game?.state().modelsReady,null,{timeout:120000});
+  const readyMs=Date.now()-t0, readyBytes=bytes, readyReqs=reqs;
+  await page.evaluate(()=>{const g=window.__game;g.start();g.finishTutorial?.();g.setHour(10);g.teleport(0,5,0);});
+  await page.waitForTimeout(6000);
+  const perf=await page.evaluate(()=>window.__game.perfState());
+  const art=await page.evaluate(()=>window.__artState?.());
+  const long=await page.evaluate(()=>window.__long||[]);
+  const heap=await page.evaluate(()=>performance.memory?Math.round(performance.memory.usedJSHeapSize/1048576):null);
+  console.log(name,JSON.stringify({readyMs,readyMB:+(readyBytes/1048576).toFixed(2),readyReqs,after6sMB:+(bytes/1048576).toFixed(2),reqs,byTypeMB:Object.fromEntries(Object.entries(byType).map(([k,v])=>[k,+(v/1048576).toFixed(2)])),heapMB:heap,longTasks:long.length,longMax:Math.max(0,...long),perf,art}));
+  await page.screenshot({path:`screenshots/perf-dec29-${name}.png`});
+  await ctx.close();
+  return {readyBytes,bytes,perf,art,long};
+}
+const touch=await profile('touch',{viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:3},base+'?reset=1');
+const low=process.env.ONLY==='touch'?touch:await profile('lowend',{viewport:{width:360,height:740},hasTouch:true,isMobile:true,deviceScaleFactor:2},base+'?reset=1&lowend=1');
+check('touch starts lean (level>=2, no reflection)',touch.perf.qualityLevel>=2&&!touch.art.floorReflection,JSON.stringify(touch.perf));
+check('lowend level>=3 no shadow',low.perf.qualityLevel>=3&&low.perf.shadow===0,JSON.stringify(low.perf));
+check('ready load < 4MB',touch.readyBytes<4*1048576,(touch.readyBytes/1048576).toFixed(2)+'MB');
+check('6s streamed total < 7MB touch',touch.bytes<7*1048576,(touch.bytes/1048576).toFixed(2)+'MB');
+check('zero console errors',errors.length===0,errors.slice(0,3).join(' | '));
+console.log(`RESULT ${pass} PASS ${fail} FAIL`);
+await browser.close();
