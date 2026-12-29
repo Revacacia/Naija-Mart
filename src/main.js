@@ -772,7 +772,8 @@ function lifeDefaultState() {
   return { regulars:{}, reviews:[], supplier:'balanced', supplierRep:{trusted:50,balanced:50,cheap:50},
     supplierOrders:{trusted:0,balanced:0,cheap:0}, negotiatedUntil:{}, negotiateCooldown:{},
     useCredit:false, creditDebt:0, creditDueDay:0, creditSupplier:null, boxesToday:0, boxesDay:0,
-    marketing:{}, house:{}, firstHourClaimed:{}, eventDay:0, weather:'clear', event:'none',
+    marketing:{}, house:{}, firstHourClaimed:{}, eventDay:0, weather:'clear', event:'none', mood:'normal',
+    pityDay:0, pityUsed:0, openedDay:0, openedCount:0,
     stats:{regularVisits:0,reviews:0,marketingSpend:0,houseSpend:0,creditUsed:0,bulkSaved:0,negotiations:0} };
 }
 function ensureLifeState() {
@@ -783,29 +784,86 @@ function ensureLifeState() {
   return G.life;
 }
 function seededLife(day, salt) { const x = Math.sin((day * 127.1 + salt * 311.7) * 0.913) * 43758.5453; return x - Math.floor(x); }
+function weatherForDay(day) { const w = seededLife(day, 3); return day === 1 ? 'clear' : w < 0.22 ? 'rain' : w < 0.42 ? 'heat' : 'clear'; }
+function eventForDay(day) { const dow = (day + 3) % 7;
+  return dow === 0 ? 'sunday' : day % 7 === 5 ? 'salary' : day % 10 === 3 ? 'school'
+    : seededLife(day, 7) < 0.10 ? 'fuel' : seededLife(day, 11) < 0.08 ? 'road' : 'none'; }
+// Market mood (Shem: "every day can't be Christmas", "don't make the
+// game too easy so they can always return"): ~1 in 5 slow, ~1 in 5 busy,
+// rest normal. First two days are normal so new players learn the loop.
+// Salary/Sunday never slow; road closure never busy.
+function marketMoodForDay(day) {
+  if (day <= 2) return 'normal';
+  const r = seededLife(day, 17);
+  let mood = r < 0.28 ? 'slow' : r > 0.76 ? 'busy' : 'normal';
+  const ev = eventForDay(day);
+  if (mood === 'slow' && (ev === 'salary' || ev === 'sunday')) mood = 'normal';
+  if (mood === 'busy' && ev === 'road') mood = 'normal';
+  return mood;
+}
+function moodMul(mood = ensureLifeState().mood) { return { slow:0.58, normal:1, busy:1.28 }[mood] || 1; }
+function tomorrowPreview() {
+  const day = G.day + 1, mood = marketMoodForDay(day), ev = eventForDay(day), w = weatherForDay(day);
+  const moodTxt = { slow:'🐢 slow market likely — stock light, promo/fair price fit help', normal:'normal market', busy:'🔥 busy market likely — stock up tonight' }[mood];
+  const evTxt = { none:'', sunday:' · ⛪ Sunday rush', salary:' · 💰 salary week', school:' · 🎒 school resumption', fuel:' · ⛽ fuel scarcity', road:' · 🚧 road closure' }[ev];
+  const wTxt = { clear:'', rain:' · 🌧️ rain', heat:' · 🥵 heat, cold drinks' }[w];
+  return `Day ${day}: ${moodTxt}${evTxt}${wTxt}`;
+}
 function rollDayEvent(announce = true) {
   const L = G.life || (G.life = lifeDefaultState());
   L.eventDay = G.day;
-  const w = seededLife(G.day, 3);
-  L.weather = G.day === 1 ? 'clear' : w < 0.22 ? 'rain' : w < 0.42 ? 'heat' : 'clear';
-  const dow = (G.day + 3) % 7;
-  L.event = dow === 0 ? 'sunday' : G.day % 7 === 5 ? 'salary' : G.day % 10 === 3 ? 'school'
-    : seededLife(G.day, 7) < 0.10 ? 'fuel' : seededLife(G.day, 11) < 0.08 ? 'road' : 'none';
-  if (announce && G.mode === 'playing') setTimeout(() => toast(lifeDayLine(), L.weather === 'rain' || L.event === 'road' || L.event === 'fuel' ? 'bad' : 'good'), 2600);
-  return { weather:L.weather, event:L.event };
+  L.weather = weatherForDay(G.day);
+  L.event = eventForDay(G.day);
+  L.mood = marketMoodForDay(G.day);
+  if (announce && G.mode === 'playing') setTimeout(() => toast(lifeDayLine(), L.weather === 'rain' || L.event === 'road' || L.event === 'fuel' || L.mood === 'slow' ? 'bad' : 'good'), 2600);
+  return { weather:L.weather, event:L.event, mood:L.mood };
 }
 function lifeDayLine() {
   const L = ensureLifeState();
   const w = { clear:'☀️ Clear day', rain:'🌧️ Rain dey fall — fewer waka customers, noodles/garri go move, Danfo slow', heat:'🥵 Heat strong — cold drinks go move well' }[L.weather];
   const e = { none:'normal market day', sunday:'⛪ Sunday rush — church people dey buy bread/drinks', salary:'💰 Salary week — pockets full, footfall up', school:'🎒 School resumption — bags, toys, noodles demand up', fuel:'⛽ Fuel scarcity — delivery slow, gen fuel precious', road:'🚧 Road closure for junction — footfall/delivery down, travel longer' }[L.event];
-  return `${w} · ${e}`;
+  const m = { slow:'🐢 Slow market — few customers today, every day no be Christmas', normal:'normal market mood', busy:'🔥 Busy market — customers plenty today' }[L.mood] || '';
+  return `${w} · ${e} · ${m}`;
 }
 function lifeDemandMul() {
   const L = ensureLifeState(); let m = 1;
   m *= { clear:1, rain:0.78, heat:1.04 }[L.weather] || 1;
   m *= { none:1, sunday:1.22, salary:1.35, school:1.18, fuel:0.88, road:0.80 }[L.event] || 1;
+  m *= moodMul(L.mood);
   for (const [k, def] of Object.entries(MARKETING)) if (marketingActive(k)) m *= def.mul;
   return Math.min(m, 1.85); // stacking cap: harder economy, marketing must pay back
+}
+// Pity is a floor, not a farm: long empty stretch only, capped per day,
+// and only for a shop that can actually sell (stocked + terminal).
+// Collectors/empty shelves/high prices keep their consequences.
+function pityThreshold() {
+  const L = ensureLifeState(), hr = hourOfDay();
+  if (hr >= 22) return 150;
+  if (L.mood === 'slow' || L.weather === 'rain' || L.event === 'road') return 115;
+  return 80;
+}
+function pityCap() { return ensureLifeState().mood === 'slow' ? 2 : 3; }
+function pityEligible() {
+  const L = ensureLifeState();
+  if (L.pityDay !== G.day) { L.pityDay = G.day; L.pityUsed = 0; }
+  if (L.pityUsed >= pityCap()) return false;
+  if (!checkoutInst()) return false;
+  const stockedUnits = PRODUCTS.filter((p) => productSellable(p)).reduce((a, p) => a + productTotal(p.id), 0);
+  return stockedUnits >= 3;
+}
+function substituteChance(want, sub) {
+  let ch = want.cat === sub.cat ? 0.72 : 0.38;
+  if (sub.price <= sub.fair * 0.9) ch += 0.15;
+  else if (sub.price > sub.fair * 1.15) ch -= 0.22;
+  if (ensureLifeState().mood === 'slow') ch -= 0.08; // slow day: pickier
+  return clamp(ch, 0.05, 0.9);
+}
+function balanceState() {
+  const L = ensureLifeState();
+  return { mood:L.mood, moodMul:moodMul(), demandMul:+lifeDemandMul().toFixed(3),
+    pityThreshold:pityThreshold(), pityCap:pityCap(), pityUsed:L.pityDay === G.day ? L.pityUsed : 0,
+    openedCount:L.openedDay === G.day ? L.openedCount : 0, tomorrow:tomorrowPreview(),
+    moodTomorrow:marketMoodForDay(G.day + 1) };
 }
 function lifeProductDemand(p) {
   const L = ensureLifeState(); let m = 1;
@@ -897,10 +955,13 @@ function regularRecord(id) {
 }
 function lifeAssignCustomer(cust, forcedWants) {
   const L = ensureLifeState();
-  const chance = marketingActive('loyalty') ? 0.5 : 0.35;
+  const chance = clamp(0.26 + G.reputation / 500 + (marketingActive('loyalty') ? 0.14 : 0), 0.26, 0.52);
   if (forcedWants || Math.random() > chance) { cust.regularId = null; return cust; }
   const def = REGULARS[Math.floor(Math.random() * REGULARS.length)];
   const rec = regularRecord(def.id);
+  // Consequence: a regular whose mood crashed mostly stops coming
+  // until time passes — service quality is retention, not a guarantee.
+  if (rec.visits > 0 && rec.mood < 25 && Math.random() < 0.65) { cust.regularId = null; return cust; }
   cust.regularId = def.id; cust.name = def.name; cust.regularDef = def;
   rec.visits++; rec.lastDay = G.day; L.stats.regularVisits++;
   if (!cust.wants.includes(def.fav)) cust.wants.unshift(def.fav); // favourite first, even licence-locked: demand signal
@@ -1199,6 +1260,7 @@ function updateLife(dt) {
 }
 function lifeMorning() {
   const L = ensureLifeState(); rollDayEvent(true); syncLifeVisuals();
+  G.reputation = clamp(G.reputation + (50 - G.reputation) * 0.03, 0, 100); // reputation must be maintained, not banked forever
   if (L.boxesDay !== G.day) { L.boxesDay = G.day; L.boxesToday = 0; }
   if (L.house.bed) G.home.energy = 100;
   if (L.house.wardrobe) G.home.freshness = clamp(G.home.freshness + 18, 0, 100);
@@ -1214,7 +1276,7 @@ function lifeMorning() {
 }
 function lifeState() {
   const L = ensureLifeState();
-  return { weather:L.weather, event:L.event, dayLine:lifeDayLine(), demandMul:+lifeDemandMul().toFixed(3),
+  return { weather:L.weather, event:L.event, mood:L.mood, dayLine:lifeDayLine(), demandMul:+lifeDemandMul().toFixed(3), balance:balanceState(),
     supplier:L.supplier, supplierMul:+lifeSupplierMul().toFixed(3), supplierRep:{...L.supplierRep},
     creditDebt:L.creditDebt, creditDueDay:L.creditDueDay, useCredit:L.useCredit,
     marketing:Object.fromEntries(Object.keys(MARKETING).map((k) => [k, marketingActive(k)])),
@@ -13485,11 +13547,13 @@ function spawnCustomer(wantIds = null, opts = {}) {
   else {
     const sellable = PRODUCTS.filter((p) => productSellable(p));
     const stocked = sellable.filter((p) => productTotal(p.id) > 0);
-    // Wants come from what is actually on shelves (was 88%: the other
-    // 12% walked in wanting unstocked goods and left empty even in a
-    // stocked shop). Unstocked demand still shows via requests/regulars.
+    // Wants mostly come from shelves, but not always (balance: 100%
+    // stocked wants made any stock sell). Narrow variety = more
+    // customers asking for wetin no dey; wide variety earns the sale.
     const pool = stocked.length ? stocked : sellable;
-    const n = 1 + (Math.random() < 0.45 ? 1 : 0) + (Math.random() < 0.15 ? 1 : 0) + (Math.random() < 0.04 ? 1 : 0) + (cityHouses() >= 2 && Math.random() < 0.4 ? 1 : 0); // neighbours buy a bit more
+    const mood = ensureLifeState().mood;
+    const extra = mood === 'busy' ? 0.52 : mood === 'slow' ? 0.3 : 0.4;
+    const n = 1 + (Math.random() < extra ? 1 : 0) + (Math.random() < 0.11 ? 1 : 0) + (Math.random() < 0.03 ? 1 : 0) + (cityHouses() >= 2 && Math.random() < 0.3 ? 1 : 0); // neighbours buy a bit more
     // Weighted demand: groceries move daily; licence lines are slower,
     // higher-margin wants (weekend toy/bag lift).
     const weekend = [0, 6].includes((G.day + 3) % 7);
@@ -13499,6 +13563,10 @@ function spawnCustomer(wantIds = null, opts = {}) {
       return { p, key: Math.pow(Math.random(), 1 / Math.max(0.05, w)) };
     }).sort((a, b) => b.key - a.key);
     wants = weighted.slice(0, Math.min(n, pool.length)).map(({ p }) => p.id);
+    const unstocked = sellable.filter((p) => productTotal(p.id) === 0 && !wants.includes(p.id));
+    const unstockedChance = stocked.length >= 8 ? 0.08 : stocked.length <= 2 ? 0.25 : 0.16;
+    if (unstocked.length && wants.length && Math.random() < unstockedChance)
+      wants[wants.length - 1] = unstocked[Math.floor(Math.random() * unstocked.length)].id;
   }
   // Varied patience (Shem): some customers no get patience at all,
   // some fit wait, some be saint. Queue/checkout wait drains it.
@@ -13696,9 +13764,11 @@ function decideAtShelf(c) {
     // Substitute, no empty walk-out (player: goods for shelf, prices
     // reduced, nobody buying): if anything stocked at a fair price
     // exists, buy that instead — once per customer, request still heard.
-    const sub = !c.substituted && PRODUCTS.find((q) => q.id !== p.id && productSellable(q)
+    const subPool = !c.substituted ? PRODUCTS.filter((q) => q.id !== p.id && productSellable(q)
       && productTotal(q.id) > 0 && q.price <= q.fair * 1.25 && !c.wants.includes(q.id)
-      && !c.basket.some((b) => b.id === q.id));
+      && !c.basket.some((b) => b.id === q.id))
+      .sort((a, b) => (b.cat === p.cat) - (a.cat === p.cat) || (a.price / a.fair) - (b.price / b.fair)) : [];
+    const sub = subPool[0] && Math.random() < substituteChance(p, subPool[0]) ? subPool[0] : null;
     if (sub) {
       c.substituted = true;
       setBubble(c, `No ${p.short}? Make I take ${sub.short} instead`, false, 2.6);
@@ -13712,7 +13782,7 @@ function decideAtShelf(c) {
   } else if (!productSellable(p)) {
     setBubble(c, `Ah, ${p.short} licence don expire — una no fit sell am?`, true, 3);
     c.mood = 'sad'; G.stockoutToday++;
-  } else if (p.price > p.fair * 1.4 || (p.price > p.fair * 1.25 && Math.random() < 0.75) || (p.price > p.fair * 1.08 && Math.random() < 0.38)) {
+  } else if (p.price > p.fair * 1.4 || (p.price > p.fair * 1.25 && Math.random() < 0.85) || (p.price > p.fair * 1.15 && Math.random() < 0.55) || (p.price > p.fair * 1.08 && Math.random() < 0.35) || (p.price > p.fair * 1.02 && Math.random() < 0.08)) {
     customerSay(c, PRICEY, true); c.mood = 'angry';
   } else {
     const row = takeFromInst(inst, p.id);
@@ -16468,12 +16538,23 @@ function setStoreOpen(open) {
     if (!checkoutInst()) toast('⚠ No checkout terminal yet — customers no fit pay!', 'bad');
     if (!G.furniture.some((f) => instStock(f) > 0)) toast('⚠ Shelves empty — stock something first!', 'bad');
     G.open = true; drawDoorSign(true); SFX.chime();
-    // First customer fast: prep time while closed used to leave spawnT
-    // at 9-16, so opening meant 13-23s of empty shop (player report:
-    // "no customer at all"). Opening always pulls one in within seconds.
-    G.spawnT = Math.min(G.spawnT, 2.5); G.noCustT = 0;
+    // First open of the day pulls a customer in soon (player report:
+    // "no customer at all") — but not instantly, slow/late days are
+    // slower, and close/reopen no longer farms a fresh customer.
+    { const L = ensureLifeState();
+      if (L.openedDay !== G.day) { L.openedDay = G.day; L.openedCount = 0; }
+      L.openedCount++;
+      if (!G.customers.length) {
+        G.spawnT = L.openedCount === 1
+          ? (hourOfDay() >= 21.5 ? 14 + Math.random() * 8 : L.mood === 'slow' ? 7 + Math.random() * 5 : 4 + Math.random() * 4) // game-sec; /0.7 clock = ~6-11 real sec normal
+          : Math.max(G.spawnT, 14 + Math.random() * 10);
+      }
+      G.noCustT = 0;
+    }
     toast(hourOfDay() >= 21.5
       ? '🌙 Store OPEN late — customers scarce for night, END DAY when ready'
+      : ensureLifeState().mood === 'slow'
+      ? '🐢 Store OPEN — slow market today, customers go few. Promo/fair price fit help'
       : '🟢 Store OPEN — customers dey come!', 'good');
     G.flags.opened = true;
   } else {
@@ -19959,7 +20040,8 @@ function endDay(fromSleep=false) {
     <div class="srow"><span>🏪 Assets</span><b>${[G.assets.expanded?'back room':null,G.assets.radio?'radio':null,G.assets.lights?'lights x'+G.assets.lights:null,G.assets.ac?'AC':null,G.assets.cctv?'CCTV':null,G.assets.neon?'neon':null].filter(Boolean).join(', ')||'none yet'}</b></div>
     <div class="srow"><span>🏠 Body</span><b>energy ${Math.round(G.home.energy)}% · hunger ${Math.round(G.home.hunger)}% · freshness ${Math.round(G.home.freshness)}%</b></div>
     <div class="srow total"><span>Money for hand</span><b>${fmt(G.money)}</b></div>
-    <div class="srow"><span>${hit ? 'No be small thing! Shop dey grow.' : 'Tomorrow go better. Stock up, price fair!'}</span><b></b></div>`;
+    <div class="srow"><span>🔮 Tomorrow gist</span><b>${tomorrowPreview()}</b></div>
+    <div class="srow"><span>${hit ? 'No be small thing! Shop dey grow.' : ensureLifeState().mood === 'slow' ? 'Slow market today — no be every day be Christmas. Tomorrow fit better.' : 'Tomorrow go better. Stock up, price fair!'}</span><b></b></div>`;
   $('summary').classList.remove('hidden');
   if (hit) SFX.cash();
   save(); return true;
@@ -20168,20 +20250,23 @@ function tick(now) {
     G.spawnT -= clockDt; // footfall per game day stays balanced
     if (G.spawnT <= 0) {
       const hr=hourOfDay();
-      G.spawnT = (9 + Math.random() * 7) / (cityDemandMul()*assetDemandMul()) * (hr>=20?1.8:hr>=18?1.25:1); // ~13-23 real sec at open clock (was 30-50s: shop felt empty)
-      const eveningChance=hr>=22?0:hr>=21?0.3:hr>=20?0.55:1;
+      G.spawnT = (12 + Math.random() * 8) / (cityDemandMul()*assetDemandMul()) * (hr>=22?4:hr>=21?3:hr>=20?2.2:hr>=18?1.35:1); // slow days/night stretch this via moodMul in assetDemandMul
+      const eveningChance=hr>=22?0.08:hr>=21?0.22:hr>=20?0.45:1;
       if (G.ambient && G.open && (!G.atHome || staffOnDuty('cashier')) && G.customers.length < cityMaxCustomers() && Math.random()<eveningChance) spawnCustomer();
     }
-    // Pity guarantee (player report: stocked shelf, reduced prices, no
-    // customer at all): an OPEN, attended shop must never sit empty
-    // forever — eveningChance 0 after 22:00 and collector turn-aways
-    // could zero footfall silently. 40s empty (75s late night) forces
-    // one customer in, whatever the multipliers say.
+    // Pity floor (player report: stocked shelf, reduced prices, no
+    // customer at all) — but capped and conditional (Shem: not too
+    // easy, slow days must exist): 80s empty normal, 115s slow/rain/
+    // road, 150s late night; max 3/day (2 slow); needs stocked goods
+    // + terminal; collectors can still turn the pity customer away.
     if (G.ambient && G.open && (!G.atHome || staffOnDuty('cashier')) && G.customers.length === 0) {
       G.noCustT = (G.noCustT || 0) + dt;
-      if (G.noCustT >= (hourOfDay() >= 22 ? 75 : 40)) {
+      if (G.noCustT >= pityThreshold() && pityEligible()) {
         G.noCustT = 0;
-        if (spawnCustomer(null, { force: true })) G.spawnT = Math.max(G.spawnT, 9);
+        const before = G.customers.length;
+        spawnCustomer();
+        ensureLifeState().pityUsed++;
+        if (G.customers.length > before) G.spawnT = Math.max(G.spawnT, 18);
       }
     } else G.noCustT = 0;
     updateLife(dt);
@@ -20421,7 +20506,7 @@ window.__game = {
     fullscreen: !!document.fullscreenElement, gateVisible: false }),
   setAutoRotate, autoRotate: () => autoRotate,
   spawnTrash, cleanDirt, disposeTrash, trashState, cleanliness,
-  lifeState, ensureLifeState, rollDayEvent, buyMarketing, marketingActive, chooseSupplier, negotiateSupplier, paySupplierCredit, buyHouseUpgrade, houseLevel, exportSaveString, importSaveString, firstHourSteps, checkFirstHour, addReview, reviewAverage, lifeDemandMul, syncLifeVisuals,
+  lifeState, ensureLifeState, rollDayEvent, balanceState, marketMoodForDay, moodMul, pityThreshold, pityCap, pityEligible, substituteChance, tomorrowPreview, buyMarketing, marketingActive, chooseSupplier, negotiateSupplier, paySupplierCredit, buyHouseUpgrade, houseLevel, exportSaveString, importSaveString, firstHourSteps, checkFirstHour, addReview, reviewAverage, lifeDemandMul, syncLifeVisuals,
   staffState, ensureStaffState, hireCandidate, fireStaff, assignStaff, trainStaff, bonusStaff,
   licenceState, buyLicence, payLicenceFines, runLicenceInspection, licenceStatus, productSellable, ensureProductModel,
   progressionState, checkMilestones, expansionUnlocked, superstoreUnlocked, staffMax, milestonePoints,

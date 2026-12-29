@@ -18,7 +18,7 @@ console.log('START',JSON.stringify(st));
 const t0=Date.now();
 const spawnAtOpen=await page.evaluate(()=>{document.querySelector('#btn-open').click();return window.__game.G.spawnT;});
 console.log('SPAWNT at open',spawnAtOpen);
-check('opening pulls first customer in seconds (spawnT<=2.5)',spawnAtOpen<=2.5,String(spawnAtOpen));
+check('first open pulls customer soon but not instantly (4-8 game-s day1)',spawnAtOpen>=4&&spawnAtOpen<=8,String(spawnAtOpen));
 let firstMs=-1;
 for(let i=0;i<90;i++){await page.waitForTimeout(1000);
   st=await page.evaluate(()=>{const g=window.__game,s=g.state();return{open:s.open,hour:s.hour,customers:s.customers,atHome:g.G.atHome,spawnT:+g.G.spawnT.toFixed(1)};});
@@ -34,19 +34,40 @@ await page.evaluate(()=>{const g=window.__game;
   const p=g.PRODUCTS.find(p=>p.id==='noodles');p.price=Math.round(p.fair*0.8);
   g.setCustSpeed(6);g.spawnCustomer(['rice']);});
 let bought=false;
-for(let i=0;i<60;i++){await page.waitForTimeout(1000);
-  bought=await page.evaluate(()=>window.__game.G.customers.some(c=>c.basket.length>0||c.state==='queue'||c.state==='toQueue'));
-  if(bought)break;}
+for(let attempt=0;attempt<5&&!bought;attempt++){
+  for(let i=0;i<40;i++){await page.waitForTimeout(1000);
+    bought=await page.evaluate(()=>window.__game.G.customers.some(c=>c.basket.length>0||c.state==='queue'||c.state==='toQueue'));
+    if(bought)break;}
+  if(!bought)await page.evaluate(()=>{const g=window.__game;g.G.customers.length=0;g.spawnCustomer(['rice']);});
+}
 console.log('BOUGHT substitute',bought);
 check('customer buys stocked goods (substitute)',bought);
 // Late night: open at 22:30 must not be a silent zero forever
-await page.evaluate(()=>{const g=window.__game;g.G.customers.length=0;g.setHour(22.5);g.G.spawnT=999;g.G.noCustT=74;if(!g.G.open)document.querySelector('#btn-open').click();});
+await page.evaluate(()=>{const g=window.__game;g.G.customers.length=0;g.setHour(22.5);g.G.spawnT=999;g.G.noCustT=149;g.ensureLifeState().pityUsed=0;g.ensureLifeState().pityDay=g.G.day;if(!g.G.open)document.querySelector('#btn-open').click();});
 let late=0;
 for(let i=0;i<30;i++){await page.waitForTimeout(1000);
   late=await page.evaluate(()=>window.__game.state().customers);
   if(late>0)break;}
 console.log('LATE customers',late);
 check('late-night open still gets a customer (no silent zero)',late>0,String(late));
+// Balance: slow days exist, pity capped, substitute not guaranteed
+const bal=await page.evaluate(()=>{const g=window.__game;let slow=0,busy=0,normal=0;
+  for(let d=3;d<=202;d++){const m=g.marketMoodForDay(d);m==='slow'?slow++:m==='busy'?busy++:normal++;}
+  const L=g.ensureLifeState();const keep=L.mood;
+  L.mood='slow';const slowMul=g.moodMul(),slowPity=g.pityThreshold(),slowCap=g.pityCap();
+  L.mood='normal';const normMul=g.moodMul();
+  L.mood='busy';const busyMul=g.moodMul();L.mood=keep;
+  const rice=g.PRODUCTS.find(p=>p.id==='rice'),noodles=g.PRODUCTS.find(p=>p.id==='noodles'),cola=g.PRODUCTS.find(p=>p.id==='cola');
+  return{slow,busy,normal,slowMul,normMul,busyMul,slowPity,slowCap,
+    subSame:g.substituteChance(rice,noodles),subDiff:g.substituteChance(rice,cola),
+    day1:g.marketMoodForDay(1),tomorrow:g.tomorrowPreview()};});
+console.log('BALANCE',JSON.stringify(bal));
+check('slow and busy days both occur (~22% each)',bal.slow>=25&&bal.slow<=65&&bal.busy>=25&&bal.busy<=65,JSON.stringify(bal));
+check('day1 normal for learning',bal.day1==='normal');
+check('mood multipliers slow<normal<busy',bal.slowMul<bal.normMul&&bal.normMul<bal.busyMul);
+check('slow pity longer + capped lower',bal.slowPity>=115&&bal.slowCap===2);
+check('substitute likely same-cat, never guaranteed',bal.subSame>bal.subDiff&&bal.subSame<1&&bal.subDiff>0);
+check('tomorrow preview for return hook',/Day \d+:/.test(bal.tomorrow),bal.tomorrow);
 check('zero console errors',errors.length===0,errors.slice(0,3).join(' | '));
 console.log(`RESULT ${pass} PASS / ${fail} FAIL`);
 await browser.close();
