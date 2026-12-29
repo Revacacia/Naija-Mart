@@ -569,7 +569,7 @@ const G = {
   dark: false, powerOut: false, genOn: false, genOwned: false, genPlaced: false, genPos: null, fuel: 0, genStarting: false, fridgeWarmT: 0, fridgeWarned: false,
   nepaDone: false, nepaAt: 0.45, powerSeed: Math.floor(Math.random()*0xffffffff), powerProfile: null, powerHint: '', powerTransitionCount: 0, _powerToastAt: -999,
   customers: [], boxes: [], pendingOrders: [], orderSeq: 0, lockedCheckout: false,
-  spawnT: 2, muted: false, custSpeedMul: 1, ambient: true,
+  spawnT: 2, noCustT: 0, muted: false, custSpeedMul: 1, ambient: true,
   target: 8000,
   // City developing little by little (Shem): plots across the street get
   // built by construction workers over days. A finished house = more
@@ -13485,7 +13485,10 @@ function spawnCustomer(wantIds = null, opts = {}) {
   else {
     const sellable = PRODUCTS.filter((p) => productSellable(p));
     const stocked = sellable.filter((p) => productTotal(p.id) > 0);
-    const pool = stocked.length && Math.random() < 0.88 ? stocked : sellable;
+    // Wants come from what is actually on shelves (was 88%: the other
+    // 12% walked in wanting unstocked goods and left empty even in a
+    // stocked shop). Unstocked demand still shows via requests/regulars.
+    const pool = stocked.length ? stocked : sellable;
     const n = 1 + (Math.random() < 0.45 ? 1 : 0) + (Math.random() < 0.15 ? 1 : 0) + (Math.random() < 0.04 ? 1 : 0) + (cityHouses() >= 2 && Math.random() < 0.4 ? 1 : 0); // neighbours buy a bit more
     // Weighted demand: groceries move daily; licence lines are slower,
     // higher-margin wants (weekend toy/bag lift).
@@ -13690,6 +13693,21 @@ function decideAtShelf(c) {
   const p = byId[c.wants.shift()];
   const inst = c.targetInst;
   if (!inst || instProductQty(inst, p.id) <= 0) {
+    // Substitute, no empty walk-out (player: goods for shelf, prices
+    // reduced, nobody buying): if anything stocked at a fair price
+    // exists, buy that instead — once per customer, request still heard.
+    const sub = !c.substituted && PRODUCTS.find((q) => q.id !== p.id && productSellable(q)
+      && productTotal(q.id) > 0 && q.price <= q.fair * 1.25 && !c.wants.includes(q.id)
+      && !c.basket.some((b) => b.id === q.id));
+    if (sub) {
+      c.substituted = true;
+      setBubble(c, `No ${p.short}? Make I take ${sub.short} instead`, false, 2.6);
+      c.wants.unshift(sub.id);
+      c.targetInst = findInstFor(sub.id);
+      c.state = 'toShelf';
+      c.path = c.targetInst ? routeToInst(c.targetInst, c.pos, c) : [{ x: 0, z: 3.3 }];
+      return;
+    }
     customerSay(c, EMPTY, true); c.mood = 'sad';
   } else if (!productSellable(p)) {
     setBubble(c, `Ah, ${p.short} licence don expire — una no fit sell am?`, true, 3);
@@ -16450,7 +16468,13 @@ function setStoreOpen(open) {
     if (!checkoutInst()) toast('⚠ No checkout terminal yet — customers no fit pay!', 'bad');
     if (!G.furniture.some((f) => instStock(f) > 0)) toast('⚠ Shelves empty — stock something first!', 'bad');
     G.open = true; drawDoorSign(true); SFX.chime();
-    toast('🟢 Store OPEN — customers dey come!', 'good');
+    // First customer fast: prep time while closed used to leave spawnT
+    // at 9-16, so opening meant 13-23s of empty shop (player report:
+    // "no customer at all"). Opening always pulls one in within seconds.
+    G.spawnT = Math.min(G.spawnT, 2.5); G.noCustT = 0;
+    toast(hourOfDay() >= 21.5
+      ? '🌙 Store OPEN late — customers scarce for night, END DAY when ready'
+      : '🟢 Store OPEN — customers dey come!', 'good');
     G.flags.opened = true;
   } else {
     if (G.open) { beginCloseShop(); return; }
@@ -20148,6 +20172,18 @@ function tick(now) {
       const eveningChance=hr>=22?0:hr>=21?0.3:hr>=20?0.55:1;
       if (G.ambient && G.open && (!G.atHome || staffOnDuty('cashier')) && G.customers.length < cityMaxCustomers() && Math.random()<eveningChance) spawnCustomer();
     }
+    // Pity guarantee (player report: stocked shelf, reduced prices, no
+    // customer at all): an OPEN, attended shop must never sit empty
+    // forever — eveningChance 0 after 22:00 and collector turn-aways
+    // could zero footfall silently. 40s empty (75s late night) forces
+    // one customer in, whatever the multipliers say.
+    if (G.ambient && G.open && (!G.atHome || staffOnDuty('cashier')) && G.customers.length === 0) {
+      G.noCustT = (G.noCustT || 0) + dt;
+      if (G.noCustT >= (hourOfDay() >= 22 ? 75 : 40)) {
+        G.noCustT = 0;
+        if (spawnCustomer(null, { force: true })) G.spawnT = Math.max(G.spawnT, 9);
+      }
+    } else G.noCustT = 0;
     updateLife(dt);
     updateDelivery(dt); // truck delivery: wait <1min, park, unload outside
     updateCollectors(dt); // overdue loan = collectors block the door
