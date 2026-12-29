@@ -10083,7 +10083,8 @@ async function loadModels() {
   const currentShoeKey = ['shoe-sneaker','shoe-oxford','shoe-slipper','shoe-boot'][clamp(G.home.shoe || 0, 0, 3)];
   const soon = ['hand-grip','prod-chip-bag','prod-pouch','prod-sack','prod-bread-loaf','prod-croissant',
     'prod-tin','prod-carton','car-taxi','car-sedan', currentShoeKey,
-    ...(TOUCH_EARLY ? [] : ['human-female-adult-03','human-male-adult-04','car-suv','car-crossover',
+    'human-female-adult-03','human-male-adult-04',
+    ...(TOUCH_EARLY ? [] : ['car-suv','car-crossover',
       'hero-checkout-desk','hero-cash-register','hero-jacaranda','hero-shutter','hero-street-lamp'])];
   const deferred = soon.map((k) => [k, ALL_MODELS[k]]);
   const OPTIONAL = new Set(['fridge', 'truck-box', 'van-mini', 'danfo-classic',
@@ -10831,7 +10832,14 @@ function makeCharacter(tint, variant = 0, modelOverride = null) {
   // (reading 'scene' of undefined) on saves with a competitor.
   let modelName = modelOverride || HUMAN_MODELS[variant % HUMAN_MODELS.length];
   let src = modelCache[modelName];
-  if (!src && !modelOverride) { modelName = HUMAN_MODELS.find((m) => modelCache[m]); src = modelCache[modelName]; }
+  if (!src && !modelOverride) {
+    // Rotate among LOADED humans: on touch only female-06 + male-07 are
+    // essential, and always falling back to the first loaded model made
+    // 3 of 4 customers the identical white-hijab woman (player photo).
+    const loaded = HUMAN_MODELS.filter((m) => modelCache[m]);
+    modelName = loaded[(Math.abs(variant) >> 1) % Math.max(1, loaded.length)]; // >>1: variants 0,2 are the missing pair, keep 50/50
+    src = modelCache[modelName];
+  }
   if (!src) return null;
   const obj = new THREE.Group();
   const model = SkeletonUtils.clone(src.scene);
@@ -13510,13 +13518,16 @@ function customerShelfSpot(inst, cust = null) {
   // Five separate browsing spots along the shelf front; pick one nobody
   // else is heading to/standing at, so customers spread out to pick
   // goods instead of clustering on one point.
-  const lanes = [0, -0.62, 0.62, -1.24, 1.24];
+  const lanes = [0, -0.62, 0.62, -1.24, 1.24, -1.86, 1.86];
   const taken = G.customers.filter((o) => o !== cust && o.targetInst === inst &&
     ['toShelf','browsing'].includes(o.state)).map((o) => o.shelfLane ?? 0);
   let lane = lanes.find((l) => !taken.some((t) => Math.abs(t - l) < 0.4));
-  if (lane === undefined) lane = lanes[(cust?.seq ?? 0) % lanes.length];
+  // Overflow row behind the front row instead of stacking on one spot
+  // (player: everybody gathering together, nobody reaching goods).
+  let rowBack = 0;
+  if (lane === undefined) { lane = lanes[(cust?.seq ?? 0) % lanes.length]; rowBack = 0.72; }
   if (cust) cust.shelfLane = lane;
-  const spot = { x: front.x + lane * c, z: front.z - lane * sn };
+  const spot = { x: front.x + lane * c + rowBack * sn, z: front.z - lane * sn + rowBack * c };
   if (pointInFurniture(spot.x, spot.z, 0.3, inst)) return front;
   return spot;
 }
@@ -13524,6 +13535,53 @@ function routeToInst(inst, from = null, cust = null, avoidPoints = []) {
   return routeToPoint(customerShelfSpot(inst, cust), from, inst, avoidPoints);
 }
 function routeToQueue(from, avoidPoints = [], slotIdx = 3) { return routeToPoint(queueSlot(slotIdx), from, checkoutInst(), avoidPoints); }
+// Route a customer to their current want. Unstocked want (e.g. rice):
+// decide the substitute AT THE DOOR and walk straight to that stocked
+// shelf — the old flow sent everyone to the same centre point (0,3.3)
+// to "decide", so they gathered there talking and never reached goods.
+function pickSubstitute(c, p) {
+  if (c.substituted) return null;
+  const pool = PRODUCTS.filter((q) => q.id !== p.id && productSellable(q)
+    && productTotal(q.id) > 0 && q.price <= q.fair * 1.25 && !c.wants.includes(q.id)
+    && !c.basket.some((b) => b.id === q.id))
+    .sort((a, b) => (b.cat === p.cat) - (a.cat === p.cat) || (a.price / a.fair) - (b.price / b.fair));
+  return pool[0] && Math.random() < substituteChance(p, pool[0]) ? pool[0] : null;
+}
+function goToWant(c, from = null) {
+  c.state = 'toShelf'; c.toShelfT = 0;
+  // Skip wants with no stock and no substitute when a later want IS
+  // stocked, so one missing line never blocks the whole basket.
+  while (c.wants.length) {
+    const p = byId[c.wants[0]];
+    if (!p) { c.wants.shift(); continue; }
+    if (productTotal(p.id) > 0) break;
+    const sub = pickSubstitute(c, p);
+    if (sub) {
+      c.substituted = true;
+      setBubble(c, `No ${p.short}? Make I take ${sub.short} instead`, false, 2.6);
+      c.wants[0] = sub.id; break;
+    }
+    if (c.wants.some((id) => productTotal(id) > 0)) {
+      setBubble(c, `Una no get ${p.short}?`, true, 2.4);
+      c.wants.shift(); continue;
+    }
+    break; // nothing stocked at all: browse a shelf, then leave empty
+  }
+  c.targetInst = c.wants.length ? findInstFor(c.wants[0]) : null;
+  if (!c.targetInst) {
+    // Any stocked shelf to browse (dispersed by shelf lanes), never the
+    // shared centre point. No furniture at all: spread along entrance.
+    c.targetInst = G.furniture.find((f) => f.type !== 'storage' && f.type !== 'checkout' && instStock(f) > 0)
+      || G.furniture.find((f) => f.type !== 'storage' && f.type !== 'checkout') || null;
+  }
+  if (c.targetInst) c.path = routeToInst(c.targetInst, from, c);
+  else {
+    const laneX = -3.6 + ((c.seq ?? 0) % 7) * 1.2;
+    c.path = from && from.z < 7.6 ? routeInside(from, { x: laneX, z: 4.6 })
+      : [{ x: laneX, z: 9.6 }, { x: laneX, z: 4.6 }];
+  }
+  return c;
+}
 function spawnCustomer(wantIds = null, opts = {}) {
   if (!HUMAN_MODELS.some((m) => modelCache[m])) return null; // humans still loading/failed: never crash the loop
   // Collectors at the door intimidate most customers away.
@@ -13601,9 +13659,7 @@ function spawnCustomer(wantIds = null, opts = {}) {
   }
   cust.umbrellaPrevZ = ch.obj.position.z;
   lifeAssignCustomer(cust, wantIds);
-  cust.targetInst = findInstFor(cust.wants[0]);
-  cust.path = cust.targetInst ? routeToInst(cust.targetInst, null, cust)
-    : [{ x: 0, z: 6.4 }, { x: 0, z: 3.3 }];
+  goToWant(cust, null);
   if (homePlot) cust.path = [{ x: homePlot.x, z: 22.2 }, { x: 0.45, z: 13.9 }, ...cust.path]; // cross the street
   G.customers.push(cust);
   SFX.chime();
@@ -13644,6 +13700,7 @@ function repathCustomer(c) {
     const inside = c.pos.z < 7.6 && Math.abs(c.pos.x) < 11;
     c.path = inside ? [...routeInside(c.pos, { x: 1.15, z: 6.9 }, null, avoidPoints), ...exitRoute(c)] : exitRoute(c);
   } else if (c.state === 'toShelf' && c.targetInst) c.path = routeToInst(c.targetInst, c.pos, c, avoidPoints);
+  else if (c.state === 'toShelf') goToWant(c, c.pos);
   else if (c.state === 'toQueue') c.path = routeToQueue(c.pos, avoidPoints, Math.max(0, queue().indexOf(c)));
   else if (c.path.length > 1) c.path.shift();
   // Immediate sidestep into the other lane so the new route starts clear.
@@ -13733,9 +13790,7 @@ function finishShopping(c) {
   if (c.requestId && !c.requested) {
     askForProduct(c);
     if (c.wants.length) {
-      c.targetInst = findInstFor(c.wants[0]);
-      c.state = 'toShelf';
-      c.path = c.targetInst ? routeToInst(c.targetInst, c.pos, c) : [{ x: 0, z: 3.3 }];
+      goToWant(c, c.pos);
       return;
     }
   }
@@ -13764,18 +13819,12 @@ function decideAtShelf(c) {
     // Substitute, no empty walk-out (player: goods for shelf, prices
     // reduced, nobody buying): if anything stocked at a fair price
     // exists, buy that instead — once per customer, request still heard.
-    const subPool = !c.substituted ? PRODUCTS.filter((q) => q.id !== p.id && productSellable(q)
-      && productTotal(q.id) > 0 && q.price <= q.fair * 1.25 && !c.wants.includes(q.id)
-      && !c.basket.some((b) => b.id === q.id))
-      .sort((a, b) => (b.cat === p.cat) - (a.cat === p.cat) || (a.price / a.fair) - (b.price / b.fair)) : [];
-    const sub = subPool[0] && Math.random() < substituteChance(p, subPool[0]) ? subPool[0] : null;
+    const sub = pickSubstitute(c, p);
     if (sub) {
       c.substituted = true;
       setBubble(c, `No ${p.short}? Make I take ${sub.short} instead`, false, 2.6);
       c.wants.unshift(sub.id);
-      c.targetInst = findInstFor(sub.id);
-      c.state = 'toShelf';
-      c.path = c.targetInst ? routeToInst(c.targetInst, c.pos, c) : [{ x: 0, z: 3.3 }];
+      goToWant(c, c.pos);
       return;
     }
     customerSay(c, EMPTY, true); c.mood = 'sad';
@@ -13790,11 +13839,8 @@ function decideAtShelf(c) {
     c.basket.push({ id: p.id, inst, row }); c.total += p.price; syncBasketContents(c);
     if (Math.random() < 0.5) setBubble(c, p.short + ' ✓ ' + fmt(p.price));
   }
-  if (c.wants.length) {
-    c.targetInst = findInstFor(c.wants[0]);
-    c.state = 'toShelf';
-    c.path = c.targetInst ? routeToInst(c.targetInst, c.pos, c) : [{ x: 0, z: 3.3 }];
-  } else finishShopping(c);
+  if (c.wants.length) goToWant(c, c.pos);
+  else finishShopping(c);
 }
 const queue = () => G.customers.filter((c) => c.state === 'queue' || c.state === 'toQueue')
   .sort((a, b) => a.queueSeq - b.queueSeq);
@@ -13880,6 +13926,22 @@ function updateCustomer(c, dt) {
       if (dist(c.pos, t) < 0.42 && Math.random() < dt * 0.85) { slipOnWater(c, t); break; }
     }
   }
+  // Shelf-arrival watchdog: a toShelf customer who still has not reached
+  // goods after 16s (wedged cluster, blocked aisle) repaths around
+  // bodies once; at 26s they browse/decide from where they stand if the
+  // shelf is in reach, else take the substitute/next want. Nobody
+  // gathers talking forever without approaching goods.
+  if (dt > 0 && c.state === 'toShelf') {
+    c.toShelfT = (c.toShelfT || 0) + dt;
+    if (c.toShelfT > 16 && !c.shelfRepathed) { c.shelfRepathed = true; repathCustomer(c); }
+    else if (c.toShelfT > 26) {
+      c.toShelfT = 0; c.shelfRepathed = false;
+      const front = c.targetInst ? instFront(c.targetInst) : null;
+      if (front && Math.hypot(c.pos.x - front.x, c.pos.z - front.z) < 3.2) { c.path = []; atShelf(c); }
+      else if (c.wants.length > 1 || c.basket.length) { c.wants.shift(); c.wants.length ? goToWant(c, c.pos) : finishShopping(c); }
+      else { c.path = []; atShelf(c); }
+    }
+  } else if (c.state !== 'toShelf') { c.toShelfT = 0; c.shelfRepathed = false; }
   // Stuck / circling watchdog: if a walking customer has barely displaced
   // in 2.2s they are orbiting a waypoint or wedged in a cluster — repath.
   // Queue included: a customer wedged against the player's body on the
@@ -19852,6 +19914,12 @@ function streetNameAt(pos=player.pos){
   return best&&best.d<16?best.name+' · Ikeja':'Ikeja, Lagos';
 }
 let _minimapT=0;
+$('minimap-toggle')?.addEventListener('click',()=>{
+  const hud=$('gta-hud'); if(!hud)return;
+  const big=hud.classList.toggle('mm-big');
+  $('minimap-toggle').textContent=big?'⤡':'⤢';
+  _minimapT=0; updateGtaHud();
+});
 function updateGtaHud(){
   const nameEl=$('street-name'); if(!nameEl)return;
   const sn=streetNameAt();
@@ -19864,28 +19932,78 @@ function updateGtaHud(){
   if(num&&num.textContent!==String(health))num.textContent=String(health);
   const cv=$('minimap'); if(!cv)return;
   const now=performance.now(); if(now-_minimapT<160)return; _minimapT=now;
-  const c=cv.getContext('2d'),W=cv.width,H=cv.height,range=72,sc=W/range;
-  c.fillStyle='#3a4630';c.fillRect(0,0,W,H);
+  // Straightforward minimap (Shem): north-up, zoomed to the streets
+  // around you, roads cased like a real map, street names written ON
+  // the roads, player arrow + view cone showing facing, MART/HOME
+  // pins clamped to the edge with a direction tick when off-map.
+  const c=cv.getContext('2d'),W=cv.width,H=cv.height,range=54,sc=W/range;
+  c.fillStyle='#39452f';c.fillRect(0,0,W,H);
+  // subtle blocks so roads read as roads, not lines on grass
+  c.fillStyle='#424f36';
+  for(let gx=-60;gx<80;gx+=12)for(let gz=-100;gz<80;gz+=12){
+    const x=W/2+(gx-player.pos.x)*sc,y=H/2+(gz-player.pos.z)*sc;
+    if(x>-40&&x<W+40&&y>-40&&y<H+40)c.fillRect(x,y,10*sc,10*sc);}
   const px=x=>W/2+(x-player.pos.x)*sc, pz=z=>H/2+(z-player.pos.z)*sc;
   const line=(x1,z1,x2,z2,col,w)=>{c.strokeStyle=col;c.lineWidth=w;c.lineCap='round';
     c.beginPath();c.moveTo(px(x1),pz(z1));c.lineTo(px(x2),pz(z2));c.stroke();};
-  for(const [[x1,z1],[x2,z2]] of NEIGHBOURHOOD_STREETS)line(x1,z1,x2,z2,'#d6d2bc',4);
-  for(const [[x1,z1],[x2,z2]] of EXPLORATION_STUBS)line(x1,z1,x2,z2,'#d6d2bc',4);
-  for(let i=0;i<DANFO_CENTERLINE.length-1;i++)
-    line(DANFO_CENTERLINE[i][0],DANFO_CENTERLINE[i][1],DANFO_CENTERLINE[i+1][0],DANFO_CENTERLINE[i+1][1],'#f2ecd8',6);
-  line(-46,17.2,54,17.2,'#ffffff',7); // Allen Avenue
-  // mart + house + stops
+  const roads=[...NEIGHBOURHOOD_STREETS,...EXPLORATION_STUBS];
+  for(const [[x1,z1],[x2,z2]] of roads)line(x1,z1,x2,z2,'#8a8468',9);      // casing
+  for(const [[x1,z1],[x2,z2]] of roads)line(x1,z1,x2,z2,'#e8e2c8',6);      // surface
+  for(let i=0;i<DANFO_CENTERLINE.length-1;i++){
+    const a=DANFO_CENTERLINE[i],b=DANFO_CENTERLINE[i+1];
+    line(a[0],a[1],b[0],b[1],'#8a8468',11);line(a[0],a[1],b[0],b[1],'#f6efdb',8);}
+  line(-46,17.2,54,17.2,'#b45309',12);line(-46,17.2,54,17.2,'#fde68a',9);  // Allen Avenue
+  c.setLineDash([7,7]);line(-46,17.2,54,17.2,'#92400e',1.6);c.setLineDash([]);
+  // street name labels on the roads, haloed, only when in view
+  const label=(txt,x,z,rot=0,col='#1c1917')=>{
+    const X=px(x),Y=pz(z); if(X<18||X>W-18||Y<12||Y>H-12)return;
+    c.save();c.translate(X,Y);c.rotate(rot);
+    c.font='900 17px sans-serif';c.textAlign='center';c.textBaseline='middle';
+    c.lineWidth=4;c.strokeStyle='rgba(246,239,219,.92)';c.strokeText(txt,0,0);
+    c.fillStyle=col;c.fillText(txt,0,0);c.restore();};
+  // Labels track the viewport along each road so the name is always
+  // readable where the road crosses your screen, not fixed off-map.
+  label('ALLEN AVENUE',clamp(player.pos.x,-38,46),17.2);
+  label('TOYIN ST',14,clamp(player.pos.z,22,60),Math.PI/2);
+  label('OPEBI RD',38,clamp(player.pos.z,22,60),Math.PI/2);
+  label('ADENIYI JONES',54,clamp(player.pos.z,22,60),Math.PI/2);
+  label('ISAAC JOHN ST',clamp(player.pos.x,18,50),54);
+  label('JOEL OGUNNAIKE ST',clamp(player.pos.x,-138,-104),-70.55);
+  label('ODUDUWA CRES',clamp(player.pos.x,-138,-104),-94);
+  // mart building + pin (edge-clamped so you always know the way back)
   c.fillStyle='#22c55e';c.fillRect(px(-11),pz(-8),22*sc,16*sc);
-  c.fillStyle='#facc15';c.font='900 9px sans-serif';c.fillText('MART',px(-8),pz(2));
-  c.fillStyle='#38bdf8';c.beginPath();c.arc(px(-120),pz(-80),4,0,7);c.fill();
-  c.fillStyle='#fff';c.fillText('HOME',px(-128),pz(-74));
-  c.fillStyle='#fbbf24';
-  for(const st of DANFO_STOPS){c.beginPath();c.arc(px(st.center.x),pz(st.center.z),2.6,0,7);c.fill();}
-  // north + player arrow (yaw: forward = sin,-cos)
-  c.fillStyle='#fff';c.font='900 11px sans-serif';c.fillText('N',W-14,14);
+  c.strokeStyle='#14532d';c.lineWidth=2;c.strokeRect(px(-11),pz(-8),22*sc,16*sc);
+  const pin=(x,z,txt,bg,fg)=>{
+    let X=px(x),Y=pz(z);const off=X<34||X>W-34||Y<20||Y>H-20;
+    X=clamp(X,34,W-34);Y=clamp(Y,20,H-20);
+    c.font='900 16px sans-serif';const w=c.measureText(txt).width+14;
+    c.fillStyle=bg;c.beginPath();c.roundRect(X-w/2,Y-11,w,22,6);c.fill();
+    c.strokeStyle='rgba(0,0,0,.55)';c.lineWidth=1.5;c.stroke();
+    c.fillStyle=fg;c.textAlign='center';c.textBaseline='middle';c.fillText(txt,X,Y+1);
+    if(off){const a=Math.atan2(pz(z)-H/2,px(x)-W/2);
+      c.fillStyle=bg;c.save();c.translate(X+Math.cos(a)*(w/2+7),Y+Math.sin(a)*16);c.rotate(a);
+      c.beginPath();c.moveTo(7,0);c.lineTo(-4,-5);c.lineTo(-4,5);c.closePath();c.fill();c.restore();}};
+  pin(0,0,'🛒 MART','#14532d','#fff');
+  pin(-120,-82,'🏠 HOME','#075985','#fff');
+  // danfo stops
+  for(const st of DANFO_STOPS){const X=px(st.center.x),Y=pz(st.center.z);
+    if(X<8||X>W-8||Y<8||Y>H-8)continue;
+    c.fillStyle='#f59e0b';c.beginPath();c.arc(X,Y,7,0,7);c.fill();
+    c.strokeStyle='#78350f';c.lineWidth=1.5;c.stroke();
+    c.fillStyle='#451a03';c.font='900 10px sans-serif';c.textAlign='center';c.textBaseline='middle';
+    c.fillText('🚌',X,Y+1);}
+  // compass: N up (world -z), E right (+x) — matches player yaw arrow
+  c.font='900 18px sans-serif';c.textAlign='center';c.textBaseline='middle';
+  const compass=(t,x,y)=>{c.lineWidth=4;c.strokeStyle='rgba(0,0,0,.6)';c.strokeText(t,x,y);
+    c.fillStyle=t==='N'?'#fca5a5':'#fff';c.fillText(t,x,y);};
+  compass('N',W/2,14);compass('S',W/2,H-14);compass('W',14,H/2);compass('E',W-14,H/2);
+  // player: view cone + big arrow. yaw 0 faces -z = map up; rotating
+  // the up-arrow by yaw points it exactly where the player faces.
   c.save();c.translate(W/2,H/2);c.rotate(player.yaw);
-  c.fillStyle='#fff';c.strokeStyle='#111';c.lineWidth=1.5;
-  c.beginPath();c.moveTo(0,-8);c.lineTo(5.5,6);c.lineTo(0,3);c.lineTo(-5.5,6);c.closePath();
+  c.fillStyle='rgba(255,255,255,.20)';
+  c.beginPath();c.moveTo(0,0);c.arc(0,0,44,-Math.PI/2-0.62,-Math.PI/2+0.62);c.closePath();c.fill();
+  c.fillStyle='#fff';c.strokeStyle='#111';c.lineWidth=2.5;
+  c.beginPath();c.moveTo(0,-15);c.lineTo(10,11);c.lineTo(0,5);c.lineTo(-10,11);c.closePath();
   c.fill();c.stroke();c.restore();
 }
 window.__ikejaState=()=>({street:streetNameAt(),golden:window.__goldenHour??null,
