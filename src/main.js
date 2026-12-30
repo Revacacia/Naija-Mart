@@ -1993,9 +1993,8 @@ function buildStore() {
     });
     s.position.set(x, y, z); s.rotation.y = ry; scene.add(s);
   };
-  poster('FRESH BREAD', 'every morning!', '#facc15', '#0b3d24', 10.95, 1.95, -2.5, -Math.PI / 2);
-  poster('NO CREDIT TODAY', 'tomorrow go better', '#0b6e3c', '#ffffff', 10.95, 1.9, 6.9, -Math.PI / 2);
-  poster('BEST PRICES', 'for area!', '#dc2626', '#ffffff', 6.2, 2.5, -7.95, 0);
+  // No interior posters/banners (Shem Dec 30 first-time QA: BEST PRICES /
+  // FRESH BREAD / NO CREDIT posters in an empty shop read as banners).
 
   // small office corner (east wall): loan shark comes HERE, you sign, cash
   {
@@ -2090,8 +2089,7 @@ function buildExpansionAnnex(){
   shutterMesh=new THREE.Group(); shutterMesh.position.set(0,0,-8.18); scene.add(shutterMesh);
   for(let i=0;i<9;i++) box(3.15,.27,.09,i%2?0x9aa0a6:0xb6bcc2,0,.16+i*.29,0,{parent:shutterMesh,metalness:.45,roughness:.45});
   box(3.25,.16,.13,0x374151,0,.08,.03,{parent:shutterMesh});
-  const s2=signPlane(3.0,.52,(c,w,h)=>{c.fillStyle='#facc15';c.fillRect(0,0,w,h);c.fillStyle='#0b3d24';c.font='900 44px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('EXPANSION · BUILD',w/2,h/2);});
-  s2.position.set(0,2.88,-7.94); scene.add(s2); assetGroups.expansionSign=s2;
+  assetGroups.expansionSign=null; // no EXPANSION banner over the shutter (Shem: no banners)
 }
 let _speakerGrilleTex=null;
 function makeSpeakerMesh(){
@@ -11193,7 +11191,7 @@ function playClip(ch, clip, name) { ch.actionName = name; }
 const player = {
   pos: new THREE.Vector3(0, 0, 6.2),
   yaw: 0.42, // diagonal into shop (not straight at expansion shutter); yaw 0 = -z
-  pitch: -0.04,
+  pitch: -0.16,
   speed: 0, bobT: 0, reachT: 0, velX: 0, velZ: 0, lastYaw: 0, lastPitch: -0.04,
 };
 const EYE = 1.65;
@@ -15917,11 +15915,11 @@ function renderPanel() {
       const crateN=G.crates.filter(c=>c.type===type).length+(G.carryingCrate===type?1:0)+[...G.pendingOrders,...deliveryTruck.orders].filter(o=>o.furniture===type).length;
       info.innerHTML = `<div class="pname">${f.icon} ${f.name}</div>
         <div class="psub">${f.blurb} · owned x${owned}${crateN?` · 🪵 crate x${crateN} (carry in, set up yourself)`:''}${locked ? ' · 🔒 buy terminal first' : ' · delivered in wooden crate by truck'}</div>`;
-      const btn = document.createElement('button'); btn.className = 'pbtn';
-      btn.textContent = locked ? '🔒 TERMINAL FIRST' : 'BUY ' + fmt(f.cost);
+      const btn = document.createElement('button'); btn.className = 'pbtn' + (locked ? ' locked' : '');
+      btn.textContent = locked ? '🔒 ' + fmt(f.cost) : 'BUY ' + fmt(f.cost);
       btn.disabled = !locked && G.money < f.cost;
       btn.onclick = () => locked
-        ? (btn.textContent='🧾 BUY TERMINAL FIRST ↑', toast('🧾 Buy checkout terminal first — crate go land outside, carry am in, set up, then shelf/fridge unlock','bad'), SFX.error())
+        ? (toast('🧾 Buy checkout terminal first — crate go land outside, carry am in, set up, then shelf/fridge unlock','bad'), SFX.error())
         : buyFurniture(type);
       row.append(info, btn);
       body.appendChild(row);
@@ -18031,15 +18029,12 @@ const TUTORIAL=[
  ['✋ Stock am','Pick box outside, carry inside, press ✋ near shelf. Rows na 10 by 10. Storage rack fit keep boxes.'],
  ['🏷 Price + OPEN','Set fair price for PRICES, then OPEN STORE yourself. While closed, time dey move slow for prep — no rush. Customers go come when you open.'],
  ['🧾 Serve queue','Customer put goods for conveyor. Tap computer/POS, tap each item scan, collect cash/POS.'],
- ['🌙 Close yourself','Shop no dey auto-close. Customers fit come till 10pm or none. CLOSE, follow closing checklist: lights off, shutter, padlock, yellow marker to Danfo, ride go house sleep. House far from shop o.'],
- ['🏪 Grow shop','🎯 GOALS give milestone points from sales, licences, staff + reputation. 7 points unlock expansion; buy am for BUILD only when you ready. Rent every 4 days, first Day 5!'],
- ['🌟 Life panel','Tap 🌟 LIFE: first-hour goals (+₦500 each), regulars, reviews, weather/event, supplier/negotiation/credit, marketing, house upgrades, save export/import.'],
- ['👋 Regulars + reviews','Familiar customers return with favourites and memory. Good service = praise + stars; stockout/long wait = complaint.'],
- ['🌦️ Weather + events','Rain, heat, salary, school, Sunday, fuel, road closure change demand/travel. Check LIFE every morning.'],
+ ['🌙 Close yourself','Shop no dey auto-close. Customers fit come till 10pm or none. CLOSE, follow closing checklist: lights off, shutter, padlock, yellow marker to Danfo, ride go house sleep. House far from shop o. Rent every 4 days, first Day 5!'],
 ];
 function renderTutorial(){
   const el=$('tutorial');if(!el)return;
-  if(G.tutorialDone||G.mode!=='playing'){el.classList.add('hidden');return;}
+  if(G.tutorialDone||G.mode!=='playing'){el.classList.add('hidden');document.body.classList.remove('tutorial-open');return;}
+  document.body.classList.add('tutorial-open');
   const i=clamp(G.tutorialStep,0,TUTORIAL.length-1);
   $('tutorial-step').textContent=`${i+1}/${TUTORIAL.length}`;
   $('tutorial-title').textContent=TUTORIAL[i][0];
@@ -18048,7 +18043,7 @@ function renderTutorial(){
   el.classList.remove('hidden');
 }
 function startTutorial(replay=false){G.tutorialDone=false;G.tutorialStep=replay?0:clamp(G.objectiveIdx,0,TUTORIAL.length-1);renderTutorial();}
-function finishTutorial(){G.tutorialDone=true;$('tutorial')?.classList.add('hidden');save();}
+function finishTutorial(){G.tutorialDone=true;$('tutorial')?.classList.add('hidden');document.body.classList.remove('tutorial-open');save();}
 $('tutorial-next')?.addEventListener('click',()=>{if(G.tutorialStep>=TUTORIAL.length-1)finishTutorial();else{G.tutorialStep++;renderTutorial();}});
 $('tutorial-skip')?.addEventListener('click',finishTutorial);
 
@@ -20597,7 +20592,7 @@ function tick(now) {
       if (prompt !== promptCache) {
         promptCache = prompt;
         const el = $('prompt');
-        if (prompt) { el.innerHTML = prompt; el.classList.remove('hidden'); }
+        if (prompt) { el.innerHTML = IS_TOUCH ? prompt.replaceAll('<b>E</b>','<b>✋</b>').replaceAll('<b>X</b>','<b>DROP</b>') : prompt; el.classList.remove('hidden'); }
         else el.classList.add('hidden');
       }
     }
@@ -20709,13 +20704,13 @@ $('btn-play').addEventListener('click', () => {
     updateCarryingUI();
   } else if (G.atHome) placeHomeSpawn();
   else if(G.shopLock==='locked'){player.pos.set(0.8,0,11.2);player.yaw=0;player.pitch=-0.04;}
-  else{player.pos.set(0,0,6.2);player.yaw=0.42;player.pitch=-0.04;}
+  else{player.pos.set(0,0,6.2);player.yaw=0.42;player.pitch=-0.16;}
   // Saved spot buried inside furniture/a wall (shop rearranged since):
   // collision would fight every step and feel like frozen controls.
   // If resolving pushes us far, respawn at the shop entrance instead.
   { const px = player.pos.x, pz = player.pos.z; collide(player.pos, 0.36);
     if (Math.hypot(player.pos.x - px, player.pos.z - pz) > 0.9 && !G.atHome) {
-      player.pos.set(0, 0, 6.2); player.yaw = 0.42; player.pitch = -0.04;
+      player.pos.set(0, 0, 6.2); player.yaw = 0.42; player.pitch = -0.16;
     } }
   player.velX = 0; player.velZ = 0; player.speed = 0;
   toast(G.furniture.length ? 'Welcome back to Naija Mart!' : 'Empty store — FIRST buy the checkout terminal 🧾 (🔨 BUILD)', 'good');

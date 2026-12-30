@@ -1385,3 +1385,40 @@ body.touch #health-wrap{padding:3px 6px;font-size:11px}
   .denom .note-face{padding:5px 0}
   .give-head{padding:3px}
 }
+
+/* ---- first-time player QA fixes (Dec 30, fresh-save portrait run) ----
+   Title card clipped AUTO-ROTATE at the bottom edge and ENTER wrapped;
+   tutorial card covered prompt+minimap+health; prompt overlapped the
+   health bar; minimap expand button floated detached; locked Build
+   buttons were buy-green and their text swap broke the row layout;
+   phone dock apps were unlabelled duplicates. */
+#btn-play{white-space:nowrap}
+#title-card{max-height:calc(100dvh - 12px)}
+@media (orientation:portrait){
+  #title-card{padding:14px 16px 12px}
+  #howto{gap:8px}
+  #btn-play{font-size:21px;padding:13px 20px}
+  #btn-rotate-title{margin-top:10px}
+  /* tutorial sits above the minimap/prompt stack, objective yields to it */
+  #tutorial{bottom:calc(306px + env(safe-area-inset-bottom));width:min(300px,80vw)}
+  body.tutorial-open #objective{visibility:hidden}
+  /* prompt clear of the health bar (gta-hud bottom stack) */
+  #prompt{bottom:calc(196px + env(safe-area-inset-bottom));max-width:88vw}
+}
+@media (orientation:landscape) and (max-height:520px){
+  body.tutorial-open #objective{visibility:hidden}
+}
+/* minimap expand inside the minimap corner, not floating beside it */
+#minimap-toggle{top:auto;right:auto;left:114px;bottom:34px;width:30px;height:30px}
+body.touch #minimap-toggle{left:38px;bottom:30px}
+/* locked build rows read locked, price still visible for planning */
+.pbtn.locked{background:#e7e5d8;color:#78716c;border:2px dashed #a8a29e}
+.prow .pinfo{min-width:0;overflow-wrap:break-word}
+/* dock labels (Order/Inventory/Prices/End Day were icon-only) */
+#phone-dock .phone-app{font-size:11px;gap:3px}
+#phone-dock .app-icon{width:48px;height:48px;font-size:24px}
+@media (orientation:landscape) and (max-height:520px){
+  #phone-dock .phone-app{font-size:10.5px;min-height:58px}
+  #phone-dock .app-icon{width:40px;height:40px;font-size:20px}
+}
+#title-rotate-note{color:#14532d}
