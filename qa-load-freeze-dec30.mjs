@@ -20,7 +20,7 @@ for (let i = 0; i < 40; i++) {
   const en = await ev(() => !document.getElementById('btn-play').disabled).catch(() => false);
   if (en) { enabledAt = (Date.now() - t0) / 1000; break; }
 }
-ok('ENTER STORE unlocks despite stalled models', enabledAt !== null && enabledAt < 20, enabledAt ? enabledAt.toFixed(1) + 's' : 'never');
+ok('ENTER STORE unlocks despite stalled models', enabledAt !== null && enabledAt < 6, enabledAt ? enabledAt.toFixed(1) + 's' : 'never');
 await ev(() => document.getElementById('btn-play').click());
 await page.waitForTimeout(1200);
 await ev(() => document.getElementById('tutorial-skip')?.click());

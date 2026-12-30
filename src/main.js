@@ -1871,7 +1871,7 @@ function buildStore() {
       box(2,0.16,0.28,(x/2)%2?0x111827:0xf8fafc,x+1,0.08,13.32,{cast:false});
       box(2,0.16,0.28,(x/2)%2?0xf8fafc:0x111827,x+1,0.08,21.08,{cast:false});
     }
-    box(96,0.14,0.3,6,0.07,13.32,{cast:false}); // kerb base under paint gaps
+    box(96,0.14,0.3,0x9ca3af,6,0.07,13.32,{cast:false}); // kerb base under paint gaps
   }
   { // OSM-inspired Nigerian street grid (reference structure only, no OSM
     // data copied): main road + named side streets, blocks, set-back
@@ -2041,47 +2041,51 @@ function buildStore() {
 }
 
 function buildExpansionAnnex(){
-  // Full-width sealed expansion floor (Shem: sides were open to outside,
-  // space too small to arrange products). Same width as the main shop,
-  // competitor-store look: pale tile, green aisle stripe, bright walls.
-  const WALL=0xf2ead2,GREEN=0x0b6e3c;
-  const floor=new THREE.Mesh(new THREE.PlaneGeometry(22.4,6.6),MAT(0xe6dfca,{roughness:.9}));
-  floor.rotation.x=-Math.PI/2; floor.position.set(0,.012,-11.1); floor.receiveShadow=true; scene.add(floor);
-  box(21.6,.02,.3,GREEN,0,.025,-11.1,{cast:false}); // centre aisle stripe
-  for(let i=-5;i<=5;i++) box(.07,.015,6.1,0xd8cfb2,i*2,.02,-11.1,{cast:false}); // tile joints
-  box(22.8,3.8,.4,WALL,0,1.9,-14.2); box(22.8,.7,.44,GREEN,0,.35,-14.2);
+  // Full-width sealed expansion floor, deeper for arranging space
+  // (Shem: sides/back open to outside/sky, space too small). Back wall
+  // z -17.4, walls rise past ceiling line, roof parapet + corner posts
+  // seal every outside sightline. NO banners/department boards.
+  const WALL=0xf2ead2,GREEN=0x0b6e3c,BACK=-17.4,CZ=-12.7,DEPTH=9.8;
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(22.4,DEPTH),MAT(0xe6dfca,{roughness:.9}));
+  floor.rotation.x=-Math.PI/2; floor.position.set(0,.012,CZ); floor.receiveShadow=true; scene.add(floor);
+  box(21.6,.02,.3,GREEN,0,.025,CZ,{cast:false}); // centre aisle stripe
+  for(let i=-5;i<=5;i++) box(.07,.015,DEPTH-.4,0xd8cfb2,i*2,.02,CZ,{cast:false}); // tile joints
+  // Back + side walls full height to 4.15 (past ceiling underside 3.89):
+  // no sky sliver inside, no inside visible from outside.
+  box(22.9,4.15,.45,WALL,0,2.07,BACK); box(22.9,.7,.48,GREEN,0,.35,BACK);
   const annexSideWalls=[
-    box(.4,3.8,6.6,-11.2,1.9,-11.1), box(.4,3.8,6.6,11.2,1.9,-11.1),
-    box(.44,.7,6.6,-11.2,.35,-11.1,GREEN), box(.44,.7,6.6,11.2,.35,-11.1,GREEN)];
+    box(.45,4.15,DEPTH,WALL,-11.2,2.07,CZ), box(.45,4.15,DEPTH,WALL,11.2,2.07,CZ),
+    box(.48,.7,DEPTH,GREEN,-11.2,.35,CZ), box(.48,.7,DEPTH,GREEN,11.2,.35,CZ)];
   assetGroups.annexSideWalls=annexSideWalls;
-  box(22.8,.18,7,0xf4f4f2,0,3.98,-11.1,{cast:false});
-  box(22.8,1,.5,WALL,0,3.55,-14.2); box(.5,1,6.8,WALL,-11.2,3.55,-11.1); box(.5,1,6.8,WALL,11.2,3.55,-11.1);
-  addCollider(-11.4,-14.4,11.4,-13.9);
-  assetGroups.annexSideColliders=[addCollider(-11.4,-14.4,-10.9,-7.9),addCollider(10.9,-14.4,11.4,-7.9)];
-  // Superstore wing: full-width back floor (hidden till bought).
+  // Roof slab overlapping all walls + parapet fascia + corner posts +
+  // foundation skirt: exterior reads as one sealed building.
+  box(23.1,.22,DEPTH+.7,0xe8e2d2,0,4.02,CZ,{cast:false});
+  box(23.1,.55,.28,GREEN,0,4.05,BACK-.28,{cast:false});
+  box(.28,.55,DEPTH+.6,GREEN,-11.42,4.05,CZ,{cast:false});
+  box(.28,.55,DEPTH+.6,GREEN,11.42,4.05,CZ,{cast:false});
+  for(const sx of[-1,1]){
+    box(.55,4.2,.55,GREEN,sx*11.2,2.1,BACK,{cast:false}); // back corner posts
+    box(.55,4.2,.55,GREEN,sx*11.2,2.1,-7.95,{cast:false}); // front corner posts meet main walls
+    box(.5,.5,DEPTH,0x8a7f68,sx*11.25,.12,CZ,{cast:false}); // foundation skirt
+  }
+  box(23,.5,.5,0x8a7f68,0,.12,BACK-.05,{cast:false});
+  addCollider(-11.45,BACK-.3,11.45,BACK+.28);
+  assetGroups.annexSideColliders=[addCollider(-11.45,BACK-.3,-10.9,-7.9),addCollider(10.9,BACK-.3,11.45,-7.9)];
+  // Superstore wing shell (hidden till bought), same sealed depth.
   const wing=new THREE.Group(); wing.visible=false; scene.add(wing); assetGroups.superstoreWing=wing;
   for(const sx of[-1,1]){
-    const wf=new THREE.Mesh(new THREE.PlaneGeometry(3.9,6),MAT(0xcbb894,{roughness:.95}));
-    wf.rotation.x=-Math.PI/2; wf.position.set(sx*9.15,.013,-11); wf.receiveShadow=true; wing.add(wf);
-    box(.4,3.8,6.4,WALL,sx*11.2,1.9,-11.1,{parent:wing});
-    box(.44,.7,6.4,GREEN,sx*11.2,.35,-11.1,{parent:wing});
-    box(4.1,3.8,.4,WALL,sx*9.15,1.9,-14.2,{parent:wing});
-    box(4.1,.7,.44,GREEN,sx*9.15,.35,-14.2,{parent:wing});
-    box(4.1,.18,6.4,0xf4f4f2,sx*9.15,4,-11.1,{parent:wing,cast:false});
-    const wp=box(2.2,.08,.7,0xffffff,sx*9.15,3.68,-11,{parent:wing,cast:false,emissive:0xfff6dd,emissiveIntensity:1.5});
-    wp.userData.zone='back'; (window.__lightPanels||=[]).push(wp);
+    const wf=new THREE.Mesh(new THREE.PlaneGeometry(3.9,DEPTH-.4),MAT(0xcbb894,{roughness:.95}));
+    wf.rotation.x=-Math.PI/2; wf.position.set(sx*9.15,.013,CZ); wf.receiveShadow=true; wing.add(wf);
+    box(.45,4.15,DEPTH,WALL,sx*11.2,2.07,CZ,{parent:wing});
+    box(.48,.7,DEPTH,GREEN,sx*11.2,.35,CZ,{parent:wing});
+    box(4.1,4.15,.45,WALL,sx*9.15,2.07,BACK,{parent:wing});
+    box(4.1,.7,.48,GREEN,sx*9.15,.35,BACK,{parent:wing});
+    box(4.1,.22,DEPTH+.6,0xe8e2d2,sx*9.15,4.02,CZ,{parent:wing,cast:false});
+    for(const pz of[-10.5,-15]){const wp=box(2.2,.08,.7,0xffffff,sx*9.15,3.68,pz,{parent:wing,cast:false,emissive:0xfff6dd,emissiveIntensity:1.5});
+    wp.userData.zone='back'; (window.__lightPanels||=[]).push(wp);}
   }
-  const wingSign=signPlane(6.4,.8,(c,w,h)=>{c.fillStyle='#0b3d24';c.fillRect(0,0,w,h);c.fillStyle='#facc15';c.font='900 54px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('SUPERSTORE WING',w/2,h/2);});
-  wingSign.position.set(0,3.25,-13.95); wing.add(wingSign);
-  assetGroups.superstoreColliders=[addCollider(-11.4,-14.4,-10.9,-7.9),addCollider(10.9,-14.4,11.4,-7.9)];
-  for(const x of[-4,0,4]){const p=box(2.2,.08,.7,0xffffff,x,3.68,-11,{cast:false,emissive:0xfff6dd,emissiveIntensity:1.5});p.userData.zone='back';(window.__lightPanels||=[]).push(p);}
-  const sign=signPlane(7.2,.85,(c,w,h)=>{c.fillStyle='#0b3d24';c.fillRect(0,0,w,h);c.fillStyle='#facc15';c.font='900 58px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('NAIJA MART · MORE FOR YOU',w/2,h/2);});
-  sign.position.set(0,2.9,-13.95); scene.add(sign);
-  // department boards like competitor stores, flat on back wall
-  for(const [txt,x] of [['FOODSTUFF',-7.6],['DRINKS',-2.6],['HOUSEHOLD',2.6],['FRESH',7.6]]){
-    const b=signPlane(3.4,.55,(c,w,h)=>{c.fillStyle='#ffffff';c.fillRect(0,0,w,h);c.strokeStyle='#0b6e3c';c.lineWidth=10;c.strokeRect(5,5,w-10,h-10);c.fillStyle='#0b3d24';c.font='900 52px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(txt,w/2,h/2);});
-    b.position.set(x,2.15,-13.96); scene.add(b);
-  }
+  assetGroups.superstoreColliders=[addCollider(-11.45,BACK-.3,-10.9,-7.9),addCollider(10.9,BACK-.3,11.45,-7.9)];
+  for(const x of[-4,0,4])for(const pz of[-10.5,-15]){const p=box(2.2,.08,.7,0xffffff,x,3.68,pz,{cast:false,emissive:0xfff6dd,emissiveIntensity:1.5});p.userData.zone='back';(window.__lightPanels||=[]).push(p);}
   // shutter over doorway (opens when expansion bought)
   shutterMesh=new THREE.Group(); shutterMesh.position.set(0,0,-8.18); scene.add(shutterMesh);
   for(let i=0;i<9;i++) box(3.15,.27,.09,i%2?0x9aa0a6:0xb6bcc2,0,.16+i*.29,0,{parent:shutterMesh,metalness:.45,roughness:.45});
@@ -3212,7 +3216,7 @@ const BUS_STOP={x:-8.7,z:11.15}, HOME={x:-120,z:-80}, HOME_BUS={x:-116.2,z:-67.8
 const COMPOUND_GATE={x:-116.2,z:-73.4}; // fence OUTSIDE house south wall (-74.7), clear of carriageway
 const HOUSE_OFFSET={x:-92,z:-70}; // old house-local layout -> far neighbourhood
 const insideHouseAt=(pos)=>pos.x>HOME.x-5.75&&pos.x<HOME.x+5.75&&pos.z>HOME.z-5.25&&pos.z<HOME.z+5.25;
-const insideShopAt=(pos)=>pos.x>-11.05&&pos.x<11.05&&pos.z>(G.assets?.expanded?-14.0:-8.05)&&pos.z<8.35;
+const insideShopAt=(pos)=>pos.x>-11.05&&pos.x<11.05&&pos.z>(G.assets?.expanded?-17.15:-8.05)&&pos.z<8.35;
 const inCompoundAt=(pos)=>pos.x>HOME.x-7.2&&pos.x<HOME.x+7.9&&pos.z>HOME.z-6.2&&pos.z<HOME.z+6.6&&!insideHouseAt(pos);
 function playerArea(pos=player.pos){return insideHouseAt(pos)?'house':insideShopAt(pos)?'shop':inCompoundAt(pos)?'compound':(pos.x<-104&&pos.z<-58?'homeStreet':pos.x>-38&&pos.z>-20&&pos.z<34?'shopStreet':danfoCorridorDistance(pos)<10?'corridor':'street');}
 let _prevPlayerArea=null;
@@ -5274,7 +5278,7 @@ function explorationDistance(pos) {
   return d;
 }
 const EXPLORATION_RECTS = [
-  [-32,58,-17,68],   // mart + south/east neighbourhood blocks (stroll free, buildings solid)
+  [-32,58,-24,68],   // mart + south/east neighbourhood blocks (stroll free, buildings solid)
   [-148,-86,-108,-34], // home neighbourhood blocks + north/south streets
 ];
 function clampExplorationBounds(pos, r=0.36) {
@@ -10176,7 +10180,10 @@ async function loadModels() {
   // Essential models are NOT fatal: if one stalls/fails the shop still
   // opens (fallbacks cover hands/customers) and the missing model keeps
   // retrying in the background until it lands.
-  await Promise.allSettled(essential.map((def) => loadOne(def, true)));
+  // One decode at a time on touch: parallel GLB parse is the first-load
+  // freeze (reload feels fine only because everything is cached).
+  if (TOUCH_EARLY) { for (const def of essential) await loadOne(def, true).catch(() => {}); }
+  else await Promise.allSettled(essential.map((def) => loadOne(def, true)));
   const retryEssential = () => {
     const missing = essential.filter(([k]) => !modelCache[k]);
     if (!missing.length) return;
@@ -10227,12 +10234,12 @@ async function loadModels() {
   const stream = async () => {
     for (const def of deferred) {
       await loadOne(def).catch(() => {});
-      await new Promise((r) => setTimeout(r, TOUCH_EARLY ? 700 : 60));
+      await new Promise((r) => setTimeout(r, TOUCH_EARLY ? 1200 : 60));
     }
     window.__allModelsReady = true;
     attachTrafficModels(); attachVehicleModels(); watchNeeds();
   };
-  setTimeout(() => stream().catch(() => {}), TOUCH_EARLY ? 4000 : 800);
+  setTimeout(() => stream().catch(() => {}), TOUCH_EARLY ? 10000 : 800);
 }
 function refreshFridgeVisuals() {
   for (const inst of G.furniture.filter((f) => isColdType(f.type))) {
@@ -13528,7 +13535,7 @@ function pointInFurniture(x, z, pad = 0.32, except = null) {
   return false;
 }
 function routeInside(from, to, except = null, avoidPoints = []) {
-  const STEP = 0.5, X0 = -10.5, X1 = 10.5, Z0 = G.assets.expanded?-13.5:-7.5, Z1 = 7.5;
+  const STEP = 0.5, X0 = -10.5, X1 = 10.5, Z0 = G.assets.expanded?-16.8:-7.5, Z1 = 7.5;
   const nx = Math.round((X1 - X0) / STEP) + 1, nz = Math.round((Z1 - Z0) / STEP) + 1;
   const node = (x, z) => ({
     i: clamp(Math.round((x - X0) / STEP), 0, nx - 1),
@@ -16211,7 +16218,7 @@ function placementValid(type, x, z, rot, except = null) {
     // the other speaker.
     const inMain = x >= -10.7 && x <= 10.7 && z >= -7.7 && z <= 7.7;
     const annexHalf = 10.7;
-    const inAnnex = G.assets.expanded && x >= -annexHalf && x <= annexHalf && z >= -13.7 && z <= -7.6;
+    const inAnnex = G.assets.expanded && x >= -annexHalf && x <= annexHalf && z >= -17.0 && z <= -7.6;
     const inFront = x >= -12.5 && x <= 12.5 && z > 7.7 && z <= 13.4;
     if (!inMain && !inAnnex && !inFront) return false;
     if (Math.abs(x - 0.8) < 1.15 && z > 6.2 && z < 9.6) return false; // door walkway
@@ -16233,7 +16240,7 @@ function placementValid(type, x, z, rot, except = null) {
   // inside the shop walls
   const inMain=corners.every(c=>c.x>=-10.85&&c.x<=10.85&&c.z>=-7.85&&c.z<=7.85);
   const annexHalf=10.85;
-  const inAnnex=G.assets.expanded&&corners.every(c=>c.x>=-annexHalf&&c.x<=annexHalf&&c.z>=-13.85&&c.z<=-7.7);
+  const inAnnex=G.assets.expanded&&corners.every(c=>c.x>=-annexHalf&&c.x<=annexHalf&&c.z>=-17.1&&c.z<=-7.7);
   if(!inMain&&!inAnnex)return false;
   // keep the entrance door swing / walkway clear
   const door = { x: 0.8, z: 7.35, hw: 1.35, hd: 0.85, rot: 0 };
@@ -20653,15 +20660,11 @@ for (const so of G._savedOrders || []) {
 drawDoorSign(G.open); applyShopLockVisual(); syncLifeVisuals();
 checkObjectives();
 updateHUD();
-$('btn-play').disabled = true;
-// ENTER STORE must never stay locked: whatever the network does, the
-// player can walk in within 8s and models stream in behind them.
-setTimeout(() => {
-  if (G.mode === 'title' && $('btn-play').disabled) {
-    $('btn-play').disabled = false;
-    $('loading').textContent = 'Shop ready! ✓ (models still streaming…)';
-  }
-}, 8000);
+// ENTER STORE is live immediately: first load must never freeze the
+// player on the title view — models stream in behind them (fallbacks
+// cover hands/customers until the real GLBs land).
+$('btn-play').disabled = false;
+$('loading').textContent = 'Tap ENTER STORE — shop dey load for background…';
 loadModels()
   .then(() => {
     if (G.mode === 'title') $('loading').textContent = 'Shop ready! ✓';
