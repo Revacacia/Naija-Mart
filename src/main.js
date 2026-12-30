@@ -10067,11 +10067,20 @@ const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder); // hero GLBs are meshopt-compressed (scripts/fetch-assets.mjs)
 const modelCache = {};
 function loadModel(url, attempt = 0) {
-  return new Promise((res, rej) => loader.load(url, res, undefined, (err) => {
-    // Slow/flaky phone networks: one retry before giving up on the whole shop.
-    if (attempt < 1) setTimeout(() => loadModel(url, attempt + 1).then(res, rej), 800);
-    else rej(err);
-  }));
+  return new Promise((res, rej) => {
+    let settled = false;
+    const fail = (err) => {
+      if (settled) return; settled = true;
+      // Slow/flaky phone networks: one retry before giving up on the model.
+      if (attempt < 1) setTimeout(() => loadModel(url, attempt + 1).then(res, rej), 800);
+      else rej(err);
+    };
+    // A stalled fetch on a flaky network never errors by itself — without
+    // this timeout ENTER STORE stayed disabled forever and the player sat
+    // frozen looking at the whole supermarket (Shem, 2026-12-30).
+    setTimeout(() => fail(new Error('model load timeout: ' + url)), 10000);
+    loader.load(url, (g) => { if (!settled) { settled = true; res(g); } }, undefined, fail);
+  });
 }
 function extractKitPart(srcScene, prefix) {
   const inner = new THREE.Group();
@@ -10164,7 +10173,19 @@ async function loadModels() {
   const batch = async (defs, n) => {
     for (let i = 0; i < defs.length; i += n) await Promise.all(defs.slice(i, i + n).map((def) => loadOne(def, true)));
   };
-  await batch(essential, LOW_END ? 2 : 3);
+  // Essential models are NOT fatal: if one stalls/fails the shop still
+  // opens (fallbacks cover hands/customers) and the missing model keeps
+  // retrying in the background until it lands.
+  await Promise.allSettled(essential.map((def) => loadOne(def, true)));
+  const retryEssential = () => {
+    const missing = essential.filter(([k]) => !modelCache[k]);
+    if (!missing.length) return;
+    Promise.allSettled(missing.map((def) => loadOne(def))).then(() => {
+      attachRealHands(); spawnCityWorkers();
+      if (essential.some(([k]) => !modelCache[k])) setTimeout(retryEssential, 8000);
+    });
+  };
+  if (essential.some(([k]) => !modelCache[k])) setTimeout(retryEssential, 6000);
   attachRealHands();
   spawnCityWorkers();
   buildOutsideProps();
@@ -20633,20 +20654,38 @@ drawDoorSign(G.open); applyShopLockVisual(); syncLifeVisuals();
 checkObjectives();
 updateHUD();
 $('btn-play').disabled = true;
+// ENTER STORE must never stay locked: whatever the network does, the
+// player can walk in within 8s and models stream in behind them.
+setTimeout(() => {
+  if (G.mode === 'title' && $('btn-play').disabled) {
+    $('btn-play').disabled = false;
+    $('loading').textContent = 'Shop ready! ✓ (models still streaming…)';
+  }
+}, 8000);
 loadModels()
   .then(() => {
-    $('loading').textContent = 'Shop ready! ✓';
+    if (G.mode === 'title') $('loading').textContent = 'Shop ready! ✓';
     $('btn-play').disabled = false;
     // a couple of early customers so the shop feels alive on open
     window.__modelsReady = true;
     artEnhanceMaterials();
   })
   .catch((err) => {
-    $('loading').textContent = 'Model load wahala: ' + err.message;
+    // Never trap the player on the title screen over a model failure.
+    if (G.mode === 'title') $('loading').textContent = 'Shop ready! ✓ (some models still streaming…)';
+    $('btn-play').disabled = false;
+    window.__modelsReady = true;
     console.error(err);
   });
 $('btn-play').addEventListener('click', () => {
   if (autoRotate) lockLandscape();
+  // Fresh controls on entry: no stale panel/pay/phone/posture state from
+  // a previous session may freeze movement (Shem: controls freeze on load).
+  resetControls(); panelOpen = false;
+  $('pay')?.classList.add('hidden'); $('phone')?.classList.add('hidden');
+  $('panel')?.classList.add('hidden'); $('summary')?.classList.add('hidden');
+  document.body.classList.remove('phone-app-open', 'hud-menu-open');
+  if (!G.atHome) homePosture.kind = null;
   $('title').classList.add('hidden');
   $('hud').classList.remove('hidden');
   $('crosshair').classList.remove('hidden');
@@ -20668,6 +20707,14 @@ $('btn-play').addEventListener('click', () => {
   } else if (G.atHome) placeHomeSpawn();
   else if(G.shopLock==='locked'){player.pos.set(0.8,0,11.2);player.yaw=0;player.pitch=-0.04;}
   else{player.pos.set(0,0,6.2);player.yaw=0.42;player.pitch=-0.04;}
+  // Saved spot buried inside furniture/a wall (shop rearranged since):
+  // collision would fight every step and feel like frozen controls.
+  // If resolving pushes us far, respawn at the shop entrance instead.
+  { const px = player.pos.x, pz = player.pos.z; collide(player.pos, 0.36);
+    if (Math.hypot(player.pos.x - px, player.pos.z - pz) > 0.9 && !G.atHome) {
+      player.pos.set(0, 0, 6.2); player.yaw = 0.42; player.pitch = -0.04;
+    } }
+  player.velX = 0; player.velZ = 0; player.speed = 0;
   toast(G.furniture.length ? 'Welcome back to Naija Mart!' : 'Empty store — FIRST buy the checkout terminal 🧾 (🔨 BUILD)', 'good');
   const cn = cityMorningNews(); if (cn) setTimeout(() => toast(cn), 1100);
   if (G.powerHint && G.dayT < 90) setTimeout(() => toast(G.powerHint), 1900);
