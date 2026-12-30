@@ -10967,10 +10967,15 @@ function poseHuman(ch, dt, moving, speed) {
   setBone(ch, 'Bip01 R Foot', (s * 0.18 + Math.max(0, c) * 0.24) * w, 0, 0);
   // Arms hang relaxed (rest pose is a T-pose: rotate z to bring them down),
   // then swing opposite the same-side leg with a soft elbow bend.
-  setBone(ch, 'Bip01 L UpperArm', -s * 0.24 * w, 0, 0.8 - breathe);
-  setBone(ch, 'Bip01 R UpperArm', s * 0.24 * w, 0, -0.8 + breathe);
-  setBone(ch, 'Bip01 L Forearm', -(0.18 + Math.max(0, s) * 0.15 * w), 0, -0.22);
-  setBone(ch, 'Bip01 R Forearm', -(0.18 + Math.max(0, -s) * 0.15 * w), 0, 0.22);
+  // Landlord/security hands must not windmill in circles: calmer swing.
+  const armSwing = ch.stance === 'landlord' ? 0.35 : ch.stance === 'security' ? 0.55 : 1;
+  // Their rigs rest near T-pose: 0.8 rad leaves arms stuck out diagonally
+  // (hands circling wide). Hang them properly by the sides.
+  const hang = (ch.stance === 'landlord' || ch.stance === 'security') ? 1.22 : 0.8;
+  setBone(ch, 'Bip01 L UpperArm', -s * 0.24 * w * armSwing, 0, hang - breathe);
+  setBone(ch, 'Bip01 R UpperArm', s * 0.24 * w * armSwing, 0, -hang + breathe);
+  setBone(ch, 'Bip01 L Forearm', -(0.18 + Math.max(0, s) * 0.15 * w * armSwing), 0, -0.22);
+  setBone(ch, 'Bip01 R Forearm', -(0.18 + Math.max(0, -s) * 0.15 * w * armSwing), 0, 0.22);
   if ((ch.hasBasket && ch.basketMesh?.visible) || ch.bagMesh?.visible) {
     // left hand grips the basket/bag handle at their side: arm hangs
     // slightly out, soft elbow, no swing through the basket.
@@ -11067,11 +11072,11 @@ function poseHuman(ch, dt, moving, speed) {
     setBone(ch, 'Bip01 L UpperArm', 0.3, 0, 0.95);
     setBone(ch, 'Bip01 Head', 0.12, wipe * 0.05, 0);
   } else if (ch.working === 'watch') {
-    // arms folded-ish, head scanning the shop
-    setBone(ch, 'Bip01 R UpperArm', 0.34, 0, -0.72);
-    setBone(ch, 'Bip01 L UpperArm', 0.34, 0, 0.72);
-    setBone(ch, 'Bip01 R Forearm', 1.05, 0, -0.35);
-    setBone(ch, 'Bip01 L Forearm', 1.05, 0, 0.35);
+    // security stance: hands clasped in front, head scanning the shop
+    setBone(ch, 'Bip01 R UpperArm', 0.42, 0, -1.02);
+    setBone(ch, 'Bip01 L UpperArm', 0.42, 0, 1.02);
+    setBone(ch, 'Bip01 R Forearm', 0.62, 0, -0.42);
+    setBone(ch, 'Bip01 L Forearm', 0.62, 0, 0.42);
     setBone(ch, 'Bip01 Head', 0.04, Math.sin(t * 0.75 + ch.phase) * 0.34, 0);
   } else if (ch.working === 'intercept') {
     setBone(ch, 'Bip01 R UpperArm', 1.25, 0, -0.3);
@@ -11110,6 +11115,14 @@ function poseHuman(ch, dt, moving, speed) {
     setBone(ch, 'Bip01 R Forearm', 0.15, 0, 0);
     setBone(ch, 'Bip01 L Forearm', 0.15, 0, 0);
     setBone(ch, 'Bip01 Head', 0.18, Math.sin(t * 0.8) * 0.12, 0);
+  }
+  if (ch.stance === 'landlord') {
+    // left arm bent holding the rent book at his waist; right hand calm,
+    // small talking gesture only when standing — no circling hands.
+    setBone(ch, 'Bip01 L UpperArm', 0.38, 0, 1.12);
+    setBone(ch, 'Bip01 L Forearm', 0.85, 0, 0.18);
+    setBone(ch, 'Bip01 R UpperArm', s * 0.08 * w + Math.sin(t * 1.1) * 0.05 * (1 - w), 0, -1.22);
+    setBone(ch, 'Bip01 R Forearm', 0.35 + Math.sin(t * 1.1 + 0.6) * 0.06 * (1 - w), 0, 0.1);
   }
   setBone(ch, 'Bip01 L Clavicle', 0, s * 0.05 * w, 0.03);
   setBone(ch, 'Bip01 R Clavicle', 0, s * 0.05 * w, -0.03);
@@ -17000,6 +17013,7 @@ function dressCharacter(ch, role) {
     add(new THREE.BoxGeometry(0.07, 0.46, 0.018), 0xb45309, 0, 1.10, 0.205);
     const fila = add(new THREE.CylinderGeometry(0.105, 0.125, 0.13, 18), 0x7c2d12, 0, 1.79, -0.01, { rz: 0.08 });
     fila.scale.z = 0.92;
+    ch.stance = 'landlord';
     const book = add(new RoundedBoxGeometry(0.23, 0.31, 0.05, 2, 0.015), 0x0b6e3c, -0.33, 0.96, 0.18, { rz: 0.22 });
     add(new THREE.BoxGeometry(0.19, 0.26, 0.015), 0xfffdf5, -0.33, 0.96, 0.21, { rz: 0.22 });
   } else if (role === 'shark') {
@@ -17843,8 +17857,12 @@ function updateLandlord(dt){
     if(landlord.waitT>45){landlordDefer();return;}
   }else landlord.waitT=0;
   landlord.repathT=(landlord.repathT||0)-dt;
-  if(dist(player.pos,landlord.pos)>1.85){
-    const playerMoved=landlord.targetX===undefined||Math.hypot(player.pos.x-landlord.targetX,player.pos.z-landlord.targetZ)>1.2;
+  // Arrived latch: walk fully to the player (not stop in the doorway),
+  // then stay put until the player moves well away — no orbiting.
+  if(landlord.arrived&&dist(player.pos,landlord.pos)>3.2)landlord.arrived=false;
+  if(dist(player.pos,landlord.pos)<=1.72)landlord.arrived=true;
+  if(!landlord.arrived){
+    const playerMoved=landlord.targetX===undefined||Math.hypot(player.pos.x-landlord.targetX,player.pos.z-landlord.targetZ)>2.2;
     if(landlord.repathT<=0&&(playerMoved||!landlord.path.length)){
       landlord.repathT=0.6;landlord.targetX=player.pos.x;landlord.targetZ=player.pos.z;
       landlord.path=approachPath(landlord.pos);
@@ -18677,6 +18695,7 @@ function spawnStaffActor(rec, atPost = false) {
     priority: 200 - rec.id, avoidSide: rec.id % 2 ? 1 : -1, bubbleT: 0, bubbleEl: null,
     leaving: false, stuckT: 0, stuckX: 0, stuckZ: 0, greetT: 6 + Math.random() * 8, staffModel,
     faceTarget: null, hurry: false };
+  if (rec.role === 'security') actor.stance = 'security';
   dressStaff(actor); makeStaffProps(actor);
   if (atPost) {
     const post = staffPost(actor);
@@ -18712,7 +18731,10 @@ function staffPost(actor) {
   }
   if (rec.role === 'security') {
     const q = queue().filter((c) => c.state === 'queue');
-    if (q.length >= 2 && checkoutInst()) {
+    // Hysteresis: move to queue post at 3+, back to door only at 0 —
+    // flipping at exactly 2 made security pace in circles.
+    actor.queuePost = actor.queuePost ? q.length >= 1 : q.length >= 3;
+    if (actor.queuePost && checkoutInst()) {
       const s = queueSlot(1); return { x: s.x + 1.15, z: s.z, face: Math.atan2(-1.15, 0) };
     }
     return { x: -1.7, z: 6.55, face: 0 }; // door watch, facing street (+z)
@@ -19377,8 +19399,12 @@ function updateSecurity(actor, dt) {
     actor.task = null; actor.hurry = false;
   }
   const post = staffPost(actor);
+  const postKey = `${post.x.toFixed(1)},${post.z.toFixed(1)}`;
   if (!staffAt(actor, post, 0.55)) {
-    if (!actor.path.length) staffGoTo(actor, post);
+    // Post changed mid-walk (queue grew/shrank): repath straight to the
+    // new post instead of finishing the old leg then walking back —
+    // that back-and-forth read as moving in circles.
+    if (!actor.path.length || actor.postKey !== postKey) { actor.postKey = postKey; staffGoTo(actor, post); }
     actor.taskLabel = queue().length >= 2 ? 'watching queue' : 'going to door post';
     actor.working = null; showStaffProp(actor, 'torch');
     return;
@@ -19603,7 +19629,7 @@ function updateStaff(dt) {
     else if (rec.role === 'cleaner') updateCleaner(actor, dt);
     else if (rec.role === 'security') updateSecurity(actor, dt);
     const moving = actor.path.length ? moveAlong(actor, actor.path, dt) : false;
-    if (moving) { actor.working = actor.carry ? null : actor.working; }
+    if (moving && (actor.carry || ['watch','break','training'].includes(actor.working))) actor.working = null;
     else if (actor.faceTarget !== null && actor.faceTarget !== undefined) staffFace(actor, actor.faceTarget, dt); // idle facing holds
     // Stuck watchdog: sidestep to a clear spot, repath AROUND the stuck
     // point, escalate — repathing the same route wedged staff between

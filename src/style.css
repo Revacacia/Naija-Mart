@@ -1328,3 +1328,60 @@ body.touch #gta-hud.mm-big #minimap{width:148px;height:148px}
 body.touch #street-name{font-size:10px;padding:3px 7px;max-width:150px;overflow:hidden;text-overflow:ellipsis}
 body.touch #health-wrap{padding:3px 6px;font-size:11px}
 @media (max-height:430px){body.touch #gta-hud{bottom:auto;top:calc(118px + env(safe-area-inset-top))}body.touch #minimap{width:60px;height:60px}body.touch #gta-hud.mm-big #minimap{width:110px;height:110px}}
+
+/* ---- checkout fit (Dec 30 player report): portrait change buttons
+   below the fold, landscape CHANGE DUE clipped off the right edge.
+   Cause: grid children sized by min-content (nowrap amounts) wider
+   than the card + Dec 28 enlargement overriding compact rules.
+   Fix: minmax(0,..) columns, min-width:0 children, label-over-amount
+   metrics (3 across), compact title/items so notes+OK always fit. ---- */
+#pay-card{grid-template-columns:minmax(0,1fr)}
+#pay-card>*{min-width:0}
+#pay-title{font-size:19px;padding:9px 14px 7px;line-height:1.2}
+#pay-title small{font-size:11.5px;margin-top:1px}
+#pay-items{max-height:13dvh;padding:4px 14px 2px}
+.pay-item{font-size:14px;padding:4px 2px}
+.pay-item-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pay-rows{padding:6px 12px 0}
+.register-screen{padding:8px 10px}
+.reg-head{font-size:12.5px;margin-bottom:4px}
+.reg-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px}
+.reg-metric{flex-direction:column;align-items:flex-start;gap:0;min-width:0;padding:3px 0;font-size:11px;letter-spacing:.02em}
+.reg-metric span{white-space:nowrap}
+.reg-metric b{font-size:17px;line-height:1.15}
+.reg-metric.due b{font-size:22px}
+.change-tally{margin-top:5px;padding:4px 7px;font-size:11.5px}
+.change-guide{margin-top:4px;font-size:12.5px}
+.give-head{margin-top:6px;padding:4px;font-size:12px}
+#pay-denoms{margin:0 12px;padding:7px;gap:6px}
+.denom{min-height:54px}
+.denom .note-face{font-size:14px;padding:6px 0}
+#pay-actions{margin:8px 12px 0}
+#pay-actions button{min-height:50px;font-size:15px;padding:9px 6px}
+#pay-msg{margin:5px 12px 0;min-height:17px;font-size:12.5px}
+@media (orientation:landscape) and (max-height:560px){
+  #pay-card{grid-template-columns:minmax(0,.85fr) minmax(0,1.3fr)}
+  #pay-title{font-size:17px;padding:6px 14px 5px}
+  #pay-items{padding:4px 6px 4px 12px}
+  #pay-rows{padding:5px 12px 0 6px}
+  .reg-head{display:none}
+  .reg-metric b{font-size:16px}
+  .reg-metric.due b{font-size:20px}
+  .give-head{display:none}
+  #pay-denoms{margin:6px 12px 0;padding:6px}
+  .denom{min-height:50px}
+  #pay-actions{margin:6px 6px 0 12px}
+  #pay-actions button{min-height:46px}
+  #pay-msg{margin:6px 12px 0 6px}
+}
+@media (orientation:portrait) and (max-height:600px){
+  #pay-items{max-height:10dvh}
+  .denom{min-height:50px}
+  #pay-actions button{min-height:47px}
+}
+@media (orientation:portrait) and (max-height:600px){
+  .reg-head{display:none}
+  .denom small{white-space:nowrap;font-size:8.5px}
+  .denom .note-face{padding:5px 0}
+  .give-head{padding:3px}
+}
