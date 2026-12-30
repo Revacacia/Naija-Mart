@@ -1926,16 +1926,21 @@ function buildStore() {
     normalMap: ART_PBR.plaster.normalMap, normalScale: new THREE.Vector2(0.4, 0.4),
     roughnessMap: ART_PBR.plaster.roughnessMap, roughness: 1 });
   const wall = (w, h, d, x, y, z, color = WALL) => box(w, h, d, color, x, y, z, { mat: wallMat(color) });
-  // north / west / east walls with green stripe
-  wall(9.6, 3.8, 0.4, -6.4, 1.9, -8.2); wall(9.6, 3.8, 0.4, 6.4, 1.9, -8.2); wall(3.2,1.15,0.4,0,3.22,-8.2);
-  wall(9.6, 0.7, 0.44, -6.4, 0.35, -8.2, GREEN); wall(9.6, 0.7, 0.44, 6.4, 0.35, -8.2, GREEN);
+  // north / west / east walls with green stripe. North wall is a group:
+  // buying the expansion removes it for one big open-plan floor
+  // (competitor-store look), leaving only the header beam above.
+  const northWall=new THREE.Group(); scene.add(northWall); assetGroups.northWall=northWall;
+  const nwall=(w,h,d,x,y,z,color=WALL)=>box(w,h,d,color,x,y,z,{mat:wallMat(color),parent:northWall});
+  nwall(9.6, 3.8, 0.4, -6.4, 1.9, -8.2); nwall(9.6, 3.8, 0.4, 6.4, 1.9, -8.2); nwall(3.2,1.15,0.4,0,3.22,-8.2);
+  nwall(9.6, 0.7, 0.44, -6.4, 0.35, -8.2, GREEN); nwall(9.6, 0.7, 0.44, 6.4, 0.35, -8.2, GREEN);
   // West wall has a REAL side door (z 5.05..6.25) into the outside alley.
   // It never teleports home: open it, walk the alley/street, or Danfo.
   wall(0.4, 3.8, 13.25, -11.2, 1.9, -1.575); wall(0.4, 3.8, 1.95, -11.2, 1.9, 7.225);
   wall(0.4, 1.15, 1.2, -11.2, 3.22, 5.65); // lintel over side door
   wall(0.44, 0.7, 13.25, -11.2, 0.35, -1.575, GREEN); wall(0.44, 0.7, 1.95, -11.2, 0.35, 7.225, GREEN);
   wall(0.4, 3.8, 16.4, 11.2, 1.9, 0); wall(0.44, 0.7, 16.4, 11.2, 0.35, 0, GREEN);
-  addCollider(-11.4,-8.4,-1.55,-7.9); addCollider(1.55,-8.4,11.4,-7.9); shutterCollider=addCollider(-1.6,-8.4,1.6,-7.9);
+  assetGroups.northColliders=[addCollider(-11.4,-8.4,-1.55,-7.9),addCollider(1.55,-8.4,11.4,-7.9)];
+  shutterCollider=addCollider(-1.6,-8.4,1.6,-7.9);
   addCollider(-11.4, -8.4, -10.9, 5.05); addCollider(-11.4, 6.25, -10.9, 8.4);
   addCollider(10.9, -8.4, 11.4, 8.4);
   // south facade — procedural storefront matching Shem's reference:
@@ -2036,19 +2041,23 @@ function buildStore() {
 }
 
 function buildExpansionAnnex(){
-  const WALL=0xe7d8b0,GREEN=0x0b6e3c;
-  const floor=new THREE.Mesh(new THREE.PlaneGeometry(14,6),MAT(0xb8a888,{roughness:.95}));
-  floor.rotation.x=-Math.PI/2; floor.position.set(0,.012,-11); floor.receiveShadow=true; scene.add(floor);
-  for(let i=-3;i<=3;i++) box(.08,.015,5.7,0xfacc15,i*1.8,.025,-11,{cast:false});
-  box(14.4,3.8,.4,WALL,0,1.9,-14.2); box(14.4,.7,.44,GREEN,0,.35,-14.2);
+  // Full-width sealed expansion floor (Shem: sides were open to outside,
+  // space too small to arrange products). Same width as the main shop,
+  // competitor-store look: pale tile, green aisle stripe, bright walls.
+  const WALL=0xf2ead2,GREEN=0x0b6e3c;
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(22.4,6.6),MAT(0xe6dfca,{roughness:.9}));
+  floor.rotation.x=-Math.PI/2; floor.position.set(0,.012,-11.1); floor.receiveShadow=true; scene.add(floor);
+  box(21.6,.02,.3,GREEN,0,.025,-11.1,{cast:false}); // centre aisle stripe
+  for(let i=-5;i<=5;i++) box(.07,.015,6.1,0xd8cfb2,i*2,.02,-11.1,{cast:false}); // tile joints
+  box(22.8,3.8,.4,WALL,0,1.9,-14.2); box(22.8,.7,.44,GREEN,0,.35,-14.2);
   const annexSideWalls=[
-    box(.4,3.8,6.4,-7.2,1.9,-11.1), box(.4,3.8,6.4,7.2,1.9,-11.1),
-    box(.44,.7,6.4,-7.2,.35,-11.1,GREEN), box(.44,.7,6.4,7.2,.35,-11.1,GREEN)];
+    box(.4,3.8,6.6,-11.2,1.9,-11.1), box(.4,3.8,6.6,11.2,1.9,-11.1),
+    box(.44,.7,6.6,-11.2,.35,-11.1,GREEN), box(.44,.7,6.6,11.2,.35,-11.1,GREEN)];
   assetGroups.annexSideWalls=annexSideWalls;
-  box(15,.18,7,0xf4f4f2,0,3.98,-11.1,{cast:false});
-  box(14.8,1,.5,WALL,0,3.55,-14.2); box(.5,1,6.8,WALL,-7.2,3.55,-11.1); box(.5,1,6.8,WALL,7.2,3.55,-11.1);
+  box(22.8,.18,7,0xf4f4f2,0,3.98,-11.1,{cast:false});
+  box(22.8,1,.5,WALL,0,3.55,-14.2); box(.5,1,6.8,WALL,-11.2,3.55,-11.1); box(.5,1,6.8,WALL,11.2,3.55,-11.1);
   addCollider(-11.4,-14.4,11.4,-13.9);
-  assetGroups.annexSideColliders=[addCollider(-7.4,-14.4,-6.9,-7.9),addCollider(6.9,-14.4,7.4,-7.9)];
+  assetGroups.annexSideColliders=[addCollider(-11.4,-14.4,-10.9,-7.9),addCollider(10.9,-14.4,11.4,-7.9)];
   // Superstore wing: full-width back floor (hidden till bought).
   const wing=new THREE.Group(); wing.visible=false; scene.add(wing); assetGroups.superstoreWing=wing;
   for(const sx of[-1,1]){
@@ -2066,9 +2075,13 @@ function buildExpansionAnnex(){
   wingSign.position.set(0,3.25,-13.95); wing.add(wingSign);
   assetGroups.superstoreColliders=[addCollider(-11.4,-14.4,-10.9,-7.9),addCollider(10.9,-14.4,11.4,-7.9)];
   for(const x of[-4,0,4]){const p=box(2.2,.08,.7,0xffffff,x,3.68,-11,{cast:false,emissive:0xfff6dd,emissiveIntensity:1.5});p.userData.zone='back';(window.__lightPanels||=[]).push(p);}
-  const sign=signPlane(5.4,.8,(c,w,h)=>{c.fillStyle='#0b3d24';c.fillRect(0,0,w,h);c.fillStyle='#facc15';c.font='900 58px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('BACK ROOM · STORAGE',w/2,h/2);});
+  const sign=signPlane(7.2,.85,(c,w,h)=>{c.fillStyle='#0b3d24';c.fillRect(0,0,w,h);c.fillStyle='#facc15';c.font='900 58px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('NAIJA MART · MORE FOR YOU',w/2,h/2);});
   sign.position.set(0,2.9,-13.95); scene.add(sign);
-  for(const [x,z] of [[-5.6,-13.2],[5.6,-13.2]]){box(1.7,.14,1.1,0x9a6a3b,x,.12,z);box(1.4,.8,.9,0xc49a63,x,.6,z);box(1.1,.65,.75,0xb07a45,x,1.32,z);addCollider(x-.95,z-.65,x+.95,z+.65);}
+  // department boards like competitor stores, flat on back wall
+  for(const [txt,x] of [['FOODSTUFF',-7.6],['DRINKS',-2.6],['HOUSEHOLD',2.6],['FRESH',7.6]]){
+    const b=signPlane(3.4,.55,(c,w,h)=>{c.fillStyle='#ffffff';c.fillRect(0,0,w,h);c.strokeStyle='#0b6e3c';c.lineWidth=10;c.strokeRect(5,5,w-10,h-10);c.fillStyle='#0b3d24';c.font='900 52px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(txt,w/2,h/2);});
+    b.position.set(x,2.15,-13.96); scene.add(b);
+  }
   // shutter over doorway (opens when expansion bought)
   shutterMesh=new THREE.Group(); shutterMesh.position.set(0,0,-8.18); scene.add(shutterMesh);
   for(let i=0;i<9;i++) box(3.15,.27,.09,i%2?0x9aa0a6:0xb6bcc2,0,.16+i*.29,0,{parent:shutterMesh,metalness:.45,roughness:.45});
@@ -2198,6 +2211,8 @@ function applyAssets(){
   if(shutterMesh) shutterMesh.position.y=a.expanded?2.72:0;
   if(shutterCollider) shutterCollider.disabled=!!a.expanded;
   if(assetGroups.expansionSign) assetGroups.expansionSign.visible=!a.expanded;
+  if(assetGroups.northWall) assetGroups.northWall.visible=!a.expanded;
+  (assetGroups.northColliders||[]).forEach(c=>c.disabled=!!a.expanded);
   if(assetGroups.superstoreWing) assetGroups.superstoreWing.visible=!!a.superstore;
   (assetGroups.annexSideWalls||[]).forEach(m=>m.visible=!a.superstore);
   (assetGroups.annexSideColliders||[]).forEach(c=>c.disabled=!!a.superstore);
@@ -6948,11 +6963,17 @@ function buildShopShutter(){
     c.fillText('NAIJA MART',w/2,h/2);
   });
   slatTex.tex.wrapS=slatTex.tex.wrapT=THREE.RepeatWrapping; slatTex.tex.repeat.set(3,1);
-  shutterSlats=new THREE.Mesh(new THREE.PlaneGeometry(21.7,3.3),
+  shutterSlats=new THREE.Mesh(new THREE.PlaneGeometry(22.3,3.42),
     new THREE.MeshStandardMaterial({map:slatTex.tex,roughness:.5,metalness:.45,side:THREE.DoubleSide}));
   shutterSlats.position.set(0,3.3,0); shutterSlats.castShadow=true; shopShutter.add(shutterSlats);
-  for(const sx of[-10.95,10.95])box(.22,3.4,.3,0x374151,sx,1.7,0,{parent:shopShutter,metalness:.5,roughness:.4});
-  shutterBar=box(21.7,.17,.12,0x1f2937,0,3.28,.05,{parent:shopShutter,metalness:.5,roughness:.4});
+  // Corner guide channels bridge shutter (z 8.62) back to the side walls
+  // (end z 8.2, x +-11.0..11.4): the old thin rails left an uncovered
+  // vertical slit at both front corners (Shem circled it).
+  for(const sx of[-11.02,11.02])box(.38,3.55,.72,0x374151,sx,1.72,-.16,{parent:shopShutter,metalness:.5,roughness:.4});
+  // top pelmet seal + bottom threshold seal: no light slit top or bottom
+  box(22.3,.34,.62,0x374151,0,3.36,-.12,{parent:shopShutter,metalness:.5,roughness:.4});
+  box(22.3,.09,.5,0x1f2937,0,.045,-.08,{parent:shopShutter,metalness:.5,roughness:.4});
+  shutterBar=box(22.1,.17,.12,0x1f2937,0,3.28,.05,{parent:shopShutter,metalness:.5,roughness:.4});
   const handle=box(.7,.07,.07,0xfacc15,0.8,0,.1,{parent:shutterBar,cast:false});
   handle.name='shutter-handle';
   // padlock: brass body, steel shackle, keyhole
@@ -6994,9 +7015,9 @@ function applyShopLockVisual(){
   const k=shutterProgress();
   const barY=3.28-k*3.12;
   shutterBar.position.y=barY;
-  const h=Math.max(.02,k*3.3);
-  shutterSlats.scale.y=h/3.3;
-  shutterSlats.position.y=3.3-h/2;
+  const h=Math.max(.02,k*3.42);
+  shutterSlats.scale.y=h/3.42;
+  shutterSlats.position.y=3.36-h/2;
   shutterSlats.visible=k>0.015;
   padlockGroup.visible=k>0.92;
   padlockGroup.position.y=Math.max(.42,barY+.1);
@@ -13456,25 +13477,31 @@ function routeInside(from, to, except = null, avoidPoints = []) {
     const c = centre(i, j);
     if (Math.hypot(c.x - to.x, c.z - to.z) < 0.55) return false;
     if (Math.hypot(c.x - from.x, c.z - from.z) < 0.55) return false;
-    if(c.z<-7.9&&Math.abs(c.x)>6.65)return true;
-    if(c.z>-8.55&&c.z<-7.85&&Math.abs(c.x)>1.45)return true;
+    if(!G.assets.expanded&&c.z<-7.9&&Math.abs(c.x)>6.65)return true;
+    if(!G.assets.expanded&&c.z>-8.55&&c.z<-7.85&&Math.abs(c.x)>1.45)return true;
     if (avoidPoints.some((a) => Math.hypot(c.x - a.x, c.z - a.z) < 0.78)) return true;
-    return pointInFurniture(c.x, c.z, 0.3, except);
+    // The target shelf itself is SOLID: excepting it let routes cut
+    // straight through it to its front spot, wedging staff between
+    // shelves. Goal/start vicinity exemptions above still allow arrival.
+    return pointInFurniture(c.x, c.z, 0.3);
   };
   const startN = node(from.x, from.z), goalN = node(to.x, to.z);
   const key = (i, j) => j * nx + i;
   const open = [{ ...startN, g: 0, f: 0, parent: null }];
   const seen = new Map([[key(startN.i, startN.j), open[0]]]);
   const h = (i, j) => Math.hypot(i - goalN.i, j - goalN.j);
-  let found = null, guard = 0;
+  let found = null, guard = 0, best = open[0];
   while (open.length && guard++ < 6000) {
     let bi = 0;
     for (let k = 1; k < open.length; k++) if (open[k].f < open[bi].f) bi = k;
     const cur = open.splice(bi, 1)[0];
+    if (h(cur.i, cur.j) < h(best.i, best.j)) best = cur;
     if (cur.i === goalN.i && cur.j === goalN.j) { found = cur; break; }
     for (const [di, dj] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]) {
       const i = cur.i + di, j = cur.j + dj;
       if (i < 0 || j < 0 || i >= nx || j >= nz || blocked(i, j)) continue;
+      // No diagonal corner-cutting between shelf corners.
+      if (di && dj && (blocked(cur.i + di, cur.j) || blocked(cur.i, cur.j + dj))) continue;
       const g = cur.g + Math.hypot(di, dj);
       const ex = seen.get(key(i, j));
       if (ex && ex.g <= g) continue;
@@ -13483,7 +13510,10 @@ function routeInside(from, to, except = null, avoidPoints = []) {
       open.push(n);
     }
   }
-  if (!found) return [to]; // boxed in: head straight there rather than freeze
+  // Goal boxed in by shelves: walk to the nearest reachable point
+  // instead of pushing straight through furniture forever.
+  const reachedGoal = !!found;
+  if (!found) found = best;
   const pts = [];
   for (let n = found; n; n = n.parent) pts.push(centre(n.i, n.j));
   pts.reverse();
@@ -13492,7 +13522,7 @@ function routeInside(from, to, except = null, avoidPoints = []) {
     const d = Math.hypot(b.x - a.x, b.z - a.z), steps = Math.max(1, Math.ceil(d / 0.25));
     for (let k = 1; k < steps; k++) {
       const x = a.x + (b.x - a.x) * k / steps, z = a.z + (b.z - a.z) * k / steps;
-      if (pointInFurniture(x, z, 0.28, except)) return false;
+      if (pointInFurniture(x, z, 0.3)) return false;
     }
     return true;
   };
@@ -13501,7 +13531,10 @@ function routeInside(from, to, except = null, avoidPoints = []) {
   for (let k = 2; k < pts.length; k++) {
     if (!clear(anchor, pts[k])) { smooth.push(pts[k - 1]); anchor = pts[k - 1]; }
   }
-  smooth.push(to);
+  if (reachedGoal) {
+    if (!clear(anchor, to) && pts.length > 1) smooth.push(pts[pts.length - 1]);
+    smooth.push(to);
+  } else if (pts.length > 1) smooth.push(pts[pts.length - 1]);
   return smooth.slice(1);
 }
 function routeToPoint(to, from = null, except = null, avoidPoints = []) {
@@ -15415,8 +15448,13 @@ function updateLighting() {
   if(_stars){_stars.visible=night>0.35&&!overcast;_stars.material.opacity=clamp((night-0.35)*1.4,0,0.95);
     _stars.position.set(player.pos.x,0,player.pos.z);}
   scene.backgroundBlurriness = overcast ? 0.5 : 0;
-  renderer.toneMappingExposure = overcast ? 1.02 : golden>0.25 ? 1.14 : heatHaze ? 1.16 : night > 0.6 ? 1.04 : 1.03;
-  if (scene.environment) scene.environmentIntensity = 0.14 + 0.42 * daylight * (overcast ? 0.55 : 1);
+  // Inside a dark shop at night (lights off / NEPA out): ambient, env
+  // reflections and exposure all drop — the old values + weak overlay
+  // left the shop looking lit with every light off (Shem screenshot).
+  const insideDark = G.dark && night > 0.55 && insideShopAt(player.pos);
+  renderer.toneMappingExposure = insideDark ? 0.82 : overcast ? 1.02 : golden>0.25 ? 1.14 : heatHaze ? 1.16 : night > 0.6 ? 1.04 : 1.03;
+  if (scene.environment) scene.environmentIntensity = insideDark ? 0.03
+    : 0.14 + 0.42 * daylight * (overcast ? 0.55 : 1);
   for (const sh of ART.shafts) {
     const zone = sh.userData.zone || 'aisles';
     const on = powered && lightZoneOn(zone);
@@ -15425,7 +15463,8 @@ function updateLighting() {
   sun.position.set(player.pos.x + 18 - ((h - 8) / 12) * 36 - golden*16,
     Math.max(5.5, 30 - Math.max(0, h - 17) * 9 - golden*13), player.pos.z + 22 - golden*8);
   sun.target.position.set(player.pos.x, 0, player.pos.z); sun.target.updateMatrixWorld();
-  hemi.intensity = 0.15 + 0.7 * daylight + (overcast ? 0.22 : 0) + golden*0.12 + (shopLightsLit() ? (G.assets.lights || 0) * 0.045 : 0);
+  hemi.intensity = insideDark ? 0.035
+    : 0.15 + 0.7 * daylight + (overcast ? 0.22 : 0) + golden*0.12 + (shopLightsLit() ? (G.assets.lights || 0) * 0.045 : 0);
   hemi.color.set(golden>0.25 ? 0xffe0b8 : 0xeaf2f8);
   interiorLights.forEach((l) => {
     const zone = l.userData.zone || 'aisles';
@@ -15442,8 +15481,9 @@ function updateLighting() {
     neonMesh.material.emissiveIntensity = (G.assets.neon && neonOn) ? 1.6 : 0.04;
   }
   if(_neonTrim) _neonTrim.children.forEach(m=>m.material.emissiveIntensity=neonOn?1.9:0.02);
-  if(_neonLight) _neonLight.intensity = neonOn ? 16*night : 0;
+  if(_neonLight) _neonLight.intensity = neonOn ? 16*night*(insideDark?0.12:1) : 0;
   updateStreetLights(night);
+  if (insideDark) for (const pl of streetLightPool) pl.intensity *= 0.1;
   // CCTV stays powered for security, but its red LEDs dim in darkness:
   // cameras see less, theft detection drops (see maybeTheft/security).
   cctvLeds.forEach((l, i) => {
@@ -15451,15 +15491,16 @@ function updateLighting() {
     l.material.emissiveIntensity = !powered ? 0.05 : G.dark ? (blink ? 0.55 : 0.12) : (blink ? 1.8 : 0.25);
   });
   syncLightSwitchVisual();
+  const nearShopNow = insideShopAt(player.pos) || Math.hypot(player.pos.x, player.pos.z - 8) < 9;
   const genBtnKey = [G.dark, G.genOwned, G.genPlaced, G.powerOut, G.genOn, G.genStarting, G.fuel.toFixed(1),
-    G.lightsOn, JSON.stringify(G.lightZones), G.shopLock, insideShopAt(player.pos)].join('|');
+    G.lightsOn, JSON.stringify(G.lightZones), G.shopLock, insideShopAt(player.pos), nearShopNow].join('|');
   if (genBtnKey !== updateLighting._domKey) { // DOM writes only on change, not 60x/s
     updateLighting._domKey = genBtnKey;
     // Dark overlay only when the player is actually in/near the dark shop,
     // so walking home at night is not blinded by a shop overlay.
-    const nearShop = insideShopAt(player.pos) || Math.hypot(player.pos.x, player.pos.z - 8) < 9;
+    const nearShop = nearShopNow;
     $('dark-overlay').classList.toggle('on', G.dark && nearShop);
-    $('dark-overlay').style.opacity = G.dark && nearShop ? (powered ? '0.42' : '0.58') : '';
+    $('dark-overlay').style.opacity = G.dark && nearShop ? (powered ? '0.78' : '0.9') : '';
     $('btn-gen').classList.toggle('hidden', !(G.genOwned && G.genPlaced && (G.powerOut || G.genOn || G.genStarting)));
     $('btn-gen').textContent = (G.genOn || G.genStarting) ? `⚡ GEN OFF · ${G.fuel.toFixed(1)}L`
       : G.fuel > 0 ? `⚡ GEN ON · ${G.fuel.toFixed(1)}L` : '⛽ NO FUEL';
@@ -16083,7 +16124,7 @@ function placementValid(type, x, z, rot, except = null) {
     // just not in the road, in furniture, in the door walkway, or inside
     // the other speaker.
     const inMain = x >= -10.7 && x <= 10.7 && z >= -7.7 && z <= 7.7;
-    const annexHalf = G.assets.superstore ? 10.7 : 6.7;
+    const annexHalf = 10.7;
     const inAnnex = G.assets.expanded && x >= -annexHalf && x <= annexHalf && z >= -13.7 && z <= -7.6;
     const inFront = x >= -12.5 && x <= 12.5 && z > 7.7 && z <= 13.4;
     if (!inMain && !inAnnex && !inFront) return false;
@@ -16105,7 +16146,7 @@ function placementValid(type, x, z, rot, except = null) {
   });
   // inside the shop walls
   const inMain=corners.every(c=>c.x>=-10.85&&c.x<=10.85&&c.z>=-7.85&&c.z<=7.85);
-  const annexHalf=G.assets.superstore?10.85:6.85;
+  const annexHalf=10.85;
   const inAnnex=G.assets.expanded&&corners.every(c=>c.x>=-annexHalf&&c.x<=annexHalf&&c.z>=-13.85&&c.z<=-7.7);
   if(!inMain&&!inAnnex)return false;
   // keep the entrance door swing / walkway clear
@@ -18650,12 +18691,12 @@ function spawnStaffActor(rec, atPost = false) {
   staffActors.push(actor);
   return actor;
 }
-function staffRoute(from, to, except = null) {
+function staffRoute(from, to, except = null, avoidPoints = []) {
   const fromIn = from.z < 7.6 && Math.abs(from.x) < 11;
   const toIn = to.z < 7.6 && Math.abs(to.x) < 11;
-  if (fromIn && toIn) return routeInside(from, to, except);
+  if (fromIn && toIn) return routeInside(from, to, except, avoidPoints);
   if (!fromIn && toIn) return [{ x: 0.45, z: 9.6 }, { x: 0.45, z: 6.9 },
-    ...routeInside({ x: 0.45, z: 6.9 }, to, except)];
+    ...routeInside({ x: 0.45, z: 6.9 }, to, except, avoidPoints)];
   if (fromIn && !toIn) return [...routeInside(from, { x: 1.15, z: 6.9 }),
     { x: 1.15, z: 9.7 }, { x: to.x, z: to.z }];
   return [{ x: to.x, z: to.z }];
@@ -19564,16 +19605,43 @@ function updateStaff(dt) {
     const moving = actor.path.length ? moveAlong(actor, actor.path, dt) : false;
     if (moving) { actor.working = actor.carry ? null : actor.working; }
     else if (actor.faceTarget !== null && actor.faceTarget !== undefined) staffFace(actor, actor.faceTarget, dt); // idle facing holds
-    // Stuck watchdog: repath to current goal instead of wedging forever.
+    // Stuck watchdog: sidestep to a clear spot, repath AROUND the stuck
+    // point, escalate — repathing the same route wedged staff between
+    // shelves forever.
     actor.stuckT += dt;
     if (actor.stuckT >= 2.2) {
       const displaced = Math.hypot(actor.pos.x - actor.stuckX, actor.pos.z - actor.stuckZ);
       if (moving && displaced < 0.28 && actor.path.length) {
+        actor.repaths = (actor.repaths || 0) + 1;
         actor.avoidSide = -(actor.avoidSide || 1);
         const goal = actor.path[actor.path.length - 1];
-        actor.path = staffRoute(actor.pos, goal);
+        const stuckAt = { x: actor.pos.x, z: actor.pos.z };
+        // Step out sideways/back to the nearest clear standing spot.
+        let stepped = false;
+        for (const r of [0.75, 1.1, 1.5]) {
+          for (let k = 0; k < 8 && !stepped; k++) {
+            const a = (k / 8) * Math.PI * 2 + (actor.avoidSide > 0 ? 0.4 : -0.4);
+            const cand = { x: clamp(actor.pos.x + Math.sin(a) * r, -10.4, 10.4),
+              z: clamp(actor.pos.z + Math.cos(a) * r, -7.4, 7.4) };
+            if (actor.pos.z > 7.6) cand.z = actor.pos.z + Math.cos(a) * r;
+            if (!pointInFurniture(cand.x, cand.z, 0.36)) {
+              actor.pos.x = cand.x; actor.pos.z = cand.z;
+              if (actor.pos.z < 8.4) collide(actor.pos, 0.3);
+              stepped = true;
+            }
+          }
+          if (stepped) break;
+        }
+        actor.path = staffRoute(actor.pos, goal, null, [stuckAt]);
         actor.vel.x = 0; actor.vel.z = 0;
-      }
+        // Repeatedly stuck on the same goal: drop the task (keep any
+        // carried box) so role logic picks reachable work instead.
+        if (actor.repaths >= 4) {
+          actor.repaths = 0;
+          if (actor.task && !actor.carry) { releaseStaffClaims(actor); actor.task = null; }
+          actor.path = [];
+        }
+      } else if (displaced >= 0.28) actor.repaths = 0;
       actor.stuckT = 0; actor.stuckX = actor.pos.x; actor.stuckZ = actor.pos.z;
     }
     poseHuman(actor, dt, moving, moving ? actor.walkSpeed : 0);
@@ -20694,7 +20762,7 @@ window.__game = {
   sendHomeAll: () => { for (const c of G.customers) sendHome(c); return G.customers.length; },
   doorState, bikeState, buyBicycle, repairBicycle, danfoFareFor, mountBicycle, dismountBicycle, ringBikeBell, buildRideableBicycle, closingGuideState, startClosingGuide, skipClosingGuide, setExteriorDoor, toggleExteriorDoor, playerArea,
   collidersNear:(x=player.pos.x,z=player.pos.z,r=2)=>colliders.filter(c=>!c.disabled&&x>c.x1-r&&x<c.x2+r&&z>c.z1-r&&z<c.z2+r).map(c=>({...c})),
-  lightState, setShopLights, toggleShopLights,
+  lightState, setShopLights, toggleShopLights, routeInside, staffRoute, pointInFurniture, applyShopLockVisual, applyAssets,
   danfoState, buildDanfo, danfoRequestAlight, danfoRoute, danfoRouteInfo, danfoSweptAudit, buildDanfoCorridor, nearestDanfoStop, explorationDistance,
   rivalState, buyRivalItem, rivalAt, rivalInside, updateRivalShops, openPanel, closePanel, interact,
   rivalShops: () => RIVAL_SHOPS.map(d=>({id:d.id,name:d.name,owner:d.owner,x:d.x,z:d.z})),
