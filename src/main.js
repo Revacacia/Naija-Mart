@@ -603,7 +603,7 @@ const G = {
   progress:null, // lifetime milestones / expansion unlocks
   delivery:null, // delivery disappointments + stats
   closingGuide:{active:false,skipped:false,doneOnce:false,day:0},
-  bike:{x:5.6,z:10.25,heading:0,riding:false,speed:0,steer:0,owned:false,condition:100,km:0}, pendingOpen:false, life:null,
+  bike:{x:-4.6,z:10.25,heading:0,riding:false,speed:0,steer:0,owned:false,condition:100,km:0}, pendingOpen:false, life:null,
 };
 const SAVE_KEY = 'naija-mart-save-v3';
 function save() {
@@ -714,7 +714,7 @@ function loadSave() {
     if(s.lightZones&&typeof s.lightZones==='object')G.lightZones={...G.lightZones,...s.lightZones};
     if(s.doors&&typeof s.doors==='object')G.doors={...G.doors,...s.doors};
     if(s.closingGuide&&typeof s.closingGuide==='object')G.closingGuide={...G.closingGuide,...s.closingGuide};
-    if(s.bike&&typeof s.bike.x==='number')G.bike={...G.bike,...s.bike,owned:s.bike.owned!==false,condition:s.bike.condition??100,riding:false,speed:0}; // old saves: bicycle already theirs
+    if(s.bike&&typeof s.bike.x==='number'){G.bike={...G.bike,...s.bike,owned:s.bike.owned!==false,condition:s.bike.condition??100,riding:false,speed:0};if(Math.abs(G.bike.x-5.6)<0.01&&Math.abs(G.bike.z-10.25)<0.01){G.bike.x=-4.6;G.bike.z=10.25;}} // old saves: bicycle already theirs; unpark from delivery pad
     G.danfoFarePaid=s.danfoFarePaid||0; G.danfoRides=s.danfoRides||0;
     if(s.staff&&typeof s.staff==='object')G.staff=s.staff; // roster/wages/morale continuity
     if(s.licences&&typeof s.licences==='object')G.licences=s.licences;
@@ -7317,6 +7317,29 @@ function updateTraffic(dt) {
 // ---- furniture instances (empty store -> buy -> place -> stock) ----------
 let instSeq = 0;
 const checkoutInst = () => G.furniture.find((f) => f.type === 'checkout') || null;
+// Multi-checkout lanes (Shem: bought 2nd checkout, staff no stand there):
+// each terminal is a lane, customers pick shortest/staffed lane, each
+// cashier is assigned a lane. One transaction runs at a time (pay UI),
+// lanes take turns — second lane is staffed, queued and serves.
+const checkoutInsts = () => G.furniture.filter((f) => f.type === 'checkout');
+const activeCheckoutInst = () => G.checkout?.inst || checkoutInst();
+const laneQueue = (inst) => queue().filter((c) => (c.laneId ?? checkoutInst()?.id) === inst?.id);
+function cashierLaneInst(actor){
+  const lanes=checkoutInsts(); if(!lanes.length)return null;
+  const cashiers=staffActors.filter(a=>a.rec.role==='cashier'&&!a.leaving).sort((a,b)=>a.rec.id-b.rec.id);
+  const idx=Math.max(0,cashiers.findIndex(a=>a.rec.id===actor.rec.id));
+  return lanes[Math.min(idx,lanes.length-1)];
+}
+function pickCheckoutLane(){
+  const lanes=checkoutInsts(); if(lanes.length<=1)return lanes[0]||null;
+  let best=lanes[0],bestScore=Infinity;
+  for(const inst of lanes){
+    const staffed=staffActors.some(a=>a.rec.role==='cashier'&&!a.leaving&&['working','arriving'].includes(a.state)&&cashierLaneInst(a)===inst);
+    const score=laneQueue(inst).length-(staffed?1.5:0)+(G.checkout?.inst===inst?1:0);
+    if(score<bestScore){bestScore=score;best=inst;}
+  }
+  return best;
+}
 const ROW_CAP = 10; // Shem: a row contains 10 items, row by row
 const rowCountFor = (type) => (type === 'checkout' || type === 'storage' ? 0 : (FURNITURE[type]?.rows ?? 3));
 const makeRows = (type) => Array.from({ length: rowCountFor(type) }, () => ({ product: null, qty: 0 }));
@@ -8407,14 +8430,15 @@ function buildFurnitureMesh(type) {
     const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.22, 16),
       new THREE.MeshStandardMaterial({ color: 0xfde68a, transparent: true, opacity: 0.75, roughness: 0.3 }));
     jar.position.set(1.34, 1.13, -0.42); g.add(jar);
-    const cs = signPlane(2.6, 0.52, (c, w, h) => {
+    // Small plaque, not a banner (playtest: giant sign blocked shop view)
+    const cs = signPlane(1.15, 0.24, (c, w, h) => {
       c.fillStyle = '#facc15'; c.fillRect(0, 0, w, h);
       c.fillStyle = '#0b3d24'; c.font = '900 66px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillText('CHECKOUT', w / 2, h / 2);
     });
-    cs.position.set(0, 2.5, 0.35); g.add(cs);
-    box(0.05, 1.45, 0.05, 0x0b3d24, -1.25, 1.75, 0.35, { parent: g });
-    box(0.05, 1.45, 0.05, 0x0b3d24, 1.25, 1.75, 0.35, { parent: g });
+    cs.position.set(0, 2.62, 0.35); g.add(cs);
+    box(0.03, 1.55, 0.03, 0x0b3d24, -0.52, 1.85, 0.35, { parent: g, cast:false });
+    box(0.03, 1.55, 0.03, 0x0b3d24, 0.52, 1.85, 0.35, { parent: g, cast:false });
   }
   return { group: g, items, priceTags };
 }
@@ -8643,7 +8667,7 @@ function paintPosScreen(cv, amount = 0, label = 'Insert / tap card') {
   });
 }
 function drawPosScreen(amount = 0, label = 'Insert / tap card') {
-  const pos = checkoutInst()?.group.userData.posScreen;
+  const pos = activeCheckoutInst()?.group.userData.posScreen;
   if (!pos) return;
   paintPosScreen(pos.cv, amount, label);
   pos.tex.needsUpdate = true;
@@ -8651,7 +8675,7 @@ function drawPosScreen(amount = 0, label = 'Insert / tap card') {
 // Pretty supermarket POS interface on the PC monitor (Shem: not hacker code).
 // Clean flat colours, basket list with prices, big total, payment buttons.
 function drawRegister(mode = 'ready', paidTotal = 0) {
-  const coI = checkoutInst();
+  const coI = activeCheckoutInst();
   const reg = coI?.group.userData.register;
   if (!reg) return;
   const c = reg.cv.getContext('2d'), w = reg.cv.width, h = reg.cv.height;
@@ -8671,7 +8695,7 @@ function drawRegister(mode = 'ready', paidTotal = 0) {
   c.textAlign = 'left'; c.fillStyle = '#ffffff'; c.font = '900 44px sans-serif';
   c.fillText('NAIJA MART', 108, 58);
   c.fillStyle = '#bbf7d0'; c.font = '700 25px sans-serif';
-  c.fillText('Checkout  •  Lane 1', 110, 90);
+  c.fillText('Checkout  •  Lane '+(Math.max(0,checkoutInsts().indexOf(coI))+1), 110, 90);
   rr(w - 238, 28, 210, 52, 26, status === 'PAID ✓' ? '#22c55e' : '#ffffff');
   c.fillStyle = status === 'PAID ✓' ? '#ffffff' : '#0b6e3c'; c.font = '900 28px sans-serif'; c.textAlign = 'center';
   c.fillText(status, w - 133, 64);
@@ -8913,8 +8937,8 @@ function syncGeneratorVisual() {
   syncGeneratorShade();
 }
 // Terminal-relative spots (free placement => derived from the placed unit):
-const serveSpot = () => { const co = checkoutInst(); return co ? localToWorld(co, 0.2, -1.35) : null; };
-const queueSlot = (i) => { const co = checkoutInst(); if (!co) return { x: 0, z: 6.4 };
+const serveSpot = (inst=null) => { const co = inst || activeCheckoutInst(); return co ? localToWorld(co, 0.2, -1.35) : null; };
+const queueSlot = (i, inst=null) => { const co = inst || checkoutInst(); if (!co) return { x: 0, z: 6.4 };
   // Snake queue: 4 per lane, then turn into the next lane. Every
   // customer gets their OWN slot (old cap made #5+ share one spot and
   // cluster/stick together).
@@ -11140,7 +11164,7 @@ function playClip(ch, clip, name) { ch.actionName = name; }
 // ---------------------------------------------------------------- first-person player + hands
 const player = {
   pos: new THREE.Vector3(0, 0, 6.2),
-  yaw: 0, // looking north (-z) into the shop; yaw 0 = -z, +yaw turns right
+  yaw: 0.42, // diagonal into shop (not straight at expansion shutter); yaw 0 = -z
   pitch: -0.04,
   speed: 0, bobT: 0, reachT: 0, velX: 0, velZ: 0, lastYaw: 0, lastPitch: -0.04,
 };
@@ -11600,7 +11624,7 @@ function openFurnitureMenu(inst, clientX, clientY) {
   const menu = $('furniture-menu');
   $('furniture-menu-title').textContent = `${FURNITURE[inst.type].icon} ${FURNITURE[inst.type].name}`;
   $('furniture-menu-sub').textContent = inst.type === 'checkout'
-    ? 'Move terminal · checkout go re-route'
+    ? (checkoutInsts().length>1 ? `Lane ${checkoutInsts().indexOf(inst)+1} · move am, or SELL extra terminal 50% back` : 'Move terminal · last terminal no fit sell')
     : 'Move / rotate am · stock rows go stay';
   menu.classList.remove('hidden');
   const w = menu.offsetWidth || 228, h = menu.offsetHeight || 190;
@@ -11695,7 +11719,11 @@ $('furniture-menu-cancel')?.addEventListener('click', closeFurnitureMenu);
 $('furniture-menu-sell')?.addEventListener('click', () => {
   const inst = furnitureMenuInst; closeFurnitureMenu();
   if (!inst || !G.furniture.includes(inst)) return;
-  if (inst.type === 'checkout') { toast('🧾 Checkout terminal no fit sell — na shop heart','bad'); return; }
+  if (inst.type === 'checkout') {
+    if (checkoutInsts().length <= 1) { toast('🧾 Last checkout terminal no fit sell — na shop heart','bad'); return; }
+    if (G.checkout?.inst === inst) { toast('🧾 Customer dey this lane — finish checkout first, then sell','bad'); return; }
+    if (laneQueue(inst).length) { toast('🧾 Queue dey this lane — serve/clear dem first, then sell','bad'); return; }
+  }
   if (instStock(inst) > 0) { toast('📦 Shelf still get stock — sell/clear stock first, then sell shelf','bad'); return; }
   if ((inst.stored || []).length) { toast('📦 Storage rack still hold boxes — take dem out first','bad'); return; }
   const refund = Math.round((FURNITURE[inst.type]?.cost || 0) * 0.5);
@@ -13580,7 +13608,7 @@ function customerShelfSpot(inst, cust = null) {
 function routeToInst(inst, from = null, cust = null, avoidPoints = []) {
   return routeToPoint(customerShelfSpot(inst, cust), from, inst, avoidPoints);
 }
-function routeToQueue(from, avoidPoints = [], slotIdx = 3) { return routeToPoint(queueSlot(slotIdx), from, checkoutInst(), avoidPoints); }
+function routeToQueue(from, avoidPoints = [], slotIdx = 3, inst=null) { return routeToPoint(queueSlot(slotIdx, inst), from, inst || checkoutInst(), avoidPoints); }
 // Route a customer to their current want. Unstocked want (e.g. rice):
 // decide the substitute AT THE DOOR and walk straight to that stocked
 // shelf — the old flow sent everyone to the same centre point (0,3.3)
@@ -13850,7 +13878,8 @@ function finishShopping(c) {
   } else {
     c.state = 'toQueue';
     c.queueSeq = queueSeq++; // order fixed now, not on arrival scramble
-    c.path = routeToQueue(c.pos, [], Math.max(0, queue().indexOf(c)));
+    const lane = pickCheckoutLane(); c.laneId = lane?.id;
+    c.path = routeToQueue(c.pos, [], Math.max(0, laneQueue(lane).indexOf(c)), lane);
   }
 }
 function atShelf(c) {
@@ -13908,13 +13937,15 @@ function updateCustomer(c, dt) {
     if (c.facingTarget !== undefined) c.obj.rotation.y += (angDiff(c.facingTarget, c.obj.rotation.y)) * Math.min(1, dt * 8);
     if (c.waitT <= 0) decideAtShelf(c);
   } else if (c.state === 'queue') {
-    const q = queue();
+    const laneInst = checkoutInsts().find(f=>f.id===c.laneId) || checkoutInst();
+    if(laneInst)c.laneId=laneInst.id;
+    const q = laneQueue(laneInst);
     const idx = q.indexOf(c);
-    const slot = queueSlot(Math.max(0, idx));
+    const slot = queueSlot(Math.max(0, idx), laneInst);
     moving = moveAlong(c, [slot], moveDt);
     if (!moving && idx === 0 && !G.checkout && c.basket.length) startCheckout(c); // customer puts purchases on conveyor themselves
     if (!moving) {
-      const co = checkoutInst();
+      const co = laneInst;
       const face = co ? Math.atan2(co.x - c.pos.x, co.z - c.pos.z) : Math.PI / 2;
       c.obj.rotation.y += angDiff(face, c.obj.rotation.y) * Math.min(1, dt * 6);
     }
@@ -14200,9 +14231,10 @@ function nearestInst(maxD = 2.4) {
   }
   return best;
 }
-function frontCustomer() {
-  const q = queue().filter((c) => c.state === 'queue');
-  return q[0] || null;
+function frontCustomer(inst=null) {
+  if(inst)return laneQueue(inst).find(c=>c.state==='queue')||null;
+  for(const lane of checkoutInsts()){const f=laneQueue(lane).find(c=>c.state==='queue');if(f)return f;}
+  return queue().find(c=>c.state==='queue')||null;
 }
 // Interact highlight: a soft amber ring on the floor around the current
 // target (professional affordance — the old green Box3Helper read as a
@@ -14272,6 +14304,14 @@ function facePlayer(ch,dt){const dx=player.pos.x-ch.pos.x,dz=player.pos.z-ch.pos
 function proximityInteractTarget() {
   if (G.bike?.riding) return {kind:'bikeDismount',prompt:`🚲 ${Math.round(Math.abs(G.bike.speed)*3.6)} km/h · pedal/steer · S/down brake · <b>B</b> 🔔 bell · <b>E</b> park/dismount`};
   buildRideableBicycle();
+  // Delivery pad priority: a crate/box in reach always beats the bicycle
+  // (playtest blocker — bike prompt hijacked crate pickup).
+  if (!G.carrying && !G.carryingCrate) {
+    let bc=null,bd=2.3; for (const c of G.crates) { if (c.delivering) continue; const d=dist(player.pos,c); if(d<bd){bd=d;bc=c;} }
+    if (bc) return { kind:'crate', crate:bc, obj:bc.mesh, prompt:bc.type==='generator'?`${actLabel()} Carry Generator crate — set am up anywhere you like ⚡🪵 (heavy!)`:`${actLabel()} Carry ${crateName(bc.type)} wooden crate inside 🪵 (heavy!)` };
+    const nb = nearestBox();
+    if (nb) return { kind:'box', box:nb, obj:nb.mesh, prompt:`${actLabel()} Pick up ${byId[nb.productId].name} box x${nb.qty}` };
+  }
   if (Math.hypot(player.pos.x-G.bike.x,player.pos.z-G.bike.z)<2.1&&!insideShopAt(player.pos)&&!insideHouseAt(player.pos))
     return {kind:'bikeMount',obj:bikeGroup,prompt:bikeUsable()?`🚲 <b>${actLabel()}</b> Mount bicycle${G.bike.owned?'':' (rented today)'} · condition ${Math.round(G.bike.condition??100)}%${(G.bike.condition??100)<=15?' · 🔧 repair ₦1,500 first':''}`:`🚲 <b>${actLabel()}</b> Bicycle: BUY OWN ₦15,000 or RENT ₦1,500/day — tap choose`};
   if (G.placing) return { kind: 'placing', obj: G.placing.ghost, prompt: G.placing.valid ? (G.placing.type === 'speaker' ? '🔊 Walk anywhere · <b>ROTATE</b> · <b>PLACE SPEAKER</b>' : G.placing.type === 'generator' ? '⚡ Walk anywhere valid · <b>ROTATE</b> · <b>PLACE GEN</b>' : G.placing.moving ? 'Rearrange: walk · <b>ROTATE</b> · <b>MOVE HERE</b> (stock stays)' : 'Walk to position · <b>ROTATE</b> anyhow · <b>PLACE</b>') : '🚫 No fit there — collision! Move / rotate' };
@@ -14442,15 +14482,15 @@ function proximityInteractTarget() {
     return { kind: 'gen', obj: window.__genGroup,
       prompt: `<b>E</b> Start generator ⚡ (fuel ${G.fuel.toFixed(1)}L${G.powerOut ? '' : ' · light dey, gen go burn fuel'}) · ${IS_TOUCH ? 'BUILD → MOVE GEN' : '<b>F</b> move gen'}` };
   }
-  const fc = frontCustomer();
-  const co = checkoutInst();
-  if (fc && co && dist(player.pos, serveSpot()) < 2.6) return { kind: 'serve', cust: fc, obj: co.group, prompt: `👆 Tap terminal / ${actLabel()} serve ${fc.name} · ${fc.basket.length} item(s)` };
-  if (co && dist(player.pos, serveSpot()) < 2.8) {
+  const co = nearestCheckoutInst();
+  const fc = co ? frontCustomer(co) : null;
+  if (fc && co && !G.checkout && dist(player.pos, serveSpot(co)) < 2.6) return { kind: 'serve', cust: fc, obj: co.group, prompt: `👆 Tap terminal / ${actLabel()} serve ${fc.name} · ${fc.basket.length} item(s)` };
+  if (co && dist(player.pos, serveSpot(co)) < 2.8) {
     if (G.checkout?.phase === 'scan') return { kind: 'scan', obj: co.group, prompt: checkoutScanPrompt() };
     if (G.checkout?.phase === 'placing') return { kind: 'placingItems', obj: co.group, prompt: `🛒 ${G.checkout.customer.name} dey put items… ${G.checkout.placed}/${G.checkout.items.length}` };
     if (G.checkout?.phase === 'pay') return { kind: 'payOpen', obj: co.group, prompt: `${actLabel()} Collect ${fmt(G.checkout.total)}` };
-    const qn = queue().length;
-    return { kind: 'info', obj: co.group, prompt: qn ? `🧾 Checkout ready · queue ${qn}` : '🧾 Checkout ready · hold to move' };
+    const qn = laneQueue(co).length;
+    return { kind: 'info', obj: co.group, prompt: qn ? `🧾 Checkout ready · queue ${qn} — ${actLabel()} serve` : '🧾 Checkout ready — waiting customer · hold terminal to move/sell' };
   }
   const near = nearestInst(2.0);
   if (near) {
@@ -14626,14 +14666,14 @@ function focusTargetFrom(desc, obj, distance) {
         ? { ...base, kind: 'payOpen', prompt: `◎ ${actLabel()} Collect ${fmt(G.checkout.total)}` }
         : { ...base, kind: 'pay', prompt: '◎ Collect payment · LATER to walk away' };
     }
-    if (inst.type === 'checkout' && frontCustomer()) return { ...base, kind: 'serve', cust: frontCustomer(), prompt: `◎ ${actLabel()} Serve ${frontCustomer().name}` };
+    if (inst.type === 'checkout' && frontCustomer(inst) && !G.checkout) return { ...base, kind: 'serve', cust: frontCustomer(inst), prompt: `◎ ${actLabel()} Serve ${frontCustomer(inst).name} (Lane ${checkoutInsts().indexOf(inst)+1})` };
     if (inst.type === 'storage' && (inst.stored || []).length) {
       const top = inst.stored[inst.stored.length - 1];
       return { ...base, kind: 'takeStored', inst, prompt: `◎ <b>E</b> Take ${byId[top.id].name} box x${top.qty} from Storage rack` };
     }
     const detail = inst.type === 'storage' ? `${(inst.stored || []).length}/6 boxes`
       : inst.rows?.length ? inst.rows.map((r, i) => r.product ? `R${i + 1} ${byId[r.product].short} x${r.qty}` : `R${i + 1} empty`).join(' · ') : 'ready';
-    return { ...base, kind: 'focusFurniture', inst, prompt: inst.type==='checkout' ? '◎ 🧾 Checkout ready · hold to move' : `◎ ${FURNITURE[inst.type].name}: ${detail}` };
+    return { ...base, kind: 'focusFurniture', inst, prompt: inst.type==='checkout' ? `◎ 🧾 Checkout Lane ${checkoutInsts().indexOf(inst)+1} ready · hold to move/sell extra` : `◎ ${FURNITURE[inst.type].name}: ${detail}` };
   }
   if (desc.type === 'speaker') return handsFull
     ? { ...base, kind: 'focusedBlocked', prompt: `◎ ${desc.name} — hands full first` }
@@ -14761,6 +14801,8 @@ function interact() {
   if(t.kind==='bikeMount'){mountBicycle();return;}
   if(t.kind==='bikeDismount'){dismountBicycle();return;}
   if(G.atHome&&interactHome(t.kind))return;
+  if (t.kind === 'info') { toast(t.prompt.replace(/<[^>]+>/g,'')); return; }
+  if (t.kind === 'hint') { toast('🧾 Customer dey queue — waka go terminal serve am'); return; }
   if (t.kind === 'serve') { enterCheckoutLock(); return; }
   if (t.kind === 'shopLock') { advanceShopLock(); return; }
   if (t.kind === 'door') { setStoreOpen(!G.open); return; }
@@ -14817,9 +14859,10 @@ function updateCheckoutHighlight(now = performance.now()) {
 }
 function startCheckout(cust) {
   closeFurnitureMenu();
-  const co = checkoutInst();
+  const co = checkoutInsts().find(f=>f.id===cust.laneId) || checkoutInst();
   if (!co || G.checkout) return false;
   G.checkout = {
+    inst: co,
     customer: cust, items: [...cust.basket], scanned: 0, scannedFlags: cust.basket.map(() => false),
     placed: 0, placedFlags: cust.basket.map(() => false), placeT: 0,
     total: 0, phase: 'placing', method: null, received: 0, giving: [], conveyorMeshes: [], highlight: null, lastScanAt: 0,
@@ -14872,13 +14915,13 @@ function updateCheckout(dt) {
       0.92 + (1.08 - 0.92) * ease + Math.sin(ease * Math.PI) * 0.3,
       sz + (target.z - sz) * ease,
     );
-    mesh.rotation.y = (checkoutInst()?.rot || 0); // front label to customer, back label to cashier, upright
+    mesh.rotation.y = (activeCheckoutInst()?.rot || 0); // front label to customer, back label to cashier, upright
     if (p >= 1) {
       co.placedFlags[i] = true;
       co.placed++;
       syncBasketContents(cust, co.items.filter((_, j) => !co.placedFlags[j]).map((it) => it.id));
       mesh.position.set(target.x, target.y, target.z);
-      mesh.rotation.y = checkoutInst()?.rot || 0;
+      mesh.rotation.y = activeCheckoutInst()?.rot || 0;
       SFX.beltItem();
       drawRegister('placing');
     }
@@ -14916,14 +14959,15 @@ function updateCheckoutAlert() {
     && ['scan', 'pay'].includes(G.checkout.phase);
   el.classList.toggle('hidden', !text || atCheckoutNow);
 }
-function atTerminal() {
-  const spot = serveSpot(), co = checkoutInst();
-  return !!co && (G.lockedCheckout || (spot && dist(player.pos, spot) < 3.45) || dist(player.pos, co) < 3.35);
+function atTerminal(inst=null) {
+  const co = inst || activeCheckoutInst(); if(!co)return false;
+  const spot = serveSpot(co);
+  return G.lockedCheckout || (spot && dist(player.pos, spot) < 3.45) || dist(player.pos, co) < 3.35;
 }
 function nearCheckout(maxD = 4.2) {
-  const co = checkoutInst();
-  return !!co && dist(player.pos, co) < maxD;
+  return checkoutInsts().some(co=>dist(player.pos,co)<maxD);
 }
+function nearestCheckoutInst(){let b=null,bd=Infinity;for(const co of checkoutInsts()){const d=dist(player.pos,co);if(d<bd){bd=d;b=co;}}return b;}
 function scanItem(idx) {
   const co = G.checkout; if (!co || co.phase !== 'scan') return false;
   if (!nearCheckout(4.2)) { toast('🧾 Waka near checkout — tap product / terminal scan','bad'); SFX.error(); return false; }
@@ -14939,7 +14983,7 @@ function scanItem(idx) {
   co.lastScanAt = performance.now();
   co.customer.patience = Math.min(co.customer.patienceMax || co.customer.patience + 2, co.customer.patience + 2);
   const mesh = co.conveyorMeshes[idx];
-  if (mesh) { const coI = checkoutInst(); const slot = co.scanned - 1; const w = localToWorld(coI, 1.32 + ((slot % 3) - 1) * 0.1, 0.08 + (Math.floor(slot / 3) % 2 ? -0.05 : 0.05)); mesh.scale.setScalar(0.55); mesh.position.set(w.x, 1.3 + Math.floor(slot / 3) * 0.035, w.z); mesh.rotation.y = (coI.rot || 0) + (slot % 2 ? -0.2 : 0.2); } // packed into open carrier bag
+  if (mesh) { const coI = activeCheckoutInst(); const slot = co.scanned - 1; const w = localToWorld(coI, 1.32 + ((slot % 3) - 1) * 0.1, 0.08 + (Math.floor(slot / 3) % 2 ? -0.05 : 0.05)); mesh.scale.setScalar(0.55); mesh.position.set(w.x, 1.3 + Math.floor(slot / 3) * 0.035, w.z); mesh.rotation.y = (coI.rot || 0) + (slot % 2 ? -0.2 : 0.2); } // packed into open carrier bag
   drawRegister('scan');
   updateCheckoutHighlight();
   toast(`Scanned ${p.name} ${fmt(p.price)} · ${co.scanned}/${co.items.length}`);
@@ -14953,9 +14997,9 @@ function scanNext() {
 // Tap computer = start/continue serving. No camera/control lock ever:
 // walk away mid-checkout if another job matters more; patience drains.
 function enterCheckoutLock() {
-  const co = checkoutInst(); if (!co) return false;
-  if (!atTerminal()) { toast('🧾 Terminal dey there when you ready — no force','bad'); return false; }
-  const fc = frontCustomer();
+  const co = G.checkout?.inst || nearestCheckoutInst(); if (!co) return false;
+  if (!atTerminal(co)) { toast('🧾 Terminal dey there when you ready — no force','bad'); return false; }
+  const fc = frontCustomer(co);
   if (!G.checkout && fc) startCheckout(fc);
   G.lockedCheckout = false;
   $('btn-exit-lock')?.classList.add('hidden');
@@ -14997,7 +15041,7 @@ function screenPointOf(obj, yOff = 0) {
 }
 function tapAt(clientX, clientY) {
   if (G.mode !== 'playing' || panelOpen || G.atHome) return false;
-  const co = checkoutInst(); if (!co) return false;
+  const co = G.checkout?.inst || nearestCheckoutInst(); if (!co) return false;
   _ray.setFromCamera(new THREE.Vector2((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1), camera);
 
   // Forgiving phone checkout: exact raycast first, then generous
@@ -15189,7 +15233,7 @@ function finishCheckout() {
   const co = G.checkout; if (!co) return;
   const cust = co.customer;
   SFX.cash();
-  { const ci = checkoutInst(); if (ci) artBurst(ci.x, 1.35, ci.z, 'cash', 22); }
+  { const ci = activeCheckoutInst(); if (ci) artBurst(ci.x, 1.35, ci.z, 'cash', 22); }
   const paidTotal = Math.max(0, Math.round(((co.method === 'cash' ? (co.cashTotal ?? roundCash10(co.total)) : co.total) - (co.staffChangeLoss || 0)) * (marketingActive('promo') ? 0.95 : 1)));
   G.money += paidTotal; G.salesToday += paidTotal; G.servedToday++; lifeSaleOutcome(cust, paidTotal); bumpRep(0.45,'good service');
   { const pr = ensureProgressState(); pr.lifetimeSales += paidTotal; pr.lifetimeServed++;
@@ -15846,9 +15890,11 @@ function renderPanel() {
       info.innerHTML = `<div class="pname">${f.icon} ${f.name}</div>
         <div class="psub">${f.blurb} · owned x${owned}${crateN?` · 🪵 crate x${crateN} (carry in, set up yourself)`:''}${locked ? ' · 🔒 buy terminal first' : ' · delivered in wooden crate by truck'}</div>`;
       const btn = document.createElement('button'); btn.className = 'pbtn';
-      btn.textContent = 'BUY ' + fmt(f.cost);
-      btn.disabled = G.money < f.cost || locked;
-      btn.onclick = () => buyFurniture(type);
+      btn.textContent = locked ? '🔒 TERMINAL FIRST' : 'BUY ' + fmt(f.cost);
+      btn.disabled = !locked && G.money < f.cost;
+      btn.onclick = () => locked
+        ? (btn.textContent='🧾 BUY TERMINAL FIRST ↑', toast('🧾 Buy checkout terminal first — crate go land outside, carry am in, set up, then shelf/fridge unlock','bad'), SFX.error())
+        : buyFurniture(type);
       row.append(info, btn);
       body.appendChild(row);
     }
@@ -15932,6 +15978,12 @@ function renderPanel() {
         btn.textContent = '↔ MOVE';
         btn.onclick = () => startRearrange(inst);
         row.append(info, btn);
+        if(inst.type==='checkout'&&checkoutInsts().length>1){
+          const sell=document.createElement('button');sell.className='pbtn';
+          sell.textContent='💸 SELL '+fmt(Math.round(FURNITURE.checkout.cost*0.5));
+          sell.onclick=()=>{furnitureMenuInst=inst;$('furniture-menu-sell')?.click();renderPanel();};
+          row.appendChild(sell);
+        }
         body.appendChild(row);
       });
     }
@@ -17883,9 +17935,9 @@ const OBJECTIVES = [
   { text: 'Place the terminal anywhere (walk + ROTATE + PLACE)', done: () => !!checkoutInst() },
   { text: 'Buy a shelf unit — carry crate in, set up (🔨 BUILD)', done: () => G.furniture.some((f) => f.type === 'shelf') || G.placing?.type === 'shelf' || G.carryingCrate==='shelf' || G.crates.some(c=>c.type==='shelf') || [...G.pendingOrders,...deliveryTruck.orders].some(o=>o.furniture==='shelf') },
   { text: 'Place the shelf anywhere you like', done: () => G.furniture.some((f) => f.type === 'shelf') },
-  { text: 'Order Instant Noodles (📦 ORDER)', done: () => !!G.flags.orderedNoodles || G.boxes.some((b) => b.productId === 'noodles') || productTotal('noodles') > 0 },
+  { text: 'Order Instant Noodles (📦 ORDER)', done: () => !!G.flags.orderedNoodles || G.boxes.length>0 || G.furniture.some(f=>instStock(f)>0) },
   { text: 'Stock the shelf (carry box in from outside stock)', done: () => !!G.flags.stocked || G.furniture.some((f) => instStock(f) > 0) },
-  { text: 'Set a price (🏷 PRICES)', done: () => !!G.flags.priced },
+  { text: 'Set a price (🏷 PRICES)', done: () => !!G.flags.priced || G.open || !!G.flags.opened },
   { text: 'Open the store (OPEN STORE button)', done: () => G.open || !!G.flags.opened },
   { text: 'Serve your first customer 🧾', done: () => !!G.flags.served || G.servedToday > 0 },
   { text: `Buy a generator (${fmt(GEN_COST)} — e no free!)`, done: () => G.genOwned },
@@ -17906,7 +17958,7 @@ function checkObjectives() {
   }
   if (advanced && G.mode === 'playing') {
     if (G.objectiveIdx >= OBJECTIVES.length) toast('🎉 All objectives done — na you be supermarket boss!', 'good');
-    else toast('🎯 Objective done! Next: ' + OBJECTIVES[G.objectiveIdx].text, 'good');
+    else toast('🎯 Objective done! Next: ' + objectiveText(), 'good');
     SFX.cash();
   }
   renderObjectives();
@@ -17916,11 +17968,24 @@ $('objective')?.addEventListener('click',()=>{
   const i=G.objectiveIdx;
   openPanel([0,1,2,3,11,12,16,17].includes(i)?'build':[4,14].includes(i)?'order':i===6?'prices':i===15?'staff':'goals');
 });
+function objectiveText(i=G.objectiveIdx){
+  // Sync wording to crate state so objective never contradicts reality.
+  const crateOf=(t)=>G.crates.some(c=>c.type===t)||G.carryingCrate===t;
+  const coming=(t)=>[...G.pendingOrders,...deliveryTruck.orders].some(o=>o.furniture===t);
+  if(i===0&&coming('checkout'))return '🚚 Terminal crate dey road — wait truck, then carry crate inside';
+  if(i===0&&crateOf('checkout'))return G.carryingCrate==='checkout'?'🪵 Carry terminal crate inside, tap ✋ set up':'🪵 Terminal crate outside — carry am inside, set up yourself';
+  if(i===1&&!checkoutInst())return coming('checkout')?'🚚 Terminal crate dey road — wait truck, carry crate inside, set up':crateOf('checkout')?'🪵 Set up terminal crate inside (✋), then PLACE anywhere':'Place the terminal anywhere (walk + ROTATE + PLACE)';
+  if(i===2&&coming('shelf'))return '🚚 Shelf crate dey road — wait truck';
+  if(i===2&&crateOf('shelf'))return '🪵 Shelf crate outside — carry am inside, set up';
+  if(i===4&&(G.flags.stocked||G.furniture.some(f=>instStock(f)>0)))return '📦 Stock don dey shelf — order more anytime (ORDER)';
+  if(i===6&&G.open)return '🏷 Prices dey live — adjust anytime (PRICES)';
+  return OBJECTIVES[i]?.text||'';
+}
 function renderObjectives() {
   const el = $('objective');
   if (G.objectiveIdx >= OBJECTIVES.length || hudContext() !== 'shop') { el.classList.add('hidden'); return; }
   el.classList.remove('hidden');
-  $('objective-text').textContent = OBJECTIVES[G.objectiveIdx].text;
+  $('objective-text').textContent = objectiveText();
   const from = Math.max(0, G.objectiveIdx - 1);
   $('objective-list').innerHTML = OBJECTIVES.slice(from, from + 6).filter((o,k)=>from+k!==G.objectiveIdx).map((o, k) => {
     const i = from + k;
@@ -17932,8 +17997,8 @@ function renderObjectives() {
 // ---- easy intro: small card, one step at a time, never blocks the screen
 const TUTORIAL=[
  ['👋 Welcome, boss!','Left thumb move · right side drag look · big ✋ button do things. Sprint na tap-toggle.'],
- ['🧾 Terminal first','Tap BUILD, buy checkout terminal, walk ghost to where you like, ROTATE, PLACE.'],
- ['🗄 Shelf next','BUILD shelf/fridge/crate/storage. Place anywhere — only collision fit block you.'],
+ ['🧾 Terminal first','Phone 📱 → Build app, buy checkout terminal. Truck drop big crate outside — carry am inside, tap ✋ set up, walk ghost, ROTATE, PLACE.'],
+ ['🗄 Shelf next','Build app shelf/fridge/storage — each one come for crate too. Carry in, set up, place anywhere; only collision fit block you.'],
  ['📦 Order stock','ORDER noodles. Truck go come under 1 minute, delivery person carry boxes outside.'],
  ['✋ Stock am','Pick box outside, carry inside, press ✋ near shelf. Rows na 10 by 10. Storage rack fit keep boxes.'],
  ['🏷 Price + OPEN','Set fair price for PRICES, then OPEN STORE yourself. While closed, time dey move slow for prep — no rush. Customers go come when you open.'],
@@ -18723,11 +18788,11 @@ function staffRoute(from, to, except = null, avoidPoints = []) {
 function staffPost(actor) {
   const rec = actor.rec;
   if (rec.role === 'cashier') {
-    const co = checkoutInst();
+    const co = cashierLaneInst(actor);
     if (!co) return { x: -1.8, z: 6.4, face: Math.PI };
-    const idx = staffActors.filter((a) => a.rec.role === 'cashier' && a.rec.id < rec.id).length;
-    const p = localToWorld(co, idx === 0 ? -0.55 : 0.85, -1.18);
-    return { x: p.x, z: p.z, face: co.rot || 0 };
+    const sameLane = staffActors.filter((a) => a.rec.role === 'cashier' && !a.leaving && cashierLaneInst(a)===co && a.rec.id < rec.id).length;
+    const p = localToWorld(co, sameLane === 0 ? 0.2 : 0.95, -1.18);
+    return { x: p.x, z: p.z, face: co.rot || 0, laneId: co.id };
   }
   if (rec.role === 'security') {
     const q = queue().filter((c) => c.state === 'queue');
@@ -18759,10 +18824,10 @@ function staffFace(actor, angle, dt) {
 }
 
 // ---- cashier work ----------------------------------------------------------
-function staffCashierAttending() {
-  const co = checkoutInst(); if (!co) return null;
+function staffCashierAttending(inst=null) {
+  const co = inst || activeCheckoutInst(); if (!co) return null;
   return staffActors.find((a) => a.rec.role === 'cashier' && !a.leaving
-    && ['working', 'arriving'].includes(a.state) && dist(a.pos, co) < 2.6) || null;
+    && ['working', 'arriving'].includes(a.state) && cashierLaneInst(a)===co && dist(a.pos, co) < 2.6) || null;
 }
 function staffScanItem(actor) {
   const co = G.checkout; if (!co || co.phase !== 'scan') return false;
@@ -18789,7 +18854,7 @@ function staffScanItem(actor) {
   co.customer.patience = Math.min(co.customer.patienceMax || co.customer.patience + 2, co.customer.patience + 2);
   const mesh = co.conveyorMeshes[idx];
   if (mesh) {
-    const coI = checkoutInst(); const slot = co.scanned - 1;
+    const coI = activeCheckoutInst(); const slot = co.scanned - 1;
     const w = localToWorld(coI, 1.32 + ((slot % 3) - 1) * 0.1, 0.08 + (Math.floor(slot / 3) % 2 ? -0.05 : 0.05));
     mesh.scale.setScalar(0.55);
     mesh.position.set(w.x, 1.3 + Math.floor(slot / 3) * 0.035, w.z);
@@ -18835,9 +18900,9 @@ function staffCompletePayment(actor) {
 }
 function updateCashier(actor, dt) {
   const rec = actor.rec, post = staffPost(actor);
-  const co = G.checkout;
+  const co = (G.checkout && cashierLaneInst(actor)===G.checkout.inst) ? G.checkout : null;
   if (!staffAt(actor, post, 0.5)) {
-    if (!actor.path.length) staffGoTo(actor, post, checkoutInst());
+    if (!actor.path.length) staffGoTo(actor, post, cashierLaneInst(actor));
     actor.taskLabel = 'going to terminal'; actor.working = null; showStaffProp(actor, null);
     return;
   }
@@ -18872,8 +18937,8 @@ function updateCashier(actor, dt) {
     if (co.payT >= need) { co.payT = 0; staffCompletePayment(actor); }
     return;
   }
-  const q = queue().filter((c) => c.state === 'queue');
-  actor.taskLabel = q.length ? `queue ${q.length} — ready` : 'at terminal, ready';
+  const q = laneQueue(cashierLaneInst(actor)).filter((c) => c.state === 'queue');
+  actor.taskLabel = q.length ? `Lane ${checkoutInsts().indexOf(cashierLaneInst(actor))+1} queue ${q.length} — ready` : `Lane ${checkoutInsts().indexOf(cashierLaneInst(actor))+1} terminal, ready`;
   actor.working = q.length ? 'watch' : null;
   showStaffProp(actor, 'scanner');
   actor.greetT -= dt;
@@ -20025,6 +20090,7 @@ function updateGtaHud(){
     bar.style.background=health>55?'#4ade80':health>28?'#facc15':'#ef4444';}
   if(num&&num.textContent!==String(health))num.textContent=String(health);
   const cv=$('minimap'); if(!cv)return;
+  if(playerArea()==='house'&&$('gta-hud')?.classList.contains('mm-big')){$('gta-hud').classList.remove('mm-big');const t=$('minimap-toggle');if(t)t.textContent='⤢';}
   const now=performance.now(); if(now-_minimapT<160)return; _minimapT=now;
   // Straightforward minimap (Shem): north-up, zoomed to the streets
   // around you, roads cased like a real map, street names written ON
@@ -20601,7 +20667,7 @@ $('btn-play').addEventListener('click', () => {
     updateCarryingUI();
   } else if (G.atHome) placeHomeSpawn();
   else if(G.shopLock==='locked'){player.pos.set(0.8,0,11.2);player.yaw=0;player.pitch=-0.04;}
-  else{player.pos.set(0,0,6.2);player.yaw=0;player.pitch=-0.04;}
+  else{player.pos.set(0,0,6.2);player.yaw=0.42;player.pitch=-0.04;}
   toast(G.furniture.length ? 'Welcome back to Naija Mart!' : 'Empty store — FIRST buy the checkout terminal 🧾 (🔨 BUILD)', 'good');
   const cn = cityMorningNews(); if (cn) setTimeout(() => toast(cn), 1100);
   if (G.powerHint && G.dayT < 90) setTimeout(() => toast(G.powerHint), 1900);
@@ -20637,6 +20703,12 @@ window.__game = {
     delivery: { phase: deliveryTruck.phase, count: G.pendingOrders.length + deliveryTruck.orders.length + (deliveryTruck.carriedBox ? 1 : 0), eta: deliveryEta(), truckX: deliveryTruck.group ? +deliveryTruck.group.position.x.toFixed(2) : null, flying: deliveryTruck.flying.length, personState: deliveryTruck.personState, personVisible: !!deliveryTruck.person?.obj.visible, personPos: deliveryTruck.person ? { x: +deliveryTruck.person.obj.position.x.toFixed(2), y: +deliveryTruck.person.obj.position.y.toFixed(2), z: +deliveryTruck.person.obj.position.z.toFixed(2) } : null, carrying: !!deliveryTruck.carriedBox, delivered: deliveryTruck.delivered, totalOrders: deliveryTruck.totalOrders },
     placing: G.placing ? G.placing.type : null, placingMoving: !!G.placing?.moving,
     furnitureMenu: furnitureMenuInst ? furnitureMenuInst.type : null, holdActive: !!holdPress,
+    prompt: (()=>{try{return interactTarget().prompt.replace(/<[^>]+>/g,'')}catch{return ''}})(),
+    objectiveText: (()=>{try{return objectiveText()}catch{return ''}})(),
+    lanes: checkoutInsts().map((inst,i)=>({lane:i+1,id:inst.id,x:+inst.x.toFixed(2),z:+inst.z.toFixed(2),queue:laneQueue(inst).length,
+      cashier:staffActors.find(a=>a.rec.role==='cashier'&&!a.leaving&&cashierLaneInst(a)===inst)?.rec.name||null,
+      cashierDist:(()=>{const a=staffActors.find(a=>a.rec.role==='cashier'&&!a.leaving&&cashierLaneInst(a)===inst);return a?+dist(a.pos,inst).toFixed(2):null})()})),
+    bikePos:{x:G.bike.x,z:G.bike.z},
     placingValid: G.placing ? G.placing.valid : null,
     placingPos: G.placing ? { x: +G.placing.x.toFixed(2), z: +G.placing.z.toFixed(2), rot: +G.placing.rot.toFixed(3) } : null,
     player: { x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), yaw: +player.yaw.toFixed(2) },
