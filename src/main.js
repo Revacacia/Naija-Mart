@@ -4401,8 +4401,8 @@ function ensureHomeDetail() {
     c.fillStyle = '#0b3d24'; c.font = '900 58px sans-serif'; c.textAlign = 'center'; c.fillText('FAMILY', w / 2, h * 0.52);
     c.fillStyle = '#dc2626'; c.beginPath(); c.arc(w / 2, h * 0.72, 25, 0, 7); c.fill();
   });
-  art1.position.set(-3.7, 2.35, -4.84); g.add(art1);
-  BX(g, 1.25, 0.92, 0.045, darkWood, -3.7, 2.35, -4.88);
+  art1.position.set(-1.95, 2.15, -4.84); g.add(art1); // clear of bedroom window/curtains
+  BX(g, 1.25, 0.92, 0.045, darkWood, -1.95, 2.15, -4.88);
 
   // ---- LIVING ROOM -----------------------------------------------------------
   const living = zone(null);
@@ -4446,11 +4446,11 @@ function ensureHomeDetail() {
       c.fillRect(18 + i * 68, 282 - bh, 54, bh);
       c.fillStyle = '#fef9c3'; for (let y = 0; y < 5; y++) for (let x = 0; x < 3; x++) if ((i + x + y) % 2) c.fillRect(28 + i * 68 + x * 15, 292 - bh + y * 18, 8, 10); }
     c.fillStyle = 'rgba(11,61,36,.92)'; c.fillRect(0, 292, w, 68);
-    c.fillStyle = '#fff'; c.font = '900 42px sans-serif'; c.textAlign = 'left'; c.fillText('CITY CHANNEL', 24, 338);
-    c.fillStyle = '#facc15'; c.font = '800 30px sans-serif'; c.textAlign = 'right'; c.fillText('NAIJA MART AREA', w - 24, 338);
+    c.fillStyle = '#fff'; c.font = '900 36px sans-serif'; c.textAlign = 'left'; c.fillText('CITY CHANNEL', 24, 338);
+    c.fillStyle = '#facc15'; c.font = '800 26px sans-serif'; c.textAlign = 'right'; c.fillText('NAIJA MART', w - 24, 338);
   });
   if (homeTvScreen) {
-    homeTvScreen.position.set(2.8, 1.55, -4.66); homeTvScreen.scale.set(1.08, 1.12, 1);
+    homeTvScreen.position.set(2.8, 1.55, -4.66); homeTvScreen.scale.set(1.0, 1.04, 1); // inside TV frame
     g.attach(homeTvScreen);
   }
   RB(tv, 1.25, 0.11, 0.16, blackMetal, 2.8, 0.62, -4.42, { r: 0.035 });
@@ -6290,7 +6290,14 @@ function buildDanfoCorridor() {
     B(g,28.6,0.35,16.6,0x374151,138,5.35,26);                  // roof parapet
     for(const gx of[127,131,145,149]){const gl=B(g,3.2,3.4,0.08,0x9fc4d8,gx,1.9,33.95);
       gl.material=new THREE.MeshStandardMaterial({color:0x9fc4d8,transparent:true,opacity:0.55,roughness:0.15,metalness:0.2});}
-    sign(g,'MARYLAND MALL','shops · food court · cinema',138,4.65,34.15,0,9,'#0b3d24','#ffffff');
+    { const { tex } = canvasTex(1024, 128, (c,w,h)=>{ c.fillStyle='#0b3d24'; c.fillRect(0,0,w,h);
+      c.strokeStyle='#facc15'; c.lineWidth=8; c.strokeRect(6,6,w-12,h-12);
+      c.textAlign='center'; c.fillStyle='#ffffff'; c.font='900 62px sans-serif';
+      c.fillText('MARYLAND MALL', w/2, 62); c.fillStyle='#facc15'; c.font='800 34px sans-serif';
+      c.fillText('shops · food court · cinema', w/2, 106); });
+    const ms = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 1.05),
+      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.22 }));
+    ms.position.set(138, 4.65, 34.05); g.add(ms); } // fitted inside header band, no clip/black band
     const mallShops=[['FOOD COURT',130,21,0xdc2626],['PHONE WORLD',138,21,0x2563eb],
       ['FASHION HOUSE',146,21,0xdb2777],['CINEMA',130,30,0x7c3aed],['MARYLAND SUPERMARKET',146,30,0x16a34a]];
     for(const [label,x,z,col] of mallShops){
@@ -11461,9 +11468,9 @@ function makeHand(side) { // side: -1 left, +1 right. Local -z = fingers directi
     const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, len, 12), mat);
     m.rotation.x = Math.PI / 2; m.position.z = z; g.add(m); return m;
   };
-  const sleeveMesh=seg(0.027, 0.033, 0.22, sleeve, 0.17); sleeveMesh.name='player-sleeve'; // long sleeve exits frame, no cut end
-  seg(0.035, 0.038, 0.045, cuff, 0.045);    // yellow cuff
-  seg(0.021, 0.027, 0.22, skin, -0.03);    // forearm into sleeve
+  const sleeveMesh=seg(0.04, 0.032, 0.15, sleeve, 0.13); sleeveMesh.name='player-sleeve'; // short tapered sleeve
+  seg(0.033, 0.031, 0.035, cuff, 0.04);    // yellow cuff
+  seg(0.028, 0.021, 0.17, skin, -0.05);    // forearm into sleeve
   const palm = new THREE.Mesh(new THREE.SphereGeometry(0.048, 18, 14), skin);
   palm.scale.set(0.85, 0.45, 1.25); palm.position.set(0, 0.005, -0.22); g.add(palm);
   for (let i = 0; i < 4; i++) { // fingers, slightly curled down at tips
@@ -11730,18 +11737,24 @@ function attachRealHands() {
           if (mt[k]) mt[k].anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
       } } });
     const wrap = new THREE.Group();
-    m.scale.set((mirror ? -0.12 : 0.12) * squeeze, 0.12, 0.12); // human hand ~16cm; grip squeezed (source fist too wide)
-    m.rotation.x = -1.85; // fingers forward (-z) and slightly down
-    m.position.set(0, 0.02, 0.06);
+    const side = mirror ? -1 : 1;
+    m.scale.set((mirror ? -0.14 : 0.14) * squeeze, 0.14, 0.14); // human hand, fingers readable
+    m.rotation.x = -1.32; // fingers forward (-z), back of hand to camera
+    m.position.set(0, 0.03, -0.02);
     wrap.add(m);
-    // Forearm + long staff sleeve running off-screen toward the camera:
-    // the model end must never be visible (Shem circled the stump).
-    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.032, 0.26, 16), MAT(0x8d5524, { roughness: 0.65 }));
-    forearm.rotation.x = Math.PI / 2 - 0.06; forearm.position.set(0, -0.01, 0.07); wrap.add(forearm);
-    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.042, 0.36, 16), MAT(0x0b6e3c, { roughness: 0.9 }));
-    sleeve.name='player-sleeve'; sleeve.rotation.x = Math.PI / 2 - 0.06; sleeve.position.set(0, -0.015, 0.30); wrap.add(sleeve);
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.037, 0.05, 16), MAT(0xfacc15, { roughness: 0.9 }));
-    cuff.rotation.x = Math.PI / 2 - 0.06; cuff.position.set(0, -0.012, 0.15); wrap.add(cuff);
+    // Arm angled down-and-out so the SHORT tapered sleeve exits the
+    // bottom edge quickly — no long green tube/pillar (Shem Jan 1).
+    const arm = new THREE.Group();
+    arm.rotation.set(1.02, side * -0.30, 0); // wrap tilts fingers down, arm still exits bottom
+    const segZ = (rElbow, rWrist, len, mat, z) => {
+      const mm = new THREE.Mesh(new THREE.CylinderGeometry(rElbow, rWrist, len, 16), mat);
+      mm.rotation.x = Math.PI / 2; mm.position.z = z; arm.add(mm); return mm;
+    };
+    segZ(0.031, 0.023, 0.13, MAT(0x8d5524, { roughness: 0.65 }), 0.065); // skin forearm
+    segZ(0.034, 0.032, 0.035, MAT(0xfacc15, { roughness: 0.9 }), 0.145); // cuff
+    const sleeve = segZ(0.047, 0.036, 0.15, MAT(0x0b6e3c, { roughness: 0.9 }), 0.235);
+    sleeve.name = 'player-sleeve'; // short sleeve, exits bottom, no cut end in frame
+    wrap.add(arm);
     return wrap;
   };
   handReachR = mk('hand-reach', false);
@@ -11819,20 +11832,20 @@ function updateHands(dt, moving) {
   carrySway.tiltX += (targetTiltX - carrySway.tiltX) * k2;
   carrySway.x += ((holding ? clamp(-strafeVel * 0.016, -0.05, 0.05) + sway : 0) - carrySway.x) * k;
   const portraitHands = innerWidth < innerHeight;
-  const handX = portraitHands ? 0.17 : 0.25; // both hands visible in portrait too
+  const handX = portraitHands ? 0.115 : 0.24; // inward of joystick/USE, both visible
   const seatedScale = (typeof danfo !== 'undefined' && danfo.riding) ? 0.92 : 1;
-  const handScale = (portraitHands ? 0.46 : 0.54) * seatedScale;
+  const handScale = (portraitHands ? 0.55 : 0.60) * seatedScale;
   handR.scale.setScalar(handScale); handL.scale.setScalar(handScale);
   if (holding) {
     handL.visible = true; carryBox.visible = true;
-    carryBox.scale.setScalar(G.carryingCrate ? 1.85 : 0.92); // big wooden crate fills both hands
+    carryBox.scale.setScalar(G.carryingCrate ? 1.38 : 0.92); // big wooden crate fills both hands
     if (G.carryingCrate) carryBox.userData.band.material = MAT(0x8f6130);
     carryBox.rotation.set(carrySway.tiltX, carrySway.yaw, carrySway.tiltZ);
-    carryBox.position.set(carrySway.x, (G.carryingCrate?-0.52:-0.42) + bob * 0.7, G.carryingCrate?-0.78:-0.62);
-    handR.position.set(handX*0.72 + carrySway.x, -0.31 + bob, -0.56);
-    handL.position.set(-handX*0.72 + carrySway.x, -0.31 - bob, -0.56);
-    handR.rotation.set(0.1 + carrySway.tiltX * 0.4, -0.35 + carrySway.yaw * 0.6, 0.15 + carrySway.tiltZ * 0.7);
-    handL.rotation.set(0.1 + carrySway.tiltX * 0.4, 0.35 + carrySway.yaw * 0.6, -0.15 + carrySway.tiltZ * 0.7);
+    carryBox.position.set(carrySway.x, (G.carryingCrate?-0.50:-0.42) + bob * 0.7, G.carryingCrate?-0.82:-0.62);
+    handR.position.set(handX*1.55 + carrySway.x, -0.34 + bob, -0.62);
+    handL.position.set(-handX*1.55 + carrySway.x, -0.34 - bob, -0.62);
+    handR.rotation.set(-0.12 + carrySway.tiltX * 0.4, -0.35 + carrySway.yaw * 0.6, 0.15 + carrySway.tiltZ * 0.7);
+    handL.rotation.set(-0.12 + carrySway.tiltX * 0.4, 0.35 + carrySway.yaw * 0.6, -0.15 + carrySway.tiltZ * 0.7);
   } else {
     handL.visible = true; carryBox.visible = false; // left hand idle, mirrored
     // Relaxed carry: backs to camera, palms inward, fingers forward-down.
@@ -11843,10 +11856,10 @@ function updateHands(dt, moving) {
       : seatedBus ? -0.075 : (!moving ? -0.015 : 0) - lookDown * 0.2; // hands rest on lap in Danfo, still visible
     const postureReach = homePosture.kind ? 0.05 : 0;
     const roll = Math.sin(player.bobT * 0.5) * (moving ? 0.05 : 0.012);
-    handR.position.set(handX + sway, (portraitHands ? -0.405 : -0.385) + postureDrop + bob + reach * 0.07, -0.82 - postureReach - reach * 0.2);
-    handR.rotation.set(0.42 - reach * 0.35, -0.28, 0.3 + roll);
-    handL.position.set(-handX - sway, (portraitHands ? -0.415 : -0.395) + postureDrop - bob, -0.82 - postureReach);
-    handL.rotation.set(0.38, 0.28, -0.3 + roll); // slight asymmetry, not mirrored robots
+    handR.position.set(handX + sway, (portraitHands ? -0.27 : -0.26) + postureDrop + bob + reach * 0.07, -0.68 - postureReach - reach * 0.2);
+    handR.rotation.set(-0.18 - reach * 0.25, -0.20, 0.12 + roll); // fingers forward-down, backs up
+    handL.position.set(-handX - sway, (portraitHands ? -0.28 : -0.27) + postureDrop - bob, -0.68 - postureReach);
+    handL.rotation.set(-0.15, 0.20, -0.12 + roll); // slight asymmetry, not mirrored robots
   }
   const hp = window.__handPose; // QA pose override (screenshot calibration)
   if (hp) for (const [h, side] of [[handR, 1], [handL, -1]]) {
