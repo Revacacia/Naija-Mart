@@ -1372,7 +1372,7 @@ const LOW_END = params.get('lowend') === '1'
   || (TOUCH_EARLY && SAVE_DATA);
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ antialias: !TOUCH_EARLY, alpha: false, stencil: false, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ antialias: !LOW_END, alpha: false, stencil: false, powerPreference: 'high-performance' });
 } catch (err) {
   const el = $('loading');
   if (el) el.textContent = 'This phone browser no fit run 3D (WebGL off). Try Chrome update / another browser.';
@@ -5114,44 +5114,127 @@ function poseSeated(ch, role, t) {
   if (!ch) return;
   poseHuman(ch, 0.016, false, 0);
   const sway = Math.sin(t*2.1+ch.phase)*0.025;
-  setBone(ch,'Bip01 L Thigh',-1.32,0,0.05); setBone(ch,'Bip01 R Thigh',-1.32,0,-0.05);
-  setBone(ch,'Bip01 L Calf',1.28,0,0); setBone(ch,'Bip01 R Calf',1.28,0,0);
-  setBone(ch,'Bip01 L Foot',-0.15,0,0); setBone(ch,'Bip01 R Foot',-0.15,0,0);
+  const idx = ch.danfoIdx || 0;
+  if (role !== 'conductor') {
+    // Seated: thighs forward (+), calves down (-). Signs were flipped,
+    // which stood passengers up through the benches (Shem).
+    setBone(ch,'Bip01 L Thigh',1.32,0,0.06); setBone(ch,'Bip01 R Thigh',1.32,0,-0.06);
+    setBone(ch,'Bip01 L Calf',-1.28,0,0); setBone(ch,'Bip01 R Calf',-1.28,0,0);
+    setBone(ch,'Bip01 L Foot',0.12,0,0); setBone(ch,'Bip01 R Foot',0.12,0,0);
+  }
   setBone(ch,'Bip01 Spine',0.08+sway,0,sway);
   setBone(ch,'Bip01 Head',0.08,Math.sin(t*0.7+ch.phase)*0.12,0);
   if (role==='driver') {
-    setBone(ch,'Bip01 L UpperArm',0.92,0,0.62); setBone(ch,'Bip01 R UpperArm',0.92,0,-0.62);
-    setBone(ch,'Bip01 L Forearm',0.38,0,0.08); setBone(ch,'Bip01 R Forearm',0.38,0,-0.08);
+    // Both hands on the wheel, arms + head follow the steering angle.
+    const st = clamp(danfo.steer || 0, -0.42, 0.42);
+    const jiggle = danfo.speed > 0.25 ? Math.sin(t*9)*0.012 : 0;
+    setBone(ch,'Bip01 L UpperArm',0.98 - st*0.55 + jiggle,0,0.48);
+    setBone(ch,'Bip01 R UpperArm',0.98 + st*0.55 - jiggle,0,-0.48);
+    setBone(ch,'Bip01 L Forearm',0.42 + st*0.3,0,0.05);
+    setBone(ch,'Bip01 R Forearm',0.42 - st*0.3,0,-0.05);
+    setBone(ch,'Bip01 Head',0.05, -st*0.9 + Math.sin(t*0.5)*0.05, 0); // looks into the turn
+    setBone(ch,'Bip01 Spine',0.1, -st*0.35, sway + st*0.12);
   } else if (role==='conductor') {
-    // Standing at the door holding the rail; waves passengers in at stops.
-    const wave = danfo.doorOpen > 0.4 ? Math.sin(t*5.2)*0.3 : 0;
+    // Standing at the door holding the rail; when shouting a stop he
+    // leans out, waves passengers in hard and bobs with the call.
+    const shouting = (danfo.shoutT || 0) > 0;
+    const wave = shouting ? Math.sin(t*7.5)*0.45 : danfo.doorOpen > 0.4 ? Math.sin(t*5.2)*0.3 : Math.sin(t*1.8)*0.06;
     setBone(ch,'Bip01 L Thigh',0.06,0,0.05); setBone(ch,'Bip01 R Thigh',-0.05,0,-0.05);
-    setBone(ch,'Bip01 L Calf',0.06,0,0); setBone(ch,'Bip01 R Calf',0.1,0,0);
+    setBone(ch,'Bip01 L Calf',-0.06,0,0); setBone(ch,'Bip01 R Calf',-0.1,0,0);
     setBone(ch,'Bip01 L UpperArm',0.72,0,0.95); setBone(ch,'Bip01 L Forearm',0.35,0,0.1); // up to rail
-    setBone(ch,'Bip01 R UpperArm',0.15+wave*0.5,0,-0.95); setBone(ch,'Bip01 R Forearm',0.55+wave*0.4,0,-0.1);
-    setBone(ch,'Bip01 Spine',0.04,0.14,sway);
+    setBone(ch,'Bip01 R UpperArm',(shouting?0.85:0.15)+wave*0.5,0,-0.95);
+    setBone(ch,'Bip01 R Forearm',(shouting?0.25:0.55)+wave*0.4,0,-0.1);
+    setBone(ch,'Bip01 Spine',shouting?0.16:0.04,0.14,sway+(shouting?Math.sin(t*7.5)*0.05:0));
+    setBone(ch,'Bip01 Head',shouting?-0.12:0.05, shouting?0.35+Math.sin(t*3.4)*0.2:Math.sin(t*0.7)*0.15, 0);
   } else {
-    setBone(ch,'Bip01 L UpperArm',0.34,0,0.95); setBone(ch,'Bip01 R UpperArm',0.34,0,-0.95);
-    setBone(ch,'Bip01 L Forearm',0.7,0,-0.12); setBone(ch,'Bip01 R Forearm',0.7,0,0.12);
+    // Distinct passengers: phone scroller, bag-on-lap, arms folded,
+    // window watcher, chatty neighbour. Same bench, different people.
+    const kind = idx % 5;
+    if (kind === 0) { // phone in both hands, head down
+      setBone(ch,'Bip01 L UpperArm',0.55,0,0.55); setBone(ch,'Bip01 R UpperArm',0.55,0,-0.55);
+      setBone(ch,'Bip01 L Forearm',0.95,0,-0.25); setBone(ch,'Bip01 R Forearm',0.95,0,0.25);
+      setBone(ch,'Bip01 Head',0.42,Math.sin(t*0.4+ch.phase)*0.05,0);
+    } else if (kind === 1) { // bag on lap, hands over it
+      setBone(ch,'Bip01 L UpperArm',0.42,0,0.8); setBone(ch,'Bip01 R UpperArm',0.42,0,-0.8);
+      setBone(ch,'Bip01 L Forearm',0.75,0,-0.3); setBone(ch,'Bip01 R Forearm',0.75,0,0.3);
+      setBone(ch,'Bip01 Head',0.12,Math.sin(t*0.6+ch.phase)*0.18,0);
+    } else if (kind === 2) { // arms folded, dozing
+      setBone(ch,'Bip01 L UpperArm',0.3,0,0.45); setBone(ch,'Bip01 R UpperArm',0.3,0,-0.45);
+      setBone(ch,'Bip01 L Forearm',1.15,0,-0.7); setBone(ch,'Bip01 R Forearm',1.15,0,0.7);
+      setBone(ch,'Bip01 Head',0.3+Math.sin(t*0.9+ch.phase)*0.06,0.1,0.08);
+      setBone(ch,'Bip01 Spine',0.14+sway,0,sway);
+    } else if (kind === 3) { // window watcher, one arm on sill
+      setBone(ch,'Bip01 L UpperArm',0.25,0,1.05); setBone(ch,'Bip01 L Forearm',0.5,0,0.2);
+      setBone(ch,'Bip01 R UpperArm',0.34,0,-0.95); setBone(ch,'Bip01 R Forearm',0.7,0,0.12);
+      setBone(ch,'Bip01 Head',0.02,-0.55+Math.sin(t*0.35+ch.phase)*0.1,0);
+    } else { // chatty, gestures to neighbour
+      const g = Math.sin(t*2.6+ch.phase)*0.18;
+      setBone(ch,'Bip01 L UpperArm',0.34,0,0.95); setBone(ch,'Bip01 L Forearm',0.7,0,-0.12);
+      setBone(ch,'Bip01 R UpperArm',0.5+g,0,-0.7); setBone(ch,'Bip01 R Forearm',0.8+g,0,0.2);
+      setBone(ch,'Bip01 Head',0.05,0.4+Math.sin(t*1.3+ch.phase)*0.12,0);
+    }
   }
+}
+// Conductor call: bubble + shout animation + real voice (device TTS,
+// Nigerian English where available). Mute respected; never queues up.
+function conductorCall(text, secs = 3) {
+  if (!danfo.conductor) return;
+  setBubble(danfo.conductor, text, false, secs);
+  danfo.shoutT = secs; danfo.shoutText = text;
+  try {
+    if (G.muted || !('speechSynthesis' in window)) return;
+    const clean = text.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, '').trim();
+    if (!clean) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(clean);
+    const voices = speechSynthesis.getVoices();
+    u.voice = voices.find(v => /en[-_]NG/i.test(v.lang)) || voices.find(v => /en[-_]GB/i.test(v.lang)) || voices.find(v => /^en/i.test(v.lang)) || null;
+    u.lang = u.voice?.lang || 'en-NG'; u.rate = 1.08; u.pitch = 0.85; u.volume = 0.95;
+    speechSynthesis.speak(u);
+  } catch {}
 }
 function ensureDanfoPeople() {
   if (!danfo.group || danfo.people.length) return false;
   if (typeof makeCharacter !== 'function') return false;
-  const mk = (variant, role, x, y, z, ry=Math.PI/2) => {
+  const mk = (variant, role, x, y, z, ry=Math.PI/2, idx=0) => {
     const ch = makeCharacter(0, variant);
     if (!ch) return null;
     ch.obj.position.set(x,y,z); ch.obj.rotation.y = ry;
-    ch.obj.scale.setScalar(role==='conductor'?0.8:0.78);
-    ch.pos = new THREE.Vector3(); ch.role = role; ch.seat = {x,y,z};
+    // Slight height variety so the bench is not five clones.
+    ch.obj.scale.setScalar(role==='conductor'?0.8:0.74 + (idx%4)*0.025);
+    ch.pos = new THREE.Vector3(); ch.role = role; ch.seat = {x,y,z}; ch.danfoIdx = idx;
     danfo.body.add(ch.obj); danfo.people.push(ch); return ch;
   };
-  danfo.driver = mk(3,'driver',1.29,0.32,0.46);
+  danfo.driver = mk(3,'driver',1.29,0.32,0.46,Math.PI/2,9);
   if (!danfo.driver) { danfo.people=[]; return false; }
-  danfo.conductor = mk(2,'conductor',0.82,0.54,0.75,2.2); // door well beside bench 1, out of seated sightline
+  danfo.conductor = mk(2,'conductor',0.82,0.54,0.75,2.2,8); // door well beside bench 1, out of seated sightline
   const seats = [[1.29,-0.41],[0.35,-0.6],[-0.48,-0.62],[-1.24,-0.55],[-1.24,0.55]]; // front pass + benches; player bench-2 door seat clear
-  danfo.passengers = seats.map(([x,z],i)=>mk(i%4,'passenger',x,0.32,z)).filter(Boolean);
-  // No floating caps: driver/conductor read by seat, steering and calls.
+  danfo.passengers = seats.map(([x,z],i)=>mk(i%4,'passenger',x,0.32,z,Math.PI/2,i)).filter(Boolean);
+  // Distinct belongings on laps: bag, phone glow, market sack, book.
+  const lapProps = [0x7c2d12, 0x111827, 0x166534, 0xb91c1c, 0x1d4ed8];
+  danfo.passengers.forEach((ch,i)=>{
+    const prop = new THREE.Mesh(new THREE.BoxGeometry(0.3,0.22,0.14),
+      MAT(lapProps[i%lapProps.length],{roughness:0.85}));
+    prop.position.set(0.28,0.62,0); prop.rotation.y = Math.PI/2; prop.rotation.z = 0.12;
+    prop.castShadow = false; ch.obj.add(prop);
+  });
+  // Steering wheel the driver actually turns (GLB dash wheel is static
+  // merged geometry, so this is the readable moving wheel + column).
+  if (!danfo.steering) {
+    const tilt = new THREE.Group(); tilt.position.set(1.74,1.16,0.46); tilt.rotation.z = -0.2;
+    const wheel = new THREE.Group(); wheel.name = 'danfo-steering-wheel';
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.21,0.024,10,28), MAT(0x1f2937,{roughness:0.45}));
+    rim.rotation.y = Math.PI/2; wheel.add(rim);
+    for (const a of [0, Math.PI*2/3, Math.PI*4/3]) {
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.03,0.4,0.035), MAT(0x374151,{roughness:0.5}));
+      spoke.rotation.x = a; wheel.add(spoke);
+    }
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.055,0.07,14), MAT(0xfacc15,{roughness:0.4}));
+    hub.rotation.z = Math.PI/2; wheel.add(hub);
+    tilt.add(wheel); danfo.body.add(tilt); danfo.steering = wheel;
+    const column = new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.035,0.42,10), MAT(0x374151,{roughness:0.5}));
+    column.position.set(1.92,1.05,0.46); column.rotation.z = 1.1; danfo.body.add(column);
+  }
   return true;
 }
 // ---- long connected road network (Shem: "The road is too short") -------
@@ -6487,7 +6570,7 @@ function rideBus(toHome, fromStopId=null) {
   SFX.engineRev({x:route.spawn.x,z:route.spawn.z},true);
   const callStops=route.stopNames.slice(1).join('! ')+'!';
   toast(`🚌 Danfo dey come ${route.pickup.name} — conductor dey call “${callStops} Enter with your change!”`);
-  if (danfo.conductor) setBubble(danfo.conductor,callStops+' 🚌',false,3.6);
+  if (danfo.conductor) conductorCall(callStops+' 🚌',3.6);
   save(); updateHUD();
   return true;
 }
@@ -6501,7 +6584,7 @@ function danfoRequestAlight() {
   if (danfo.phase==='stopWait') { startDanfoAlight(); return true; }
   danfo.alightNext = !danfo.alightNext;
   toast(danfo.alightNext ? `🚌 Conductor: “${danfo.nextStopName||'Next stop'} dey come — prepare!”` : '🚌 You go stay inside till final stop');
-  if (danfo.conductor) setBubble(danfo.conductor,danfo.alightNext?'Prepare o! Next stop! 🚌':'Okay, siddon relax 🚌',false,2.6);
+  if (danfo.conductor) conductorCall(danfo.alightNext?'Prepare o! Next stop! 🚌':'Okay, siddon relax 🚌',2.6);
   return true;
 }
 function startDanfoBoarding() {
@@ -6563,7 +6646,7 @@ function danfoState() {
     speed:+danfo.speed.toFixed(2), doorOpen:+danfo.doorOpen.toFixed(2),
     heading:+danfo.heading.toFixed(3), seatedEyeY:1.72, windowSillY:1.46, windowTopY:1.91, model:danfo.modelAttached?'danfo-classic':null,
     nextStop:danfo.nextStopName||null, status:danfo.status,
-    people:danfo.people.length, driver:!!danfo.driver, conductor:!!danfo.conductor,
+    people:danfo.people.length, driver:!!danfo.driver, conductor:!!danfo.conductor, shoutT:+(danfo.shoutT||0).toFixed(2), shoutText:danfo.shoutText||null, steer:+(danfo.steer||0).toFixed(3), steeringWheel:!!danfo.steering, passengerModels:danfo.passengers.map(c=>c.modelName),
     passengers:danfo.passengers.length, visible:!!danfo.group?.visible,
     seat:danfo.seatLocal||null };
 }
@@ -6604,6 +6687,8 @@ function updateDanfo(dt) {
     const wp = new THREE.Vector3(); ch.obj.getWorldPosition(wp); ch.pos.copy(wp);
   }
   if (danfo.conductor && danfo.conductor.bubbleT>0) danfo.conductor.bubbleT-=dt;
+  if (danfo.shoutT>0) danfo.shoutT-=dt;
+  if (danfo.steering) danfo.steering.rotation.x = -clamp(danfo.steer||0,-0.42,0.42)*2.4;
   // Engine / exhaust while active.
   danfo.engineT -= dt;
   if (danfo.engineT<=0) {
@@ -6648,7 +6733,7 @@ function updateDanfo(dt) {
       danfo.goSlowT=(danfo.goSlowT||0)-dt;
       if(danfo.goSlowT<=0){danfo.goSlowT=9;
         toast(routeS<70?'🚌 Go-slow for Market Junction — conductor: “Driver, follow keke small small!”':'🚌 Go-slow for Motor Park — conductor: “No rush, we go reach!”');
-        if(danfo.conductor)setBubble(danfo.conductor,'Go-slow o! Small small 🚌',false,2.8);
+        if(danfo.conductor)conductorCall('Go-slow o! Small small 🚌',2.8);
         SFX.horn('bus',danfo.group.position);}
     }
     if ((danfoCorridor.speedBumps||[]).some(s=>Math.abs(s-routeS)<2.2))cruise=Math.min(cruise,3.4);
@@ -6693,7 +6778,7 @@ function updateDanfo(dt) {
       danfo.nextStopName=danfo.path.slice(1).find(p=>p.stop&&p.stop!=='depart')?.name||danfo.destination.name;
       SFX.brakeHiss(danfo.group.position); SFX.doorSlide(danfo.group.position);
       SFX.horn('bus',danfo.group.position);
-      if(danfo.conductor)setBubble(danfo.conductor,(danfo.stopNames||[]).slice(1).join('! ')+'! Enter! 🚌',false,3.2);
+      if(danfo.conductor)conductorCall((danfo.stopNames||[]).slice(1).join('! ')+'! Enter! 🚌',3.2);
       toast(`🚌 Danfo don stop ${danfo.pickup.name} — conductor dey door, fare ${fmt(danfo.fare||DANFO_FARE)}`);
     }
   } else if (danfo.phase==='boardingWait') {
@@ -6704,7 +6789,7 @@ function updateDanfo(dt) {
       if (!danfo.waitToastAt || performance.now()-danfo.waitToastAt>6000) {
         danfo.waitToastAt=performance.now();
         toast(`🚌 Conductor: “Na here o! Come door make we move!” (${distStop.toFixed(0)}m)`);
-        if(danfo.conductor)setBubble(danfo.conductor,'Come door o! 🚌',false,2.6);
+        if(danfo.conductor)conductorCall('Come door o! 🚌',2.6);
       }
     } else if (distStop>4.5) {
       toast('🚌 Danfo don go — you no reach door. Call another one for stop.','bad');
@@ -6732,7 +6817,7 @@ function updateDanfo(dt) {
     if(danfo.callT<=0&&nextStop){
       danfo.callT=11;
       const d=Math.hypot(nextStop.x-danfo.group.position.x,nextStop.z-danfo.group.position.z);
-      if(d<34&&danfo.conductor)setBubble(danfo.conductor,`${nextStop.name}! ${nextStop.name}! Who dey down? 🚌`,false,3);
+      if(d<34&&danfo.conductor)conductorCall(`${nextStop.name}! ${nextStop.name}! Who dey down? 🚌`,3);
     }
     const hit=followPath(dt);
     if (hit==='point') danfo.seg++;
@@ -6742,7 +6827,7 @@ function updateDanfo(dt) {
       danfo.nextStopName=target.name;
       danfo.stopsVisited=[...(danfo.stopsVisited||[]),target.name];
       SFX.brakeHiss(danfo.group.position); SFX.doorSlide(danfo.group.position);
-      if(danfo.conductor)setBubble(danfo.conductor,hit==='dest'?'Last stop! Everybody down! 🚌':`${target.name}! Who dey down? Enter, enter! 🚌`,false,3);
+      if(danfo.conductor)conductorCall(hit==='dest'?'Last stop! Everybody down! 🚌':`${target.name}! Who dey down? Enter, enter! 🚌`,3);
       toast(hit==='dest'?`🚌 ${target.name} — last stop, alight here`
         :`🚌 ${target.name} stop (${target.landmark||'roadside'}) — passengers dey down/enter · ${actLabel()} alight if na your stop`);
       startDanfoExchange();
@@ -6757,7 +6842,7 @@ function updateDanfo(dt) {
         danfo.phase='departing'; danfo.waitT=0.7; danfo.seg++;
       } else {
         danfo.phase='driving'; danfo.seg++; danfo.alightNext=false;
-        if(danfo.conductor)setBubble(danfo.conductor,'Driver, move! 🚌',false,2);
+        if(danfo.conductor)conductorCall('Driver, move! 🚌',2);
         SFX.horn('bus',danfo.group.position);
       }
     }
@@ -11207,18 +11292,18 @@ function makeHand(side) { // side: -1 left, +1 right. Local -z = fingers directi
     const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, len, 12), mat);
     m.rotation.x = Math.PI / 2; m.position.z = z; g.add(m); return m;
   };
-  const sleeveMesh=seg(0.052, 0.082, 0.72, sleeve, 0.42); sleeveMesh.name='player-sleeve'; // long sleeve exits frame, no cut end
-  seg(0.052, 0.058, 0.05, cuff, 0.045);    // yellow cuff
-  seg(0.038, 0.052, 0.34, skin, -0.02);    // forearm into sleeve
-  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 12), skin);
+  const sleeveMesh=seg(0.046, 0.07, 0.72, sleeve, 0.42); sleeveMesh.name='player-sleeve'; // long sleeve exits frame, no cut end
+  seg(0.046, 0.05, 0.05, cuff, 0.045);    // yellow cuff
+  seg(0.032, 0.044, 0.34, skin, -0.02);    // forearm into sleeve
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.048, 18, 14), skin);
   palm.scale.set(0.85, 0.45, 1.25); palm.position.set(0, 0.005, -0.22); g.add(palm);
   for (let i = 0; i < 4; i++) { // fingers, slightly curled down at tips
-    const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.0105, 0.05, 3, 8), skin);
+    const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.0082, 0.055, 4, 10), skin);
     f.position.set(-0.03 + i * 0.02, -0.004, -0.315);
     f.rotation.x = Math.PI / 2 - 0.28;
     g.add(f);
   }
-  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.042, 3, 8), skin);
+  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.0095, 0.046, 4, 10), skin);
   thumb.position.set(side * -0.048, 0.0, -0.24);
   thumb.rotation.set(1.1, 0, side * 0.65);
   g.add(thumb);
@@ -11402,19 +11487,31 @@ const _fpV = new THREE.Vector3();
 function updateFpBody(dt, moving){
   if(!fpBody.built){ buildFpBody(); if(!fpBody.built) return; }
   attachFpShoes();
-  const seatedBus = typeof danfo!=='undefined' && (danfo.riding||danfo.boarding||danfo.alighting);
+  const inBus = typeof danfo!=='undefined' && (danfo.riding||danfo.boarding||danfo.alighting);
+  const seatedBus = typeof danfo!=='undefined' && danfo.riding && !danfo.alighting;
   const lying = homePosture.kind==='lying';
-  fpBody.group.visible = G.mode==='playing' && !seatedBus && !lying;
+  // Legs show in the Danfo too (Shem): seated thighs/shins/shoes on the
+  // bench, walking legs while boarding/alighting. Never pelvis/torso.
+  fpBody.group.visible = G.mode==='playing' && !lying;
   if(!fpBody.group.visible) return;
-  const sitting = homePosture.kind==='sitting';
-  const fx = Math.sin(player.yaw), fz = -Math.cos(player.yaw);
-  fpBody.group.position.set(player.pos.x - fx*0.30, sitting ? -0.42 : 0, player.pos.z - fz*0.30);
-  fpBody.group.rotation.y = -player.yaw;
+  const sitting = homePosture.kind==='sitting' || seatedBus;
+  if (seatedBus) {
+    // Fixed to the bus heading/seat, NOT look yaw: look left/right/down
+    // and your legs stay on the bench where a passenger's legs are.
+    const bf = { x: Math.cos(danfo.heading), z: Math.sin(danfo.heading) };
+    fpBody.group.position.set(player.pos.x - bf.x*0.02, 0.16, player.pos.z - bf.z*0.02);
+    fpBody.group.rotation.y = -(danfo.heading + Math.PI/2);
+  } else {
+    const fx = Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+    fpBody.group.position.set(player.pos.x - fx*0.30, sitting ? -0.42 : 0, player.pos.z - fz*0.30);
+    fpBody.group.rotation.y = -player.yaw;
+  }
+  const busWalking = inBus && !seatedBus;
   fpBody.clip.constant = fpBody.group.position.y + 0.76; // below hips: trouser legs only, no pelvis/butt shell
   const speed = moving ? clamp(player.speed,0,6) : 0;
   const ch = fpBody.ch;
-  poseHuman(ch, dt, moving && !sitting, Math.max(speed,0.01));
-  if(!moving && !sitting){
+  poseHuman(ch, dt, (moving || busWalking) && !sitting, Math.max(speed, busWalking ? 1.1 : 0.01));
+  if(!moving && !sitting && !busWalking){
     // Idle stance: thighs forward, shins vertical, both feet ahead of
     // the pelvis so trousers + real shoes read looking down.
     setBone(ch,'Bip01 L Thigh',0.42,0,0.03); setBone(ch,'Bip01 R Thigh',0.42,0,-0.03);
@@ -11440,7 +11537,7 @@ function updateFpBody(dt, moving){
       const foot = pair.userData.feet[i];
       if(!bone || !foot) return;
       bone.getWorldPosition(_fpV).applyMatrix4(inv);
-      foot.position.set(_fpV.x + (sd==='L'?-0.03:0.03), Math.max(0,_fpV.y-0.14), _fpV.z-0.14);
+      foot.position.set(_fpV.x + (sd==='L'?-0.03:0.03), Math.max(seatedBus?0.34:0,_fpV.y-0.14), _fpV.z-0.14);
       const lift = moving ? Math.max(0, Math.sin(ch.gait + (i?Math.PI:0))) * 0.05 * w : 0;
       foot.position.y += lift;
       foot.rotation.x = moving ? Math.sin(ch.gait + (i?Math.PI:0)) * 0.28 * w : 0;
@@ -11453,36 +11550,42 @@ function updateFpBody(dt, moving){
 // the procedural cartoon hand once loaded; procedural stays as fallback.
 let handReachR = null, handReachL = null, handGripR = null, handGripL = null;
 function attachRealHands() {
-  const mk = (name, mirror) => {
+  const mk = (name, mirror, squeeze=1) => {
     const src = modelCache[name]; if (!src) return null;
     const m = src.scene.clone(true);
-    m.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; } });
+    m.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const mt of mats) { if (!mt) continue; mt.roughness = 0.58;
+        if (mt.normalScale) mt.normalScale.setScalar(0.65);
+        for (const k of ['map','normalMap','roughnessMap','metalnessMap'])
+          if (mt[k]) mt[k].anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      } } });
     const wrap = new THREE.Group();
-    m.scale.set(mirror ? -0.155 : 0.155, 0.155, 0.155);
+    m.scale.set((mirror ? -0.12 : 0.12) * squeeze, 0.12, 0.12); // human hand ~16cm; grip squeezed (source fist too wide)
     m.rotation.x = -1.85; // fingers forward (-z) and slightly down
     m.position.set(0, 0.02, 0.06);
     wrap.add(m);
     // Forearm + long staff sleeve running off-screen toward the camera:
     // the model end must never be visible (Shem circled the stump).
-    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.037, 0.05, 0.34, 14), MAT(0x8d5524, { roughness: 0.65 }));
-    forearm.rotation.x = Math.PI / 2 - 0.06; forearm.position.set(0, -0.01, 0.16); wrap.add(forearm);
-    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.098, 0.78, 14), MAT(0x0b6e3c, { roughness: 0.9 }));
-    sleeve.name='player-sleeve'; sleeve.rotation.x = Math.PI / 2 - 0.06; sleeve.position.set(0, -0.015, 0.46); wrap.add(sleeve);
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.056, 0.055, 14), MAT(0xfacc15, { roughness: 0.9 }));
-    cuff.rotation.x = Math.PI / 2 - 0.06; cuff.position.set(0, -0.012, 0.24); wrap.add(cuff);
+    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.042, 0.34, 16), MAT(0x8d5524, { roughness: 0.65 }));
+    forearm.rotation.x = Math.PI / 2 - 0.06; forearm.position.set(0, -0.01, 0.10); wrap.add(forearm);
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.068, 0.95, 16), MAT(0x0b6e3c, { roughness: 0.9 }));
+    sleeve.name='player-sleeve'; sleeve.rotation.x = Math.PI / 2 - 0.06; sleeve.position.set(0, -0.015, 0.55); wrap.add(sleeve);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.049, 0.055, 16), MAT(0xfacc15, { roughness: 0.9 }));
+    cuff.rotation.x = Math.PI / 2 - 0.06; cuff.position.set(0, -0.012, 0.17); wrap.add(cuff);
     return wrap;
   };
   handReachR = mk('hand-reach', false);
   handReachL = mk('hand-reach', true); // mirrored left hand, idle too
-  handGripR = mk('hand-grip', false) || mk('hand-reach', false);
-  handGripL = mk('hand-grip', true) || mk('hand-reach', true);
+  handGripR = mk('hand-grip', false, 0.85) || mk('hand-reach', false);
+  handGripL = mk('hand-grip', true, 0.85) || mk('hand-reach', true);
   if (!handReachR || !handReachL || !handGripR || !handGripL) return;
   handR.clear(); handL.clear();
   handGripR.visible = false; handGripL.visible = false;
   handR.add(handReachR, handGripR);
   handL.add(handReachL, handGripL);
   handL.visible = true;
-  handR.scale.setScalar(0.7); handL.scale.setScalar(0.7); // pass 2: smaller, lower
+  handR.scale.setScalar(0.7); handL.scale.setScalar(0.7); // group scale keeps sleeve exiting frame
   applyHomeOutfit();
   window.__handReady = true;
 }
@@ -11547,8 +11650,9 @@ function updateHands(dt, moving) {
   carrySway.tiltX += (targetTiltX - carrySway.tiltX) * k2;
   carrySway.x += ((holding ? clamp(-strafeVel * 0.016, -0.05, 0.05) + sway : 0) - carrySway.x) * k;
   const portraitHands = innerWidth < innerHeight;
-  const handX = portraitHands ? 0.145 : 0.225; // both hands visible in portrait too
-  const handScale = portraitHands ? 0.62 : 0.7;
+  const handX = portraitHands ? 0.155 : 0.235; // both hands visible in portrait too
+  const seatedScale = (typeof danfo !== 'undefined' && danfo.riding) ? 0.92 : 1;
+  const handScale = (portraitHands ? 0.62 : 0.7) * seatedScale;
   handR.scale.setScalar(handScale); handL.scale.setScalar(handScale);
   if (holding) {
     handL.visible = true; carryBox.visible = true;
@@ -11556,8 +11660,8 @@ function updateHands(dt, moving) {
     if (G.carryingCrate) carryBox.userData.band.material = MAT(0x8f6130);
     carryBox.rotation.set(carrySway.tiltX, carrySway.yaw, carrySway.tiltZ);
     carryBox.position.set(carrySway.x, (G.carryingCrate?-0.52:-0.42) + bob * 0.7, G.carryingCrate?-0.78:-0.62);
-    handR.position.set(handX*0.78 + carrySway.x, -0.31 + bob, -0.52);
-    handL.position.set(-handX*0.78 + carrySway.x, -0.31 - bob, -0.52);
+    handR.position.set(handX*0.72 + carrySway.x, -0.31 + bob, -0.56);
+    handL.position.set(-handX*0.72 + carrySway.x, -0.31 - bob, -0.56);
     handR.rotation.set(0.1 + carrySway.tiltX * 0.4, -0.35 + carrySway.yaw * 0.6, 0.15 + carrySway.tiltZ * 0.7);
     handL.rotation.set(0.1 + carrySway.tiltX * 0.4, 0.35 + carrySway.yaw * 0.6, -0.15 + carrySway.tiltZ * 0.7);
   } else {
@@ -11567,13 +11671,13 @@ function updateHands(dt, moving) {
     const seatedBus = typeof danfo !== 'undefined' && (danfo.riding || danfo.boarding || danfo.alighting);
     const lookDown = clamp((-player.pitch - 0.45) / 0.7, 0, 1);
     const postureDrop = homePosture.kind === 'lying' ? -0.24 : homePosture.kind === 'sitting' ? -0.11
-      : seatedBus ? -0.13 : (!moving ? -0.03 : 0) - lookDown * 0.24;
+      : seatedBus ? -0.075 : (!moving ? -0.015 : 0) - lookDown * 0.2; // hands rest on lap in Danfo, still visible
     const postureReach = homePosture.kind ? 0.05 : 0;
     const roll = Math.sin(player.bobT * 0.5) * (moving ? 0.05 : 0.012);
-    handR.position.set(handX + sway, (portraitHands ? -0.365 : -0.345) + postureDrop + bob + reach * 0.07, -0.55 - postureReach - reach * 0.2);
-    handR.rotation.set(0.52 - reach * 0.5, -0.32, 0.34 + roll);
-    handL.position.set(-handX - sway, (portraitHands ? -0.375 : -0.355) + postureDrop - bob, -0.55 - postureReach);
-    handL.rotation.set(0.47, 0.32, -0.34 + roll); // slight asymmetry, not mirrored robots
+    handR.position.set(handX + sway, (portraitHands ? -0.295 : -0.28) + postureDrop + bob + reach * 0.07, -0.68 - postureReach - reach * 0.2);
+    handR.rotation.set(0.22 - reach * 0.35, -0.28, 0.18 + roll);
+    handL.position.set(-handX - sway, (portraitHands ? -0.305 : -0.29) + postureDrop - bob, -0.68 - postureReach);
+    handL.rotation.set(0.18, 0.28, -0.18 + roll); // slight asymmetry, not mirrored robots
   }
   const hp = window.__handPose; // QA pose override (screenshot calibration)
   if (hp) for (const [h, side] of [[handR, 1], [handL, -1]]) {
@@ -12310,6 +12414,7 @@ document.addEventListener('visibilitychange', () => {
 });
 function setMuted(m, announce = false) {
   G.muted = !!m;
+  if (G.muted) { try { speechSynthesis.cancel(); } catch {} }
   try { localStorage.setItem('naija-mart-muted', G.muted ? '1' : '0'); } catch {}
   if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(G.muted ? 0 : 0.95, audioCtx.currentTime, 0.03);
   if (!G.muted) unlockAudio();
@@ -20438,7 +20543,7 @@ function adaptQuality(dt) {
     applyQuality(quality.level + (quality.fpsEma < 20 ? 2 : 1));
     quality.upT = 0;
     if (!quality.told && quality.level >= 3) { quality.told = true; toast('Performance mode on — smooth play for your phone 📱'); }
-  } else if (quality.fpsEma > 57 && quality.level > (LOW_END ? 3 : TOUCH_EARLY ? 2 : 0)) {
+  } else if (quality.fpsEma > 57 && quality.level > (LOW_END ? 3 : TOUCH_EARLY ? 1 : 0)) {
     quality.upT += 1.2;
     if (quality.upT >= 10) { applyQuality(quality.level - 1); quality.upT = 0; }
   } else quality.upT = 0;
