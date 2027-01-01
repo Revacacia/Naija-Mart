@@ -1422,3 +1422,7 @@ body.touch #minimap-toggle{left:38px;bottom:30px}
   #phone-dock .app-icon{width:40px;height:40px;font-size:20px}
 }
 #title-rotate-note{color:#14532d}
+/* P0: riding Danfo hides walk controls; OPEN de-emphasised until stocked */
+body[data-hud-context="danfo"] #joystick,body[data-hud-context="danfo"] #btn-sprint{display:none!important}
+#btn-open.not-ready{opacity:.55;filter:saturate(.4)}
+#health-wrap::before{content:"⚡";font-size:11px}

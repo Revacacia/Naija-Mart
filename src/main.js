@@ -1437,7 +1437,7 @@ const interiorLights = [];
 // night so roads/pavements actually light up without 100 lights.
 const streetLampHeads=[]; // {x,z,mat}
 const streetLightPool=[];
-for(let i=0;i<(LOW_END?2:4);i++){const pl=new THREE.PointLight(0xffd9a0,0,17,1.8);
+for(let i=0;i<(LOW_END?3:4);i++){const pl=new THREE.PointLight(0xffd9a0,0,20,1.7);
   pl.position.set(0,-5,0);pl.name='streetlight-pool';scene.add(pl);streetLightPool.push(pl);}
 let _streetLightKey='';
 function updateStreetLights(night){
@@ -1451,7 +1451,7 @@ function updateStreetLights(night){
       .slice(0,streetLightPool.length);
     streetLightPool.forEach((pl,i)=>{const h=near[i];
       if(h)pl.position.set(h.x,3.55,h.z); else pl.position.set(0,-5,0);});}
-  for(const pl of streetLightPool)pl.intensity=15*night;
+  for(const pl of streetLightPool)pl.intensity=22*night;
 }
 window.__streetLights=()=>({lamps:streetLampHeads.length,heads:streetLampHeads.map(h=>({x:+h.x.toFixed(2),z:+h.z.toFixed(2)})),
   pool:streetLightPool.map(pl=>({x:+pl.position.x.toFixed(1),z:+pl.position.z.toFixed(1),i:+pl.intensity.toFixed(1)}))});
@@ -1732,6 +1732,33 @@ function busArrow(target) {
   return ['⬆️','⬈️','➡️','⬊️','⬇️','⬋️','⬅️','⬉️'][((Math.round(rel / (Math.PI / 4)) % 8) + 8) % 8];
 }
 const colliders = []; // {x1,z1,x2,z2}
+// Spatial hash (open-world phase 1): collide() only tests colliders in
+// nearby 8m cells instead of scanning every collider in Lagos per move.
+const _colliderGrid = new Map(); let _colliderGridCount = 0;
+const _gridKey = (cx,cz)=>cx+','+cz;
+function _registerColliders(){
+  for(;_colliderGridCount<colliders.length;_colliderGridCount++){
+    const c=colliders[_colliderGridCount];
+    const x1=Math.floor(Math.min(c.x1,c.x2)/8),x2=Math.floor(Math.max(c.x1,c.x2)/8);
+    const z1=Math.floor(Math.min(c.z1,c.z2)/8),z2=Math.floor(Math.max(c.z1,c.z2)/8);
+    for(let cx=x1;cx<=x2;cx++)for(let cz=z1;cz<=z2;cz++){
+      const k=_gridKey(cx,cz); if(!_colliderGrid.has(k))_colliderGrid.set(k,[]);
+      _colliderGrid.get(k).push(c);
+    }
+  }
+}
+function collidersNearPoint(pos,r=0.4){
+  _registerColliders();
+  const out=new Set();
+  const x1=Math.floor((pos.x-r)/8),x2=Math.floor((pos.x+r)/8);
+  const z1=Math.floor((pos.z-r)/8),z2=Math.floor((pos.z+r)/8);
+  for(let cx=x1;cx<=x2;cx++)for(let cz=z1;cz<=z2;cz++)
+    for(const c of _colliderGrid.get(_gridKey(cx,cz))||[])out.add(c);
+  return out;
+}
+window.__colliderGrid=()=>{ _registerColliders();
+  return {colliders:colliders.length,cells:_colliderGrid.size,
+    nearPlayer:collidersNearPoint(player.pos,0.4).size}; };
 function addCollider(x1, z1, x2, z2) { const c={x1,z1,x2,z2}; colliders.push(c); return c; }
 let shutterMesh=null, shutterCollider=null, assetGroups={}, extraLightGroups=[], radioLed=null, cctvLeds=[], neonMesh=null;
 function collide(pos, r) {
@@ -1753,7 +1780,7 @@ function collide(pos, r) {
       pos.z = f.z - px * sn + pz * c;
     }
   }
-  for (const c of colliders) {
+  for (const c of collidersNearPoint(pos,r)) {
     if(c.disabled) continue;
     const nx = clamp(pos.x, c.x1, c.x2), nz = clamp(pos.z, c.z1, c.z2);
     const dx = pos.x - nx, dz = pos.z - nz, d2 = dx * dx + dz * dz;
@@ -3216,7 +3243,7 @@ const HOUSE_OFFSET={x:-92,z:-70}; // old house-local layout -> far neighbourhood
 const insideHouseAt=(pos)=>pos.x>HOME.x-5.75&&pos.x<HOME.x+5.75&&pos.z>HOME.z-5.25&&pos.z<HOME.z+5.25;
 const insideShopAt=(pos)=>pos.x>-11.05&&pos.x<11.05&&pos.z>(G.assets?.expanded?-17.15:-8.05)&&pos.z<8.35;
 const inCompoundAt=(pos)=>pos.x>HOME.x-7.2&&pos.x<HOME.x+7.9&&pos.z>HOME.z-6.2&&pos.z<HOME.z+6.6&&!insideHouseAt(pos);
-function playerArea(pos=player.pos){return insideHouseAt(pos)?'house':insideShopAt(pos)?'shop':inCompoundAt(pos)?'compound':(pos.x<-104&&pos.z<-58?'homeStreet':pos.x>-38&&pos.z>-20&&pos.z<34?'shopStreet':danfoCorridorDistance(pos)<10?'corridor':'street');}
+function playerArea(pos=player.pos){return insideHouseAt(pos)?'house':insideShopAt(pos)?'shop':inCompoundAt(pos)?'compound':(pos.x>=58&&pos.z>=4&&pos.z<=78?'maryland':pos.x<-104&&pos.z<-58?'homeStreet':pos.x>-38&&pos.z>-20&&pos.z<34?'shopStreet':danfoCorridorDistance(pos)<10?'corridor':'street');}
 let _prevPlayerArea=null;
 function syncPlayerArea(){const area=playerArea();G.atHome=area==='house';
   // Landlord lock: escaping through side door is always allowed, but the
@@ -5208,7 +5235,8 @@ function ensureDanfoPeople() {
   };
   danfo.driver = mk(3,'driver',1.29,0.32,0.46,Math.PI/2,9);
   if (!danfo.driver) { danfo.people=[]; return false; }
-  danfo.conductor = mk(2,'conductor',0.82,0.54,0.75,2.2,8); // door well beside bench 1, out of seated sightline
+  danfo.conductor = mk(2,'conductor',1.06,0.5,0.9,2.2,8); // door edge, clear of seated sightline (P0)
+  if(danfo.conductor)danfo.conductor.obj.scale.setScalar(0.72);
   const seats = [[1.29,-0.41],[0.35,-0.6],[-0.48,-0.62],[-1.24,-0.55],[-1.24,0.55]]; // front pass + benches; player bench-2 door seat clear
   danfo.passengers = seats.map(([x,z],i)=>mk(i%4,'passenger',x,0.32,z,Math.PI/2,i)).filter(Boolean);
   // Distinct belongings on laps: bag, phone glow, market sack, book.
@@ -5222,12 +5250,12 @@ function ensureDanfoPeople() {
   // Steering wheel the driver actually turns (GLB dash wheel is static
   // merged geometry, so this is the readable moving wheel + column).
   if (!danfo.steering) {
-    const tilt = new THREE.Group(); tilt.position.set(1.74,1.16,0.46); tilt.rotation.z = -0.2;
+    const tilt = new THREE.Group(); tilt.position.set(1.66,1.27,0.46); tilt.rotation.z = -0.2;
     const wheel = new THREE.Group(); wheel.name = 'danfo-steering-wheel';
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.21,0.024,10,28), MAT(0x1f2937,{roughness:0.45}));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.27,0.034,10,28), MAT(0x1f2937,{roughness:0.45}));
     rim.rotation.y = Math.PI/2; wheel.add(rim);
     for (const a of [0, Math.PI*2/3, Math.PI*4/3]) {
-      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.03,0.4,0.035), MAT(0x374151,{roughness:0.5}));
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.035,0.46,0.04), MAT(0xfacc15,{roughness:0.5}));
       spoke.rotation.x = a; wheel.add(spoke);
     }
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.055,0.07,14), MAT(0xfacc15,{roughness:0.4}));
@@ -5249,7 +5277,24 @@ const DANFO_CENTERLINE = [
   [-128,-70.55],[-116.2,-70.55],[-98,-70.55],[-98,-49],[-82,-49],
   [-82,-29],[-64,-29],[-64,-7],[-46,-7],[-46,11],[-28,11],[-28,17.2],
   [-14,17.2],[-1.5,17.2],[14,17.2],
+  // Maryland corridor (open world phase 1): Allen Ave east exit ->
+  // Unity Road -> Maryland Junction -> Maryland Mall. Ikeja coords above
+  // are untouched so saves/house/mart/rivals keep working.
+  [38,17.2],[66,17.2],[94,17.2],[122,17.2],[122,42],[152,42],
 ];
+// District registry: streaming, minimap pins, street names and future
+// Oshodi/Onipanu/Ikorodu all hang off this table, not hardcoded Ikeja.
+const DISTRICTS=[
+  {id:'ikeja',name:'Ikeja',bounds:[-160,62,-112,80],pin:[0,0],pinLabel:'🛒 MART'},
+  {id:'maryland',name:'Maryland',bounds:[58,164,4,78],pin:[138,30],pinLabel:'🛍 MARYLAND MALL'},
+];
+function districtAt(pos=player.pos){
+  // Maryland wins in the overlap corridor east of Unity Road.
+  if(pos.x>=58&&pos.z>=4&&pos.z<=78)return DISTRICTS[1];
+  for(const d of DISTRICTS){const [x1,x2,z1,z2]=d.bounds;
+    if(pos.x>=x1&&pos.x<=x2&&pos.z>=z1&&pos.z<=z2)return d;}
+  return DISTRICTS[0];
+}
 const EXPLORATION_STUBS = [
   [[-98,-58],[-113,-58]],       // Church Close
   [[-82,-49],[-67,-49]],        // Market side street
@@ -5290,11 +5335,17 @@ const NEIGHBOURHOOD_STREETS = [
   [[-67,-49],[-67,-29]],[[-79,-29],[-79,-7]],[[-31,-7],[-31,11]],
   [[-61,11],[-61,-7]],[[-90,-40],[-82,-40]],[[-82,-40],[-82,-29]],
   [[54,54],[54,66]],[[14,54],[14,66]],[[14,66],[54,66]],
+  // Maryland grid: Ikorodu Road corridor blocks, mall streets
+  [[66,17.2],[66,42]],[[66,42],[122,42]],[[94,17.2],[94,66]],
+  [[66,42],[66,66]],[[66,66],[152,66]],[[152,42],[152,66]],
+  [[122,66],[152,66]],
 ];
 const NEIGHBOURHOOD_JUNCTIONS = [
   [14,17.2],[38,17.2],[54,17.2],[-28,38],[14,38],[38,38],[54,38],
   [14,54],[38,54],[54,54],[-143,-70.55],[-128,-70.55],[-98,-70.55],
   [-143,-94],[-128,-94],[-98,-94],[-113,-58],[-113,-40],
+  [66,17.2],[94,17.2],[122,17.2],[66,42],[94,42],[122,42],[152,42],
+  [66,66],[94,66],[152,66],
 ];
 const DANFO_STOPS = [
   {id:'house',name:'House Gate',center:{x:-116.2,z:-70.55},seg:1,
@@ -5316,6 +5367,17 @@ const DANFO_STOPS = [
   {id:'shop',name:'Naija Mart',center:{x:-5,z:17.2},seg:12,
    shopPavement:{x:-1.5,z:20.95},homePavement:{x:-8.7,z:11.15},
    shopPoint:{x:-1.5,z:18.7},homePoint:{x:-8.7,z:15.7},landmark:'supermarket'},
+  // Maryland route (eastbound pavement = shopPavement side, westbound =
+  // homePavement side; dir>0 in danfoRoute means increasing stop index)
+  {id:'unity',name:'Unity Road',center:{x:54,z:17.2},seg:15,district:'ikeja',
+   shopPavement:{x:54,z:20.95},homePavement:{x:54,z:13.45},
+   shopPoint:{x:54,z:18.55},homePoint:{x:54,z:15.85},landmark:'Unity Road junction'},
+  {id:'maryland',name:'Maryland Junction',center:{x:110,z:17.2},seg:17,district:'maryland',
+   shopPavement:{x:110,z:20.95},homePavement:{x:110,z:13.45},
+   shopPoint:{x:110,z:18.55},homePoint:{x:110,z:15.85},landmark:'Maryland bridge'},
+  {id:'mall',name:'Maryland Mall',center:{x:138,z:42},seg:19,district:'maryland',
+   shopPavement:{x:138,z:45.75},homePavement:{x:138,z:38.25},
+   shopPoint:{x:138,z:43.35},homePoint:{x:138,z:40.65},landmark:'Maryland Mall'},
 ];
 const _routeSegs = [];
 let _routeLength = 0;
@@ -5362,6 +5424,7 @@ function explorationDistance(pos) {
 const EXPLORATION_RECTS = [
   [-32,58,-24,68],   // mart + south/east neighbourhood blocks (stroll free, buildings solid)
   [-148,-86,-108,-34], // home neighbourhood blocks + north/south streets
+  [58,160,6,74],     // Maryland district blocks (mall, offices, shops solid)
 ];
 function clampExplorationBounds(pos, r=0.36) {
   // Inside any street/plot shape: free. Outside: slide along the nearest
@@ -5382,14 +5445,37 @@ function clampExplorationBounds(pos, r=0.36) {
   if (best) { pos.x=best.x; pos.z=best.z; }
 }
 function danfoFareFor(fromIdx,toIdx) {
-  const intervals=Math.abs(toIdx-fromIdx);
-  let fare=Math.min(DANFO_FARE,200+Math.max(0,intervals-1)*50);
+  // Distance fare (route graph): ₦200 flag-fall, +₦50 per ~28m, rounded
+  // to ₦50. House<->Mart stays ₦500; Mart->Maryland Mall is a longer
+  // paid leg, transfers at Naija Mart/Maryland Junction pay per leg.
+  const dist=Math.abs((DANFO_STOPS[toIdx]?.s||0)-(DANFO_STOPS[fromIdx]?.s||0));
+  let fare=Math.max(200,Math.round((200+Math.max(0,dist-40)*1.8)/50)*50);
+  if((fromIdx===0&&toIdx===7)||(fromIdx===7&&toIdx===0))fare=DANFO_FARE;
   const L=typeof ensureLifeState==='function'?ensureLifeState():null;
   if(L?.event==='fuel')fare=Math.round(fare*1.2/10)*10; // fuel scarcity fare hike
   if(L?.weather==='rain')fare=Math.round(fare*1.1/10)*10;
   return fare;
 }
 function danfoStopById(id){return DANFO_STOPS.find(st=>st.id===id)||null;}
+// Route graph: stops are nodes, adjacent stops are edges. A trip is a
+// path through the graph; Naija Mart + Maryland Junction are transfer
+// nodes where Ikeja and Maryland legs meet (future Oshodi/Ikorodu too).
+const DANFO_GRAPH={};
+DANFO_STOPS.forEach((st,i)=>{DANFO_GRAPH[st.id]=[];
+  if(i>0)DANFO_GRAPH[st.id].push(DANFO_STOPS[i-1].id);
+  if(i<DANFO_STOPS.length-1)DANFO_GRAPH[st.id].push(DANFO_STOPS[i+1].id);});
+function danfoGraphPath(fromId,toId){
+  if(fromId===toId)return[fromId];
+  const prev={[fromId]:null},q=[fromId];
+  while(q.length){const cur=q.shift();
+    for(const nx of DANFO_GRAPH[cur]||[]){if(nx in prev)continue;prev[nx]=cur;
+      if(nx===toId){const path=[toId];let c=toId;while(prev[c]){c=prev[c];path.unshift(c);}return path;}
+      q.push(nx);}}
+  return null;
+}
+window.__danfoGraph=()=>({nodes:Object.keys(DANFO_GRAPH),
+  transfers:['shop','maryland'],pathMall:danfoGraphPath('house','mall'),
+  fareMartMall:danfoFareFor(7,10),fareHouseMall:danfoFareFor(0,10)});
 function nearestDanfoStop(pos) {
   let best=null;
   DANFO_STOPS.forEach((st,i)=>{
@@ -5403,7 +5489,7 @@ function nearestDanfoStop(pos) {
 }
 function danfoRouteInfo() {
   return {length:Math.round(_routeLength),stops:DANFO_STOPS.map(st=>({id:st.id,name:st.name,s:Math.round(st.s),landmark:st.landmark})),
-    corridorBuilt:!!danfoCorridor.built,chunks:danfoCorridor.chunks.length,
+    corridorBuilt:!!danfoCorridor.built,chunks:danfoCorridor.chunks.length,streaming:danfoCorridor.streaming||null,district:districtAt().id,routeGraph:danfoGraphPath('house','mall'),
     visibleChunks:danfoCorridor.chunks.filter(c=>c.group.visible).length,
     vehicles:danfoCorridor.vehicles.length,people:danfoCorridor.people.length,
     playerS:Math.round(nearestRoutePoint(player.pos).s),
@@ -5710,7 +5796,8 @@ function buildDanfoCorridor() {
   const root=new THREE.Group(); root.name='danfo-road-network'; scene.add(root);
   danfoCorridor.root=root;
   const chunk=(x,z,r=34)=>{const g=new THREE.Group();g.name='road-chunk';root.add(g);
-    const c={group:g,x,z,r};danfoCorridor.chunks.push(c);return c;};
+    const c={group:g,x,z,r,district:(x>=58&&z>=4&&z<=78)?'maryland':'ikeja'};
+    danfoCorridor.chunks.push(c);return c;};
   const B=(parent,w,h,d,color,x,y,z,ry=0,opts={})=>{
     const m=box(w,h,d,color,x,y,z,{parent,cast:false,...opts}); if(ry)m.rotation.y=ry; return m;};
   const sign=(parent,text,sub,x,y,z,ry,w=3.2,bg='#0b3d24',fg='#ffffff')=>{
@@ -5984,6 +6071,7 @@ function buildDanfoCorridor() {
         const t=d/seg.len,x=seg.x1+(seg.x2-seg.x1)*t+rx*side*8.7,z=seg.z1+(seg.z2-seg.z1)*t+rz*side*8.7;
         const ry=Math.atan2(-rx*side,-rz*side);
         if(x>-132&&x<-108&&z>-90&&z<-62)continue; // house + compound stay clear (no pharmacy inside)
+        if(x>118&&x<158&&z>12&&z<40)continue; // Maryland Mall plot
         building(g,x,z,ry,5.6+((buildingSeq*29)%18)/10,4.8,3.2+((buildingSeq*17)%14)/10,
           shopNames[buildingSeq%shopNames.length]);
       }
@@ -6016,6 +6104,7 @@ function buildDanfoCorridor() {
       if(RIVAL_SHOPS.some(r=>Math.hypot(x-r.x,z-r.z)<9))continue; // rival shop plots stay clear
       if(z<24&&x>-16&&x<16)continue;
       if(x>-132&&x<-108&&z>-96&&z<-60)continue;
+      if(x>118&&x<158&&z>12&&z<40)continue; // Maryland Mall plot
       building(g,x,z,Math.atan2(-rx*side,-rz*side),5.8,4.8,3.3,shopNames[buildingSeq%shopNames.length]);
     }
   }
@@ -6189,6 +6278,53 @@ function buildDanfoCorridor() {
     B(g,0.16,13,0.16,0x374151,-33,6.5,-20);
     B(g,2.4,0.12,0.12,0x374151,-33,11.8,-20);B(g,1.7,0.12,0.12,0x374151,-33,10.4,-20);
   }
+  { // ---- MARYLAND DISTRICT landmarks ----
+    const g=landmark(138,30);
+    // Maryland Mall: enterable atrium, glass front on mall road (z=42),
+    // entrance gap x134-142, kiosks + food court + competitor supermarket
+    B(g,28,0.14,16,0xd6cdb8,138,0.07,26);                       // floor
+    B(g,28,5.2,0.35,0xf3e9d2,138,2.6,18.2);                    // back wall
+    B(g,0.35,5.2,16,0xe8dcc0,124.2,2.6,26); B(g,0.35,5.2,16,0xe8dcc0,151.8,2.6,26);
+    B(g,10,5.2,0.35,0xf3e9d2,129,2.6,33.8); B(g,10,5.2,0.35,0xf3e9d2,147,2.6,33.8); // front segments
+    B(g,28,1.1,0.4,0x0b6e3c,138,4.65,33.8);                    // header band
+    B(g,28.6,0.35,16.6,0x374151,138,5.35,26);                  // roof parapet
+    for(const gx of[127,131,145,149]){const gl=B(g,3.2,3.4,0.08,0x9fc4d8,gx,1.9,33.95);
+      gl.material=new THREE.MeshStandardMaterial({color:0x9fc4d8,transparent:true,opacity:0.55,roughness:0.15,metalness:0.2});}
+    sign(g,'MARYLAND MALL','shops · food court · cinema',138,4.65,34.15,0,9,'#0b3d24','#ffffff');
+    const mallShops=[['FOOD COURT',130,21,0xdc2626],['PHONE WORLD',138,21,0x2563eb],
+      ['FASHION HOUSE',146,21,0xdb2777],['CINEMA',130,30,0x7c3aed],['MARYLAND SUPERMARKET',146,30,0x16a34a]];
+    for(const [label,x,z,col] of mallShops){
+      B(g,5.6,2.6,0.3,0xffffff,x,1.3,z-1.6); B(g,5.6,0.7,0.34,col,x,2.95,z-1.6);
+      B(g,4.6,1.0,0.9,0x6b4423,x,0.5,z); // counter
+      sign(g,label,'open',x,2.95,z-1.38,0,3.6,'#ffffff','#111827');
+      addCollider(x-2.8,z-1.85,x+2.8,z-1.35); addCollider(x-2.3,z-0.45,x+2.3,z+0.45);
+    }
+    for(const [x,z] of [[134,26],[142,26],[138,30]]){ // atrium kiosks + planters
+      B(g,1.8,1.05,1.2,0x9a6a3b,x,0.53,z); B(g,2.0,0.08,1.4,0xfacc15,x,1.1,z);
+      addCollider(x-0.95,z-0.65,x+0.95,z+0.65);
+    }
+    addCollider(124,17.9,152,18.5); addCollider(123.9,18,124.5,34); addCollider(151.5,18,152.1,34);
+    addCollider(124,33.55,134,34.05); addCollider(142,33.55,152,34.05);
+    danfoCorridor.buildings.push({x:138,z:26,hw:14,hd:8,label:'MARYLAND MALL'});
+    // Maryland bridge deck north of junction (clear of Danfo carriageway)
+    const gb=landmark(110,8);
+    B(gb,44,0.5,5.5,0x6b7280,110,5.2,6.5); B(gb,44,0.7,0.3,0xfacc15,110,5.8,3.9); B(gb,44,0.7,0.3,0xfacc15,110,5.8,9.1);
+    for(const px of[94,110,126]){B(gb,1.2,5,1.2,0x9aa0a6,px,2.5,6.5);addCollider(px-0.7,5.8,px+0.7,7.2);}
+    sign(gb,'MARYLAND BRIDGE','Ikorodu Road',110,6.9,9.3,0,6,'#111827','#facc15');
+    // office plaza tower + market stalls: Maryland economy anchors
+    const go=landmark(84,32);
+    B(go,9,15,8,0xdbeafe,84,7.5,32); B(go,9.5,0.4,8.5,0x1e3a5f,84,15.2,32);
+    sign(go,'MARYLAND OFFICE PLAZA','offices · banks',84,4.2,36.2,0,6,'#1e3a5f','#ffffff');
+    addCollider(79.3,27.8,88.7,36.2);
+    danfoCorridor.buildings.push({x:84,z:32,hw:4.5,hd:4,label:'MARYLAND OFFICE PLAZA'});
+    const gm=landmark(76,52),mcols=[0xdc2626,0xfacc15,0x2563eb,0x16a34a,0xf472b6,0xf97316];
+    for(let i=0;i<(LOW_END?5:8);i++){const x=70+i*1.9,z=52;
+      B(gm,1.6,0.85,0.95,0x9a6a3b,x,0.45,z);
+      const um=new THREE.Mesh(new THREE.ConeGeometry(1.3,0.55,10),MAT(mcols[i%mcols.length],{roughness:0.9}));
+      um.position.set(x,1.9,z);gm.add(um); B(gm,0.07,1.5,0.07,0x6b4423,x,1.05,z);
+      addCollider(x-0.85,z-0.55,x+0.85,z+0.55);}
+    sign(gm,'MARYLAND MARKET','foodstuff · provisions',76,3.5,49.8,Math.PI,5);
+  }
   // stop signs + shelters both sides, direction boards at junctions
   for(const st of DANFO_STOPS){
     if(st.id==='house'||st.id==='shop')continue;
@@ -6201,7 +6337,7 @@ function buildDanfoCorridor() {
       const away=Math.hypot(pav.x-st.center.x,pav.z-st.center.z)||1;
       const bx=pav.x+(pav.x-st.center.x)/away*1.9, bz=pav.z+(pav.z-st.center.z)/away*1.9;
       B(g,0.09,2.5,0.09,0x374151,bx,1.25,bz);
-      sign(g,'🚌 '+st.name.toUpperCase(),dir==='shop'?'Danfo → Naija Mart':'Danfo → House Gate',
+      sign(g,'🚌 '+st.name.toUpperCase(),dir==='shop'?(st.id==='mall'?'Maryland Mall':'Danfo → Maryland Mall'):(['unity','maryland','mall'].includes(st.id)?'Danfo → Naija Mart':'Danfo → House Gate'),
         bx,2.75,bz,ry,3.1);
       B(g,1.8,0.08,0.45,0x9a6a3b,bx,0.5,bz,ry);
       addCollider(bx-0.25,bz-0.25,bx+0.25,bz+0.25);
@@ -6214,6 +6350,10 @@ function buildDanfoCorridor() {
     [-39.7,-1,'← HOUSE GATE','School · Market · Church',-Math.PI/2],
     [-21.7,14,'NAIJA MART →','Junction ahead',Math.PI/2],
     [-20,23.6,'← HOUSE GATE','Filling · Motor Park · Market',Math.PI],
+    [20,23.6,'MARYLAND →','Unity Rd · Junction · Mall',Math.PI],
+    [100,23.6,'MARYLAND MALL →','Junction · bridge · mall',Math.PI],
+    [116,23.6,'← IKEJA','Naija Mart · House Gate',Math.PI],
+    [132,48.6,'MARYLAND MALL','shops · food · offices',Math.PI],
   ];
   for(const [x,z,text,sub,ry] of dirBoards){
     const g=chunk(x,z,34).group;
@@ -6221,13 +6361,13 @@ function buildDanfoCorridor() {
     sign(g,text,sub,x,2.95,z,ry,3.6);
   }
   // speed bumps + potholes (Danfo slows; bike feels them via speed cap zone)
-  danfoCorridor.speedBumps=[52,92,132,168,196];
+  danfoCorridor.speedBumps=[52,92,132,168,196,238,286,330];
   for(const s of danfoCorridor.speedBumps){
     const p=routePointAt(s,0),g=chunk(p.x,p.z,30).group;
     B(g,0.55,0.14,6.6,0xfacc15,p.x,0.09,p.z,-p.heading);
   }
   for(let i=0;i<(LOW_END?8:16);i++){
-    const p=routePointAt(28+i*11.3,(i%2?1:-1)*1.5),g=chunk(p.x,p.z,28).group;
+    const p=routePointAt(28+i*21.3,(i%2?1:-1)*1.5),g=chunk(p.x,p.z,28).group;
     const hole=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.65,0.025,14),MAT(0x24282c,{roughness:1}));
     hole.position.set(p.x,0.055,p.z);g.add(hole);
   }
@@ -6245,7 +6385,9 @@ function buildDanfoCorridor() {
       if(i%2===0)treeTransforms.push({x:x0+(x1-x0)*t+Math.sin(ry)*4.6,
         z:z0+(z1-z0)*t+Math.cos(ry)*4.6,s:1.05}); }
   };
-  backdropRow(67.5,4,67.5,74,-Math.PI/2);    // east of Unity Road
+  backdropRow(161.5,4,161.5,74,-Math.PI/2);  // east of Maryland Mall
+  backdropRow(62,77.5,158,77.5,Math.PI);     // south of Maryland
+  backdropRow(62,0.5,158,0.5,0);             // north of Maryland corridor
   backdropRow(-8,80.5,64,80.5,Math.PI);      // south of Unity Close
   backdropRow(-58.9,24.6,-50.1,24.6,0); // end screen west of mart road, clear of z=17.2 carriageway
   backdropRow(-157.5,-106,-157.5,-54,Math.PI/2); // west of house street
@@ -6381,7 +6523,7 @@ function buildCorridorVehicles() {
       w.rotation.x=Math.PI/2;w.position.set(wx,0.34,wz);g.add(w);wheels.push(w);
     }
     scene.add(g);
-    danfoCorridor.vehicles.push({group:g,wheels,s:34+i*21,dir:i%2?1:-1,
+    danfoCorridor.vehicles.push({group:g,wheels,s:34+i*38,dir:i%2?1:-1,
       speed:(keke?4.6:truck?5.4:6.8)+(i%3)*0.7,len,keke,truck,honkT:4+i*3});
   }
 }
@@ -6389,13 +6531,16 @@ function ensureCorridorPeople() {
   if(danfoCorridor.peopleTried||typeof makeCharacter!=='function')return;
   if(!HUMAN_MODELS.some(m=>modelCache[m]))return;
   danfoCorridor.peopleTried=true;
-  const n=LOW_END?3:6;
+  const n=LOW_END?5:10;
   for(let i=0;i<n;i++){
     const ch=makeCharacter(SKIN_TINTS[i%SKIN_TINTS.length],i%4);
     if(!ch)continue;
     ch.pos=ch.obj.position;ch.bubbleEl=null;ch.bubbleT=0;ch.vel={x:0,z:0};
-    ch.routeS=38+i*29;ch.routeDir=i%2?1:-1;ch.routeSide=i%2?5.0:-5.0; // pavement centre, never carriageway
-    ch.routeSpeed=1.05+(i%3)*0.22;ch.name=['Ada','Tunde','Blessing','Musa','Funke','Chidi'][i];
+    const mary=i>=Math.ceil(n/2); // half the street life lives in Maryland
+    ch.routeMin=mary?205:30; ch.routeMax=mary?Math.max(215,_routeLength-14):196;
+    ch.routeS=mary?215+(i-Math.ceil(n/2))*26:38+i*29;
+    ch.routeDir=i%2?1:-1;ch.routeSide=i%2?5.0:-5.0; // pavement centre, never carriageway
+    ch.routeSpeed=1.05+(i%3)*0.22;ch.name=['Ada','Tunde','Blessing','Musa','Funke','Chidi','Ngozi','Seun','Halima','Emeka'][i];
     scene.add(ch.obj);danfoCorridor.people.push(ch);
   }
 }
@@ -6411,8 +6556,16 @@ function updateDanfoCorridor(dt,force=false) {
   if(force||danfoCorridor.updateT<=0){
     danfoCorridor.updateT=0.22;
     const focus=danfo.riding&&danfo.group?danfo.group.position:player.pos;
-    for(const c of danfoCorridor.chunks)
+    // District streaming: only chunks near the focus render; the far
+    // district unloads (visible=false) so Maryland detail never costs
+    // frames in Ikeja and vice versa. Colliders stay in the spatial grid.
+    let visIkeja=0,visMary=0;
+    for(const c of danfoCorridor.chunks){
       c.group.visible=Math.hypot(c.x-focus.x,c.z-focus.z)<c.r+34;
+      if(c.group.visible){if(c.district==='maryland')visMary++;else visIkeja++;}
+    }
+    danfoCorridor.streaming={district:districtAt(focus).id,visibleIkeja:visIkeja,
+      visibleMaryland:visMary,totalChunks:danfoCorridor.chunks.length};
   }
   if(G.mode!=='playing')return;
   // corridor traffic: opposite lane passes, same lane keeps distance
@@ -6427,7 +6580,7 @@ function updateDanfoCorridor(dt,force=false) {
     const aheadPlayer=(nearestRoutePoint(player.pos).s-v.s)*v.dir;
     if(Math.abs(explorationDistance(player.pos))<5&&aheadPlayer>0&&aheadPlayer<7)speed=Math.min(speed,2.2);
     v.s+=v.dir*speed*dt;v.currentSpeed=speed;
-    if(v.s>198){v.s=198;v.dir=-1;} if(v.s<26){v.s=26;v.dir=1;}
+    if(v.s>_routeLength-10){v.s=_routeLength-10;v.dir=-1;} if(v.s<26){v.s=26;v.dir=1;}
     const p=routePointAt(v.s,1.45,v.dir<0);
     v.group.position.set(p.x,0,p.z);v.group.rotation.y=-p.heading;
     v.group.visible=Math.hypot(p.x-player.pos.x,p.z-player.pos.z)<72;
@@ -6444,8 +6597,9 @@ function updateDanfoCorridor(dt,force=false) {
   }
   for(const ch of danfoCorridor.people){
     ch.routeS+=ch.routeDir*ch.routeSpeed*dt;
-    if(ch.routeS>196){ch.routeS=196;ch.routeDir=-1;}
-    if(ch.routeS<30){ch.routeS=30;ch.routeDir=1;}
+    const _sMax=ch.routeMax||196,_sMin=ch.routeMin||30;
+    if(ch.routeS>_sMax){ch.routeS=_sMax;ch.routeDir=-1;}
+    if(ch.routeS<_sMin){ch.routeS=_sMin;ch.routeDir=1;}
     const p=routePointAt(ch.routeS,ch.routeSide,ch.routeDir<0);
     ch.obj.position.set(p.x,0,p.z);
     ch.obj.rotation.y=Math.atan2(Math.cos(p.heading),Math.sin(p.heading));
@@ -6459,25 +6613,27 @@ function updateDanfoCorridor(dt,force=false) {
     const chip=$('guide-marker');
     if(chip&&!G.closingGuide?.active){
       const area=playerArea(),near=nearestRoutePoint(player.pos);
-      const show=danfo.riding||area==='corridor'||(G.bike?.riding&&near.dist<10&&near.s>24&&near.s<200);
+      const show=!danfo.riding&&(area==='corridor'||districtAt().id==='maryland'||(G.bike?.riding&&near.dist<10&&near.s>24));
       if(show){
         const stop=nearestDanfoStop(player.pos).stop;
-        const toShop=Math.max(0,Math.round(DANFO_STOPS[7].s-near.s));
-        const toHome=Math.max(0,Math.round(near.s-DANFO_STOPS[0].s));
+        const toShop=Math.round(Math.abs(DANFO_STOPS[7].s-near.s));
+        const toHome=Math.round(Math.abs(near.s-DANFO_STOPS[0].s));
+        const toMall=Math.round(Math.abs(DANFO_STOPS[10].s-near.s));
+        const destDist=danfo.destination?Math.max(0,Math.round(Math.abs((danfoStopById(danfo.toStopId)?.s??near.s)-near.s))):0;
         chip.textContent=danfo.riding
-          ?`🚌 Next ${danfo.nextStopName||danfo.destination?.name} · ${danfo.destination?.name} ${danfo.toHome?toHome:toShop}m`
-          :`🗺 ${stop.name} · Naija Mart ${toShop}m → · ← House Gate ${toHome}m`;
+          ?`🚌 Next ${danfo.nextStopName||danfo.destination?.name} · ${danfo.destination?.name} ${destDist}m`
+          :`🗺 ${stop.name} · ${districtAt().name} · Mart ${toShop}m · Maryland Mall ${toMall}m → · ← House ${toHome}m`;
         chip.classList.remove('hidden');
       } else chip.classList.add('hidden');
     }
   }
 }
 
-function danfoRoute(toHome, fromStopId=null) { window.__ensureModel?.('danfo-classic');
+function danfoRoute(toHome, fromStopId=null, toStopId=null) { window.__ensureModel?.('danfo-classic');
   // Generated from the real centreline: every intermediate stop is a
   // genuine driving leg with turns, landmarks and conductor calls.
   const fromIdx=fromStopId?DANFO_STOPS.findIndex(st=>st.id===fromStopId):(toHome?7:0);
-  const toIdx=toHome?0:7;
+  const toIdx=toStopId?DANFO_STOPS.findIndex(st=>st.id===toStopId):(toHome?0:7);
   const dir=toIdx>fromIdx?1:-1;
   const from=DANFO_STOPS[fromIdx],to=DANFO_STOPS[toIdx];
   const fare=danfoFareFor(fromIdx,toIdx);
@@ -6487,7 +6643,9 @@ function danfoRoute(toHome, fromStopId=null) { window.__ensureModel?.('danfo-cla
   DANFO_CENTERLINE.forEach(([x,z],i)=>{
     if(i===0)return;
     const s=_routeSegs[i-1].start+_routeSegs[i-1].len;
-    if(dir>0?s>s0+0.1&&s<s1-0.1:s<s0-0.1&&s>s1+0.1)centres.push({x,z,s});
+    // corners within 6m of a terminus make backward bezier points
+    // (shop stop sits before its centreline corner) and circle the bus
+    if(dir>0?s>s0+6&&s<s1-6:s<s0-6&&s>s1+6)centres.push({x,z,s});
   });
   for(let i=fromIdx+dir;i!==toIdx;i+=dir){
     const st=DANFO_STOPS[i];centres.push({x:st.center.x,z:st.center.z,s:st.s,stopId:st.id});
@@ -6528,23 +6686,23 @@ function danfoRoute(toHome, fromStopId=null) { window.__ensureModel?.('danfo-cla
   const first=points[0],second=points[1],last=points[points.length-1],beforeLast=points[points.length-2];
   const h0=Math.atan2(second.z-first.z,second.x-first.x);
   const h1=Math.atan2(last.z-beforeLast.z,last.x-beforeLast.x);
-  const spawn=fromIdx===7?{x:3.5,z:15.7}:fromIdx===0?{x:-125.5,z:-69.55}
+  const spawn=(fromIdx===7&&dir<0)?{x:3.5,z:15.7}:(fromIdx===0&&dir>0)?{x:-125.5,z:-69.55}
     :{x:first.x-Math.cos(h0)*10,z:first.z-Math.sin(h0)*10};
   points.push({x:last.x+Math.cos(h1)*11,z:last.z+Math.sin(h1)*11,stop:'depart',name:'depart'});
   return {
     spawn,heading:h0,fare,fromIdx,toIdx,
     pickup:{...first,name:from.name,pavement:dir>0?from.shopPavement:from.homePavement},
     points,
-    destination:{...(dir>0?to.shopPavement:to.homePavement),name:to.id==='shop'?'Naija Mart':to.name},
+    destination:{...(dir>0?to.shopPavement:to.homePavement),name:to.id==='shop'?'Naija Mart':to.name,stopId:to.id},
     stopNames:points.filter(p=>p.stop&&p.stop!=='depart').map(p=>p.name),
     length:Math.round(Math.abs(s1-s0)),
   };
 }
-function rideBus(toHome, fromStopId=null) {
+function rideBus(toHome, fromStopId=null, toStopId=null) {
   buildDanfoCorridor(); buildDanfo(); ensureDanfoPeople();
   if (danfo.phase !== 'idle') { toast('🚌 Danfo already dey road — wait make e finish trip'); return false; }
   if (G.carrying || G.carryingCrate) { toast('Drop box/crate first before Danfo 📦','bad'); return false; }
-  const route = danfoRoute(toHome, fromStopId);
+  const route = danfoRoute(toHome, fromStopId, toStopId);
   if (G.money < route.fare)
     toast(`🚌 Conductor: “Fare na ${fmt(route.fare)} — you no get am now, enter, you go pay me later.” (fare debt, no softlock)`,'bad');
   if (toHome && route.fromIdx===7 && (G.open || G.checkout || customersInside().length))
@@ -6552,7 +6710,7 @@ function rideBus(toHome, fromStopId=null) {
   if (Math.hypot(player.pos.x-route.pickup.pavement.x,player.pos.z-route.pickup.pavement.z)>7) {
     toast(`🚌 Waka go ${route.pickup.name} Danfo stop first — yellow marker go guide you`,'bad'); return false;
   }
-  danfo.toHome = !!toHome; danfo.path = route.points; danfo.seg = 0;
+  danfo.toHome = route.toIdx<route.fromIdx; danfo.toStopId=route.destination.stopId; danfo.path = route.points; danfo.seg = 0;
   danfo.fare = route.fare; danfo.routeLength = route.length; danfo.stopNames = route.stopNames;
   danfo.stopsVisited = []; danfo.callT = 0; danfo.goSlowT = 0;
   danfo.pickup = route.pickup; danfo.destination = route.destination;
@@ -6566,7 +6724,7 @@ function rideBus(toHome, fromStopId=null) {
   danfo.group.rotation.y = -route.heading;
   danfo.phase = 'arriving'; danfo.status = `Danfo dey come ${route.pickup.name}`;
   danfo.savePos = {...route.pickup.pavement}; window.__danfoSavePos = danfo.savePos;
-  G.busT = 1; G.busToHome = !!toHome;
+  G.busT = 1; G.busToHome = danfo.toHome;
   SFX.horn('bus',{x:route.spawn.x,z:route.spawn.z});
   SFX.engineRev({x:route.spawn.x,z:route.spawn.z},true);
   const callStops=route.stopNames.slice(1).join('! ')+'!';
@@ -6630,7 +6788,10 @@ function finishDanfoAlight() {
   syncPlayerArea();
   const atDest = danfo.currentStop?.stop==='dest';
   toast(atDest
-    ? (danfo.toHome ? '🏠 House Gate — compound gate dey your front. Waka enter house.' : '🏪 Naija Mart — cross zebra north go shop front, or explore Market Road east.')
+    ? (danfo.toStopId==='house' ? '🏠 House Gate — compound gate dey your front. Waka enter house.'
+      : danfo.toStopId==='mall' ? '🛍 Maryland Mall — mall entrance dey north side, shops + food court inside. Danfo back to Ikeja from the signs.'
+      : danfo.toStopId==='maryland' ? '🌉 Maryland Junction — bridge, offices and mall road south. Transfer here or waka explore.'
+      : '🏪 Naija Mart — cross zebra north go shop front, or explore Market Road east to Maryland.')
     : `🚌 ${danfo.currentStop?.name||'Stop'} — you don alight. Explore, cycle/walk, or catch Danfo either direction from the signs.`);
   danfo.phase='departing'; danfo.doorTarget=0; danfo.waitT=0.7;
   danfo.savePos=null; window.__danfoSavePos=null;
@@ -6646,7 +6807,7 @@ function danfoState() {
     z:danfo.group?+danfo.group.position.z.toFixed(2):null,
     speed:+danfo.speed.toFixed(2), doorOpen:+danfo.doorOpen.toFixed(2),
     heading:+danfo.heading.toFixed(3), seatedEyeY:1.72, windowSillY:1.46, windowTopY:1.91, model:danfo.modelAttached?'danfo-classic':null,
-    nextStop:danfo.nextStopName||null, status:danfo.status,
+    nextStop:danfo.nextStopName||null, status:danfo.status, toStopId:danfo.toStopId||null, district:districtAt().id, seg:danfo.seg, target:danfo.path?.[danfo.seg]?{x:+danfo.path[danfo.seg].x.toFixed(1),z:+danfo.path[danfo.seg].z.toFixed(1),stop:danfo.path[danfo.seg].stop||null}:null,
     people:danfo.people.length, driver:!!danfo.driver, conductor:!!danfo.conductor, shoutT:+(danfo.shoutT||0).toFixed(2), shoutText:danfo.shoutText||null, steer:+(danfo.steer||0).toFixed(3), steeringWheel:!!danfo.steering, passengerModels:danfo.passengers.map(c=>c.modelName),
     passengers:danfo.passengers.length, visible:!!danfo.group?.visible,
     seat:danfo.seatLocal||null };
@@ -8518,14 +8679,22 @@ function buildFurnitureMesh(type) {
       new THREE.MeshStandardMaterial({ color: 0xfde68a, transparent: true, opacity: 0.75, roughness: 0.3 }));
     jar.position.set(1.34, 1.13, -0.42); g.add(jar);
     // Small plaque, not a banner (playtest: giant sign blocked shop view)
-    const cs = signPlane(1.15, 0.24, (c, w, h) => {
+    const cs = signPlane(0.82, 0.18, (c, w, h) => {
       c.fillStyle = '#facc15'; c.fillRect(0, 0, w, h);
       c.fillStyle = '#0b3d24'; c.font = '900 66px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillText('CHECKOUT', w / 2, h / 2);
     });
-    cs.position.set(0, 2.62, 0.35); g.add(cs);
-    box(0.03, 1.55, 0.03, 0x0b3d24, -0.52, 1.85, 0.35, { parent: g, cast:false });
-    box(0.03, 1.55, 0.03, 0x0b3d24, 0.52, 1.85, 0.35, { parent: g, cast:false });
+    cs.position.set(0, 2.32, 0.35); g.add(cs);
+    box(0.025, 1.25, 0.025, 0x0b3d24, -0.38, 1.7, 0.35, { parent: g, cast:false });
+    box(0.025, 1.25, 0.025, 0x0b3d24, 0.38, 1.7, 0.35, { parent: g, cast:false });
+    const custDisp = signPlane(0.92, 0.5, (c, w, h) => {
+      c.fillStyle = '#0b3d24'; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#facc15'; c.font = '900 54px sans-serif'; c.textAlign = 'center';
+      c.fillText('NAIJA MART', w/2, 78);
+      c.fillStyle = '#ffffff'; c.font = '700 40px sans-serif';
+      c.fillText('welcome - scan here', w/2, 140);
+    });
+    custDisp.position.set(0.54, 1.48, 0.16); g.add(custDisp);
   }
   return { group: g, items, priceTags };
 }
@@ -11292,9 +11461,9 @@ function makeHand(side) { // side: -1 left, +1 right. Local -z = fingers directi
     const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, len, 12), mat);
     m.rotation.x = Math.PI / 2; m.position.z = z; g.add(m); return m;
   };
-  const sleeveMesh=seg(0.046, 0.07, 0.72, sleeve, 0.42); sleeveMesh.name='player-sleeve'; // long sleeve exits frame, no cut end
-  seg(0.046, 0.05, 0.05, cuff, 0.045);    // yellow cuff
-  seg(0.032, 0.044, 0.34, skin, -0.02);    // forearm into sleeve
+  const sleeveMesh=seg(0.027, 0.033, 0.22, sleeve, 0.17); sleeveMesh.name='player-sleeve'; // long sleeve exits frame, no cut end
+  seg(0.035, 0.038, 0.045, cuff, 0.045);    // yellow cuff
+  seg(0.021, 0.027, 0.22, skin, -0.03);    // forearm into sleeve
   const palm = new THREE.Mesh(new THREE.SphereGeometry(0.048, 18, 14), skin);
   palm.scale.set(0.85, 0.45, 1.25); palm.position.set(0, 0.005, -0.22); g.add(palm);
   for (let i = 0; i < 4; i++) { // fingers, slightly curled down at tips
@@ -11499,7 +11668,7 @@ function updateFpBody(dt, moving){
     // Fixed to the bus heading/seat, NOT look yaw: look left/right/down
     // and your legs stay on the bench where a passenger's legs are.
     const bf = { x: Math.cos(danfo.heading), z: Math.sin(danfo.heading) };
-    fpBody.group.position.set(player.pos.x - bf.x*0.02, 0.16, player.pos.z - bf.z*0.02);
+    fpBody.group.position.set(player.pos.x + bf.x*0.16, 0.2, player.pos.z + bf.z*0.16);
     fpBody.group.rotation.y = -(danfo.heading + Math.PI/2);
   } else {
     const fx = Math.sin(player.yaw), fz = -Math.cos(player.yaw);
@@ -11567,12 +11736,12 @@ function attachRealHands() {
     wrap.add(m);
     // Forearm + long staff sleeve running off-screen toward the camera:
     // the model end must never be visible (Shem circled the stump).
-    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.042, 0.34, 16), MAT(0x8d5524, { roughness: 0.65 }));
-    forearm.rotation.x = Math.PI / 2 - 0.06; forearm.position.set(0, -0.01, 0.10); wrap.add(forearm);
-    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.068, 0.95, 16), MAT(0x0b6e3c, { roughness: 0.9 }));
-    sleeve.name='player-sleeve'; sleeve.rotation.x = Math.PI / 2 - 0.06; sleeve.position.set(0, -0.015, 0.55); wrap.add(sleeve);
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.049, 0.055, 16), MAT(0xfacc15, { roughness: 0.9 }));
-    cuff.rotation.x = Math.PI / 2 - 0.06; cuff.position.set(0, -0.012, 0.17); wrap.add(cuff);
+    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.032, 0.26, 16), MAT(0x8d5524, { roughness: 0.65 }));
+    forearm.rotation.x = Math.PI / 2 - 0.06; forearm.position.set(0, -0.01, 0.07); wrap.add(forearm);
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.042, 0.36, 16), MAT(0x0b6e3c, { roughness: 0.9 }));
+    sleeve.name='player-sleeve'; sleeve.rotation.x = Math.PI / 2 - 0.06; sleeve.position.set(0, -0.015, 0.30); wrap.add(sleeve);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.037, 0.05, 16), MAT(0xfacc15, { roughness: 0.9 }));
+    cuff.rotation.x = Math.PI / 2 - 0.06; cuff.position.set(0, -0.012, 0.15); wrap.add(cuff);
     return wrap;
   };
   handReachR = mk('hand-reach', false);
@@ -11650,9 +11819,9 @@ function updateHands(dt, moving) {
   carrySway.tiltX += (targetTiltX - carrySway.tiltX) * k2;
   carrySway.x += ((holding ? clamp(-strafeVel * 0.016, -0.05, 0.05) + sway : 0) - carrySway.x) * k;
   const portraitHands = innerWidth < innerHeight;
-  const handX = portraitHands ? 0.155 : 0.235; // both hands visible in portrait too
+  const handX = portraitHands ? 0.17 : 0.25; // both hands visible in portrait too
   const seatedScale = (typeof danfo !== 'undefined' && danfo.riding) ? 0.92 : 1;
-  const handScale = (portraitHands ? 0.62 : 0.7) * seatedScale;
+  const handScale = (portraitHands ? 0.46 : 0.54) * seatedScale;
   handR.scale.setScalar(handScale); handL.scale.setScalar(handScale);
   if (holding) {
     handL.visible = true; carryBox.visible = true;
@@ -11674,10 +11843,10 @@ function updateHands(dt, moving) {
       : seatedBus ? -0.075 : (!moving ? -0.015 : 0) - lookDown * 0.2; // hands rest on lap in Danfo, still visible
     const postureReach = homePosture.kind ? 0.05 : 0;
     const roll = Math.sin(player.bobT * 0.5) * (moving ? 0.05 : 0.012);
-    handR.position.set(handX + sway, (portraitHands ? -0.295 : -0.28) + postureDrop + bob + reach * 0.07, -0.68 - postureReach - reach * 0.2);
-    handR.rotation.set(0.22 - reach * 0.35, -0.28, 0.18 + roll);
-    handL.position.set(-handX - sway, (portraitHands ? -0.305 : -0.29) + postureDrop - bob, -0.68 - postureReach);
-    handL.rotation.set(0.18, 0.28, -0.18 + roll); // slight asymmetry, not mirrored robots
+    handR.position.set(handX + sway, (portraitHands ? -0.405 : -0.385) + postureDrop + bob + reach * 0.07, -0.82 - postureReach - reach * 0.2);
+    handR.rotation.set(0.42 - reach * 0.35, -0.28, 0.3 + roll);
+    handL.position.set(-handX - sway, (portraitHands ? -0.415 : -0.395) + postureDrop - bob, -0.82 - postureReach);
+    handL.rotation.set(0.38, 0.28, -0.3 + roll); // slight asymmetry, not mirrored robots
   }
   const hp = window.__handPose; // QA pose override (screenshot calibration)
   if (hp) for (const [h, side] of [[handR, 1], [handL, -1]]) {
@@ -13064,8 +13233,8 @@ function buildCityPlot(plot, idx) {
       c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h);
       c.strokeStyle = '#0b6e3c'; c.lineWidth = 14; c.strokeRect(7, 7, w - 14, h - 14);
       c.fillStyle = '#0b3d24'; c.textAlign = 'center';
-      c.font = '900 62px sans-serif'; c.fillText('PLOT', w / 2, 78);
-      c.font = '700 40px sans-serif'; c.fillText('new building soon', w / 2, 132);
+      c.font = '900 62px sans-serif'; c.font = '900 52px sans-serif'; c.fillText('NEW HOUSE', w / 2, 74);
+      c.font = '700 40px sans-serif'; c.fillText('building soon - more customers', w / 2, 130);
     });
     sign.position.set(1.6, 1.05, -2.7); sign.rotation.y = Math.PI; u.emptyProps.add(sign);
     B(0.09, 1.1, 0.09, 0x6b7280, 0.7, 0.55, -2.68, { parent: u.emptyProps });
@@ -14526,7 +14695,8 @@ function proximityInteractTarget() {
     if(dist(player.pos,{x:plot.x-1.5,z:plot.z-2.4})<2.3)return{kind:'competitorDoor',prompt:'🏪 Mama T Store — waka enter, Mama T dey counter'};
   }
   if(dist(player.pos,SHOP_HOUSE_DOOR)<2.15)return{kind:'shopHouseDoor',obj:shopHouseDoor?.group,prompt:G.landlordLocked&&player.pos.x<-11?`🏠🔒 Landlord lock — side door locked from alley · pay rent/negotiate`:`${actLabel()} ${G.doors.shopSide?'Close':'Open'} shop side door 🚪 · ${player.pos.x<-11?'alley → inside shop prep':'alley → pavement/street'}`};
-  if(!G.carrying&&!G.carryingCrate&&dist(player.pos,BUS_STOP)<2.6)return{kind:'busHome',stopId:'shop',prompt:`${actLabel()} Danfo go House Gate 🚌 · fare ${fmt(DANFO_FARE)}${(G.open||G.checkout)?' · shop unattended, patience go drain':''} · or cycle/walk long road`};
+  if(!G.carrying&&!G.carryingCrate&&dist(player.pos,{x:-1.5,z:20.95})<2.9)return{kind:'busTo',stopId:'shop',toStopId:'mall',prompt:`${actLabel()} Danfo go Maryland Mall 🚌 · fare ${fmt(danfoFareFor(7,10))} · Unity Rd · Maryland Junction · cross road for House Gate Danfo`};
+  if(!G.carrying&&!G.carryingCrate&&dist(player.pos,BUS_STOP)<2.6)return{kind:'busHome',stopId:'shop',prompt:`${actLabel()} Danfo go House Gate 🚌 · fare ${fmt(DANFO_FARE)}${(G.open||G.checkout)?' · shop unattended, patience go drain':''} · south pavement for Maryland Danfo · or cycle/walk`};
   if(loanVisit.shark&&loanVisit.phase==='waiting'&&dist(player.pos,loanVisit.shark.pos)<3.0)
     return playerFacing(loanVisit.shark.pos)
       ?{kind:'sharkSign',obj:loanVisit.shark.obj,prompt:`🦈 Shark: sign paper collect ${fmt(loanVisit.offer.principal)} cash — <b>E</b> talk/sign`}
@@ -14543,20 +14713,26 @@ function proximityInteractTarget() {
     if(dist(player.pos,{x:9.8,z:1.6})<2.4)return{kind:'radio',obj:assetGroups.radio,prompt:`📻 ${radioChannel().name} ${G.assets.radioOn?'ON':'OFF'} — <b>E</b> ${G.assets.radioOn?'off':'on'} · <b>C</b> change channel`};
   }
   if(!G.assets.expanded&&dist(player.pos,{x:0,z:-7.2})<2.6)return{kind:'expansion',prompt:`🏗️ Back room shutter — expand store ${fmt(ASSETS.expansion.cost)} for BUILD`};
+  if(player.pos.x>124&&player.pos.x<152&&player.pos.z>18&&player.pos.z<34)
+    return{kind:'mallInfo',prompt:'🛍 Maryland Mall — food court, phone world, fashion, cinema, Maryland Supermarket dey inside · Danfo back to Ikeja for mall road'};
   // Intermediate Danfo stops + corridor orientation (return routes).
   {
     const nearStop=nearestDanfoStop(player.pos);
     if(!G.carrying&&!G.carryingCrate&&nearStop.dist<2.9&&nearStop.stop.id!=='house'&&nearStop.stop.id!=='shop'){
-      const toHome=nearStop.dir==='home';
-      const fare=danfoFareFor(nearStop.index,toHome?0:7);
-      return{kind:toHome?'busHome':'busShop',stopId:nearStop.stop.id,
-        prompt:`${actLabel()} Danfo from ${nearStop.stop.name} go ${toHome?'House Gate':'Naija Mart'} 🚌 · fare ${fmt(fare)} · cross road for opposite direction`};
+      const east=nearStop.dir==='shop'; // eastbound pavement
+      if(east&&nearStop.stop.id==='mall')return{kind:'mallInfo',prompt:'🛍 Maryland Mall — enter north side for shops/food court · cross road for Danfo back to Naija Mart'};
+      const destId=east?'mall':(nearStop.index>=8?'shop':'house');
+      const destIdx=DANFO_STOPS.findIndex(st=>st.id===destId);
+      const fare=danfoFareFor(nearStop.index,destIdx);
+      return{kind:'busTo',stopId:nearStop.stop.id,toStopId:destId,
+        prompt:`${actLabel()} Danfo from ${nearStop.stop.name} go ${DANFO_STOPS[destIdx].name} 🚌 · fare ${fmt(fare)} · alight any stop · cross road for opposite direction`};
     }
     if(area==='corridor'&&!G.carrying&&!G.carryingCrate){
       const near=nearestRoutePoint(player.pos);
-      const toShop=Math.max(0,Math.round(DANFO_STOPS[7].s-near.s));
-      const toHome=Math.max(0,Math.round(near.s-DANFO_STOPS[0].s));
-      return{kind:'corridor',prompt:`🗺 ${nearStop.stop.name} area · Naija Mart ${toShop}m → · ← House Gate ${toHome}m · Danfo signs both sides`};
+      const toShop=Math.round(Math.abs(DANFO_STOPS[7].s-near.s));
+      const toHome=Math.round(Math.abs(near.s-DANFO_STOPS[0].s));
+      const toMall=Math.round(Math.abs(DANFO_STOPS[10].s-near.s));
+      return{kind:'corridor',prompt:`🗺 ${nearStop.stop.name} · ${districtAt().name} · Mart ${toShop}m · Maryland Mall ${toMall}m → · ← House ${toHome}m · Danfo signs both sides`};
     }
   }
   if (G.carryingCrate) {
@@ -14918,6 +15094,7 @@ function interact() {
   if(t.kind==='faceShark'||t.kind==='faceLandlord'){toast('Turn face am first 👀','bad');return;}
   if(t.kind==='deliveryIssue'){openPanel('order');return;}
   if(t.kind==='expansion'){openPanel('build');return;}
+  if(t.kind==='busTo'){rideBus(false,t.stopId||null,t.toStopId||null);return;}
   if(t.kind==='busHome'){rideBus(true,t.stopId||null);return;}
   if(t.kind==='busShop'){rideBus(false,t.stopId||null);return;}
   if(t.kind==='shopHouseDoor'){
@@ -14928,7 +15105,7 @@ function interact() {
   if(t.kind==='compoundGate'){toggleExteriorDoor('compoundGate');return;}
   if(t.kind==='frontDoor'&&playerArea()!=='house'){ensureHomeDetail();interactHome('frontDoor');return;}
   if(t.kind==='lights'){openPanel('lights');return;}
-  if(t.kind==='danfoInfo'){toast(t.prompt.replace(/<[^>]+>/g,''));return;}
+  if(t.kind==='danfoInfo'||t.kind==='mallInfo'){toast(t.prompt.replace(/<[^>]+>/g,''));return;}
   if(t.kind==='danfoAlight'){danfoRequestAlight();return;}
   if(t.kind==='bikeMount'){mountBicycle();return;}
   if(t.kind==='bikeDismount'){dismountBicycle();return;}
@@ -20189,6 +20366,9 @@ const IKEJA_NAMED_STREETS=[
   ['Joel Ogunnaike Street',-143,-70.55,-98,-70.55],
   ['Oduduwa Crescent',-143,-94,-98,-94],['Joel Ogunnaike Street',-128,-94,-128,-70.55],
   ['Adeniyi Jones Avenue',-28,38,54,38],['Allen Avenue',-28,11,14,17.2],
+  ['Ikorodu Road',54,17.2,122,17.2],['Maryland Mall Road',66,42,152,42],
+  ['Maryland Bridge Road',122,17.2,122,42],['Anthony Village Road',94,17.2,94,66],
+  ['Mende Road',66,17.2,66,66],['Maryland South Road',66,66,152,66],
 ];
 function streetNameAt(pos=player.pos){
   if(insideShopAt(pos))return 'Naija Mart · Allen Avenue, Ikeja';
@@ -20199,7 +20379,8 @@ function streetNameAt(pos=player.pos){
     const d=Math.hypot(pos.x-(x1+dx*t),pos.z-(z1+dz*t));
     if(!best||d<best.d)best={name,d};
   }
-  return best&&best.d<16?best.name+' · Ikeja':'Ikeja, Lagos';
+  const dist=districtAt(pos).name;
+  return best&&best.d<16?best.name+' · '+dist:dist+', Lagos';
 }
 let _minimapT=0;
 $('minimap-toggle')?.addEventListener('click',()=>{
@@ -20225,7 +20406,8 @@ function updateGtaHud(){
   // around you, roads cased like a real map, street names written ON
   // the roads, player arrow + view cone showing facing, MART/HOME
   // pins clamped to the edge with a direction tick when off-map.
-  const c=cv.getContext('2d'),W=cv.width,H=cv.height,range=54,sc=W/range;
+  const big=$('gta-hud')?.classList.contains('mm-big');
+  const c=cv.getContext('2d'),W=cv.width,H=cv.height,range=big?190:54,sc=W/range;
   c.fillStyle='#39452f';c.fillRect(0,0,W,H);
   // subtle blocks so roads read as roads, not lines on grass
   c.fillStyle='#424f36';
@@ -20241,8 +20423,8 @@ function updateGtaHud(){
   for(let i=0;i<DANFO_CENTERLINE.length-1;i++){
     const a=DANFO_CENTERLINE[i],b=DANFO_CENTERLINE[i+1];
     line(a[0],a[1],b[0],b[1],'#8a8468',11);line(a[0],a[1],b[0],b[1],'#f6efdb',8);}
-  line(-46,17.2,54,17.2,'#b45309',12);line(-46,17.2,54,17.2,'#fde68a',9);  // Allen Avenue
-  c.setLineDash([7,7]);line(-46,17.2,54,17.2,'#92400e',1.6);c.setLineDash([]);
+  line(-46,17.2,122,17.2,'#b45309',12);line(-46,17.2,122,17.2,'#fde68a',9);  // Allen Ave -> Ikorodu Rd
+  c.setLineDash([7,7]);line(-46,17.2,122,17.2,'#92400e',1.6);c.setLineDash([]);
   // street name labels on the roads, haloed, only when in view
   const label=(txt,x,z,rot=0,col='#1c1917')=>{
     const X=px(x),Y=pz(z); if(X<18||X>W-18||Y<12||Y>H-12)return;
@@ -20252,13 +20434,15 @@ function updateGtaHud(){
     c.fillStyle=col;c.fillText(txt,0,0);c.restore();};
   // Labels track the viewport along each road so the name is always
   // readable where the road crosses your screen, not fixed off-map.
-  label('ALLEN AVENUE',clamp(player.pos.x,-38,46),17.2);
-  label('TOYIN ST',14,clamp(player.pos.z,22,60),Math.PI/2);
+  if(!big){label(player.pos.x>58?'IKORODU ROAD':'ALLEN AVENUE',clamp(player.pos.x,-38,116),17.2);
+  label('MALL ROAD',clamp(player.pos.x,72,146),42);}
+  label('MARYLAND',110,30); label('IKEJA',-14,30);
+  if(!big){label('TOYIN ST',14,clamp(player.pos.z,22,60),Math.PI/2);
   label('OPEBI RD',38,clamp(player.pos.z,22,60),Math.PI/2);
   label('ADENIYI JONES',54,clamp(player.pos.z,22,60),Math.PI/2);
   label('ISAAC JOHN ST',clamp(player.pos.x,18,50),54);
   label('JOEL OGUNNAIKE ST',clamp(player.pos.x,-138,-104),-70.55);
-  label('ODUDUWA CRES',clamp(player.pos.x,-138,-104),-94);
+  label('ODUDUWA CRES',clamp(player.pos.x,-138,-104),-94);}
   // mart building + pin (edge-clamped so you always know the way back)
   c.fillStyle='#22c55e';c.fillRect(px(-11),pz(-8),22*sc,16*sc);
   c.strokeStyle='#14532d';c.lineWidth=2;c.strokeRect(px(-11),pz(-8),22*sc,16*sc);
@@ -20274,6 +20458,8 @@ function updateGtaHud(){
       c.beginPath();c.moveTo(7,0);c.lineTo(-4,-5);c.lineTo(-4,5);c.closePath();c.fill();c.restore();}};
   pin(0,0,'🛒 MART','#14532d','#fff');
   pin(-120,-82,'🏠 HOME','#075985','#fff');
+  pin(138,26,'🛍 MARYLAND MALL','#7c2d12','#fff');
+  pin(110,17.2,'🌉 MARYLAND','#92400e','#fff');
   // danfo stops
   for(const st of DANFO_STOPS){const X=px(st.center.x),Y=pz(st.center.z);
     if(X<8||X>W-8||Y<8||Y>H-8)continue;
@@ -20372,6 +20558,11 @@ function updateHUD() {
   ob.setAttribute('aria-pressed', String(!!G.open));
   ob.dataset.state = G.open ? 'open' : 'closed';
   $('closed-hint').classList.toggle('hidden', true);
+  { const tutOn=!$('tutorial')?.classList.contains('hidden');
+    if(tutOn)$('objective')?.classList.add('hidden');
+    const stocked=(G.furniture||[]).length>0;
+    ob.classList.toggle('not-ready',!G.open&&!stocked);
+    const hw=$('health-wrap'); if(hw)hw.title='Energy / health - eat + sleep for house'; }
   const dn = G.pendingOrders.length + deliveryTruck.orders.length;
   setHudText('btn-order', dn ? `📦 x${dn} · ${formatEta(deliveryEta())}` : '📦 ORDER');
   $('btn-build')?.classList.toggle('contextual', G.objectiveIdx < 4 || !!G.placing);
@@ -20882,7 +21073,7 @@ window.__game = {
     collectors: G.collectors.map(c => ({ model: c.modelName, outfit: c.outfit })) }),
   prompt: () => currentPrompt(), atTerminal,
   setHour: (h) => { G.dayT = ((h - 8) / 14) * DAY_LEN; updateLighting(); },
-  buyFurniture:(t)=>buyFurniture(t,true), orderFurniture:(t)=>buyFurniture(t,false), buyAsset, toggleRadio, changeRadioChannel, setRadioVolume, cycleRadioVolume, radioInfo, radioQueue:(ci,b,day,cycle,hist)=>buildRadioQueue(ci??(G.assets.radioChannel||0),b||radioBlock(),day??G.day,cycle??(G.assets.radioCycle||0),hist||[]), radioCounts, radioNext:()=>nextRadioSegment(), radioSeekEnd:()=>{if(radioState.el){try{radioState.el.playbackRate=8;}catch{} if(radioState.el.duration)radioState.el.currentTime=Math.max(0,radioState.el.duration-0.3);} return radioInfo();}, economyState:()=>({startingCapital:70000,rent:rentAmount(),baseRent:RENT_AMOUNT,rentEvery:RENT_EVERY_DAYS,extFee:RENT_EXT_FEE,gen:GEN_COST,fuel:FUEL_PRICE_PER_L,target:G.target,loanOffers:LOAN_OFFERS,furniture:Object.fromEntries(Object.entries(FURNITURE).map(([k,v])=>[k,v.cost])),assets:Object.fromEntries(Object.entries(ASSETS).map(([k,v])=>[k,v.cost])),products:PRODUCTS.map(p=>({id:p.id,cost:p.cost,price:p.price,margin:+(1-p.cost/p.price).toFixed(3)}))}), startSpeakerPlacement, payRent, rentExtension, openRentPanel, rideBus, startTutorial, finishTutorial, assetsState:()=>({...G.assets,rent:{...G.rent},atHome:G.atHome,tutorialDone:G.tutorialDone}),
+  buyFurniture:(t)=>buyFurniture(t,true), orderFurniture:(t)=>buyFurniture(t,false), buyAsset, toggleRadio, changeRadioChannel, setRadioVolume, cycleRadioVolume, radioInfo, radioQueue:(ci,b,day,cycle,hist)=>buildRadioQueue(ci??(G.assets.radioChannel||0),b||radioBlock(),day??G.day,cycle??(G.assets.radioCycle||0),hist||[]), radioCounts, radioNext:()=>nextRadioSegment(), radioSeekEnd:()=>{if(radioState.el){try{radioState.el.playbackRate=8;}catch{} if(radioState.el.duration)radioState.el.currentTime=Math.max(0,radioState.el.duration-0.3);} return radioInfo();}, economyState:()=>({startingCapital:70000,rent:rentAmount(),baseRent:RENT_AMOUNT,rentEvery:RENT_EVERY_DAYS,extFee:RENT_EXT_FEE,gen:GEN_COST,fuel:FUEL_PRICE_PER_L,target:G.target,loanOffers:LOAN_OFFERS,furniture:Object.fromEntries(Object.entries(FURNITURE).map(([k,v])=>[k,v.cost])),assets:Object.fromEntries(Object.entries(ASSETS).map(([k,v])=>[k,v.cost])),products:PRODUCTS.map(p=>({id:p.id,cost:p.cost,price:p.price,margin:+(1-p.cost/p.price).toFixed(3)}))}), startSpeakerPlacement, payRent, rentExtension, openRentPanel, rideBus, danfoState, startTutorial, finishTutorial, assetsState:()=>({...G.assets,rent:{...G.rent},atHome:G.atHome,tutorialDone:G.tutorialDone}),
   confirmPlacement, rotatePlacement, setPlacement, placementValid, cancelPlacement, setStoreOpen, advanceShopLock, shopLockState, shopLockPrompt, syncGeneratorVisual,
   dropCarried, startRearrange: (type) => startRearrange(G.furniture.find((f) => f.type === type)), startRearrangeNearest,
   enterCheckoutLock, exitCheckoutLock, tapAt, scanItem, furnitureAt, openFurnitureMenu, closeFurnitureMenu,
