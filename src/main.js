@@ -5146,6 +5146,7 @@ function poseSeated(ch, role, t) {
     setBone(ch,'Bip01 R Forearm',(shouting?0.25:0.55)+wave*0.4,0,-0.1);
     setBone(ch,'Bip01 Spine',shouting?0.16:0.04,0.14,sway+(shouting?Math.sin(t*7.5)*0.05:0));
     setBone(ch,'Bip01 Head',shouting?-0.12:0.05, shouting?0.35+Math.sin(t*3.4)*0.2:Math.sin(t*0.7)*0.15, 0);
+    setBone(ch,'Bip01 MJaw', shouting?0.28+Math.sin(t*14)*0.18:0,0,0);
   } else {
     // Distinct passengers: phone scroller, bag-on-lap, arms folded,
     // window watcher, chatty neighbour. Same bench, different people.
@@ -6686,7 +6687,6 @@ function updateDanfo(dt) {
     poseSeated(ch,ch.role,t);
     const wp = new THREE.Vector3(); ch.obj.getWorldPosition(wp); ch.pos.copy(wp);
   }
-  if (danfo.conductor && danfo.conductor.bubbleT>0) danfo.conductor.bubbleT-=dt;
   if (danfo.shoutT>0) danfo.shoutT-=dt;
   if (danfo.steering) danfo.steering.rotation.x = -clamp(danfo.steer||0,-0.42,0.42)*2.4;
   // Engine / exhaust while active.
@@ -11772,6 +11772,7 @@ function cancelHoldPress() {
   $('hold-ring')?.classList.add('hidden');
 }
 function beginHoldPress(e) {
+  if (typeof danfo !== 'undefined' && (danfo.riding || danfo.boarding || danfo.alighting)) return;
   cancelHoldPress();
   closeFurnitureMenu();
   if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
@@ -11991,8 +11992,8 @@ addEventListener('gesturestart', (e) => { if (e.cancelable) e.preventDefault(); 
 addEventListener('blur', resetControls);
 document.addEventListener('visibilitychange', () => { if (document.hidden) resetControls(); });
 addEventListener('orientationchange', () => setTimeout(resetControls, 60));
-addEventListener('resize', () => { joyEnd(); lookTouch = null; dragging = false; });
-window.visualViewport?.addEventListener('resize', () => { joyEnd(); lookTouch = null; dragging = false; });
+addEventListener('resize', () => { joyEnd(); });
+window.visualViewport?.addEventListener('resize', () => { joyEnd(); });
 // Buttons: pointerdown for speed, touchstart/click fallbacks for webviews
 // where pointer events on buttons are flaky — deduped so one tap = one act.
 const pressBtn = (el, fn) => {
