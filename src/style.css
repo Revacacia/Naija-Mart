@@ -710,8 +710,8 @@ body.hud-menu-open #btn-menu{background:#0b3d24;color:#facc15}
   #money-chip{top:calc(54px + env(safe-area-inset-top))}
   #prompt{bottom:calc(176px + env(safe-area-inset-bottom));max-width:76vw}
   #checkout-alert{bottom:calc(232px + env(safe-area-inset-bottom));max-width:86vw}
-  #radio-chip{bottom:calc(196px + env(safe-area-inset-bottom));max-width:86vw}
-  #toasts{top:calc(104px + env(safe-area-inset-top))!important;max-width:88vw}
+  #radio-chip{bottom:calc(252px + env(safe-area-inset-bottom));max-width:86vw}
+  #toasts{top:calc(118px + env(safe-area-inset-top))!important;max-width:88vw}
   #tutorial{max-width:76vw}
 }
 @media (orientation:landscape) and (max-height:520px){
@@ -719,7 +719,7 @@ body.hud-menu-open #btn-menu{background:#0b3d24;color:#facc15}
   #money-chip{top:calc(46px + env(safe-area-inset-top))}#money-amount{font-size:18px}
   #fuel-chip,#home-status{top:calc(88px + env(safe-area-inset-top))}
   #carrying{top:calc(88px + env(safe-area-inset-top))!important}
-  #prompt{bottom:calc(58px + env(safe-area-inset-bottom));max-width:50vw;font-size:12.5px}
+  #prompt{bottom:calc(64px + env(safe-area-inset-bottom));max-width:50vw;font-size:12.5px}
   #checkout-alert{bottom:calc(104px + env(safe-area-inset-bottom))}
   #radio-chip{bottom:calc(18px + env(safe-area-inset-bottom));left:50%}
   #toasts{top:calc(48px + env(safe-area-inset-top))!important}

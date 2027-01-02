@@ -1596,6 +1596,47 @@ const ART_PBR = {
   plaster: makePBR(303, { roughBase: 0.88, roughVar: 0.12, strength: 1.1 }),
   ground: makePBR(404, { roughBase: 0.97, roughVar: 0.06, strength: 2.0 }),
 };
+
+// Asphalt: procedural aggregate (the old asphalt-base.jpg was a diagonal
+// carbon-weave pattern — stretched/glossy it read as nylon sheeting).
+// Square ~3.5m tiles, matte, no directional streaks.
+const asphaltTex = (() => { const { tex } = canvasTex(512, 512, (c, w, h) => {
+    c.fillStyle = '#34373b'; c.fillRect(0, 0, w, h);
+    let seed = 1234567; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    for (let i = 0; i < 90; i++) { // broad tonal patches / repairs
+      c.fillStyle = `rgba(${20 + rnd() * 30},${22 + rnd() * 30},${24 + rnd() * 30},${0.10 + rnd() * 0.14})`;
+      c.beginPath(); c.ellipse(rnd() * w, rnd() * h, 30 + rnd() * 110, 20 + rnd() * 70, rnd() * 3, 0, 7); c.fill(); }
+    for (let i = 0; i < 26000; i++) { // aggregate stones
+      const v = 38 + rnd() * 95, warm = rnd() * 14;
+      c.fillStyle = `rgba(${v + warm},${v + warm * 0.6},${v},${0.35 + rnd() * 0.6})`;
+      c.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2.4, 1 + rnd() * 2.4); }
+    for (let i = 0; i < 5000; i++) { c.fillStyle = `rgba(12,13,15,${0.25 + rnd() * 0.5})`;
+      c.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 3, 1 + rnd() * 3); }
+  }); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = LOW_END ? 1 : 4; return tex; })();
+function asphaltMat(w, d) {
+  const map = asphaltTex.clone(); map.needsUpdate = true;
+  map.repeat.set(Math.max(1, w / 3.5), Math.max(1, d / 3.5));
+  const nrm = ART_PBR.asphalt.normalMap.clone(); nrm.needsUpdate = true; nrm.repeat.copy(map.repeat);
+  const rgh = ART_PBR.asphalt.roughnessMap.clone(); rgh.needsUpdate = true; rgh.repeat.copy(map.repeat);
+  return new THREE.MeshStandardMaterial({ map, roughness: 0.97, metalness: 0,
+    normalMap: nrm, normalScale: new THREE.Vector2(0.32, 0.32),
+    roughnessMap: rgh, envMapIntensity: 0.18 });
+}
+// Worn road paint: off-white/yellow scuffed through to asphalt, never
+// pristine floating slabs.
+function wornPaintTex(base) { const { tex } = canvasTex(256, 256, (c, w, h) => {
+    c.fillStyle = base; c.fillRect(0, 0, w, h);
+    let seed = base.length * 977 + 41; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    for (let i = 0; i < 5200; i++) { const v = 45 + rnd() * 70;
+      c.fillStyle = `rgba(${v},${v},${v},${0.18 + rnd() * 0.5})`;
+      c.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 4, 1 + rnd() * 3); }
+    for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(52,55,59,${0.25 + rnd() * 0.4})`;
+      c.beginPath(); c.ellipse(rnd() * w, rnd() * h, 6 + rnd() * 30, 3 + rnd() * 10, rnd() * 3, 0, 7); c.fill(); }
+  }); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; return tex; }
+const wornWhiteMat = new THREE.MeshStandardMaterial({ map: wornPaintTex('#e8e6da'),
+  roughness: 0.96, metalness: 0, envMapIntensity: 0.15, polygonOffset: true, polygonOffsetFactor: -2 });
+const wornYellowMat = new THREE.MeshStandardMaterial({ map: wornPaintTex('#d9a91c'),
+  roughness: 0.96, metalness: 0, envMapIntensity: 0.15, polygonOffset: true, polygonOffsetFactor: -2 });
 // plaster albedo: near-white noise so material colour tints it (walls stop reading flat)
 const plasterTex = (() => { const f = _noiseField(909, 16), f2 = _noiseField(919, 4);
   const { tex } = canvasTex(256, 256, (c) => { const img = c.createImageData(256, 256);
@@ -1901,25 +1942,19 @@ function buildStore() {
   stripe.receiveShadow = true; scene.add(stripe);
 
   // street / parking outside
-  const asphalt = new THREE.TextureLoader().load('textures/asphalt-base.jpg');
-  asphalt.wrapS = asphalt.wrapT = THREE.RepeatWrapping; asphalt.repeat.set(10, 5);
-  asphalt.colorSpace = THREE.SRGBColorSpace;
   // Carriageway only: pavements sit either side (store forecourt north,
   // corridor pavement south), never one big asphalt slab under everything.
-  ART_PBR.asphalt.normalMap.repeat.set(24, 2); ART_PBR.asphalt.roughnessMap.repeat.set(24, 2);
-  const street = new THREE.Mesh(new THREE.PlaneGeometry(96, 7.6),
-    new THREE.MeshStandardMaterial({ map: asphalt, roughness: 1,
-      normalMap: ART_PBR.asphalt.normalMap, normalScale: new THREE.Vector2(0.7, 0.7),
-      roughnessMap: ART_PBR.asphalt.roughnessMap }));
+  const street = new THREE.Mesh(new THREE.PlaneGeometry(96, 7.6), asphaltMat(96, 7.6));
   street.rotation.x = -Math.PI / 2; street.position.set(6, -0.02, 17.2);
   street.receiveShadow = true; scene.add(street);
   { // tarred road markings + kerbs: centre dashes, edge lines, zebra, painted kerb
-    const mark=(w,d,x,z,color=0xf8fafc)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),
-      new THREE.MeshStandardMaterial({color,roughness:.85}));m.rotation.x=-Math.PI/2;
-      m.position.set(x,0.005,z);m.receiveShadow=true;scene.add(m);};
-    for(let x=-40;x<54;x+=4) mark(2.2,0.16,x,17.2,0xfacc15); // centre line
-    mark(96,0.14,6,13.75); mark(96,0.14,6,20.65); // edge lines
-    for(let i=0;i<6;i++) mark(0.55,6.4,-2.2+i*0.95,17.2); // zebra at shop crossing
+    const mark=(w,d,x,z,mat=wornWhiteMat)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mat);
+      m.rotation.x=-Math.PI/2;m.position.set(x,0.05,z);m.receiveShadow=true;scene.add(m);};
+    for(let x=-40;x<54;x+=4) mark(2.2,0.15,x,17.2,wornYellowMat); // centre line
+    mark(96,0.13,6,13.75); mark(96,0.13,6,20.65); // edge lines
+    // zebra: stripes run WITH traffic (long east-west), spaced across the
+    // carriageway — worn paint flush on the tar, kerb to kerb
+    for(let i=-3;i<=3;i++) mark(3.1,0.5,0,17.2+i*0.98);
     for(let x=-18;x<20;x+=2){ // black/white painted kerb, shop side + far side
       box(2,0.16,0.28,(x/2)%2?0x111827:0xf8fafc,x+1,0.08,13.32,{cast:false});
       box(2,0.16,0.28,(x/2)%2?0xf8fafc:0x111827,x+1,0.08,21.08,{cast:false});
@@ -1931,10 +1966,10 @@ function buildStore() {
     // frontages, junction boards — clean, readable layout.
     const sideRoad=(x,name)=>{
       const tar=new THREE.Mesh(new THREE.PlaneGeometry(6.4,34),
-        new THREE.MeshStandardMaterial({color:0x2b2f36,roughness:.95}));
+        asphaltMat(6.4,34));
       tar.rotation.x=-Math.PI/2;tar.position.set(x,-0.015,34);tar.receiveShadow=true;scene.add(tar);
       for(let z=22;z<50;z+=4){const m=new THREE.Mesh(new THREE.PlaneGeometry(0.16,2.2),
-        new THREE.MeshStandardMaterial({color:0xfacc15,roughness:.85}));
+        wornYellowMat);
         m.rotation.x=-Math.PI/2;m.position.set(x,0.005,z);scene.add(m);}
       for(const dx of [-3.35,3.35]) box(0.28,0.16,34,0x9ca3af,x+dx,0.08,34,{cast:false}); // kerbs
       const board=signPlane(2.6,0.55,(c,w,h)=>{c.fillStyle='#0b3d24';c.fillRect(0,0,w,h);
@@ -3593,7 +3628,7 @@ function buildWalkRoute() {
   box(7.2, 0.1, 4.9, 0xd8d2c2, HOME_BUS.x, 0.05, -65.85, { cast:false }); // bus bay pavement
   box(7.2, 0.13, 0.26, 0x6b7280, HOME_BUS.x, 0.065, -68.35, { cast:false }); // bay kerb
   box(3.4, 0.1, 1.7, 0xd8d2c2, COMPOUND_GATE.x, 0.05, -72.55, { cast:false }); // gate pad outside fence
-  for (let i = 0; i < 6; i++) box(1.7, 0.02, 0.52, 0xffffff, COMPOUND_GATE.x, 0.055, -72.35 + i * 0.72, { cast:false }); // zebra gate->bus bay
+  for (let i = 0; i < 6; i++) box(1.7, 0.012, 0.46, 0xffffff, COMPOUND_GATE.x, 0.05, -72.35 + i * 0.72, { cast:false }).material = wornWhiteMat; // zebra gate->bus bay
   // Shop side alley: paving, west fence/neighbour wall, bins kept clear
   // of the walking lane, sign visible from inside and outside.
   plane(2.9, 19.2, 0xa79f8d, -12.45, 0.8, 0.024);
@@ -5904,12 +5939,7 @@ function buildDanfoCorridor() {
     // wet cracked asphalt (after-rain sheen): shared photo texture,
     // low roughness so golden sun + sky reflect off the carriageway
     const tar=B(g,len+1.2,0.06,7.3,0x3a3f44,cx,0.012+jy,cz,-h);
-    tar.material=danfoCorridor._tarMat||(danfoCorridor._tarMat=(()=>{
-      const t=new THREE.TextureLoader().load('textures/asphalt-base.jpg');
-      t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(10,1);t.colorSpace=THREE.SRGBColorSpace;
-      return new THREE.MeshStandardMaterial({map:t,color:0xc3c9ce,roughness:.48,metalness:.05,
-        normalMap:ART_PBR.asphalt.normalMap,normalScale:new THREE.Vector2(.7,.7),
-        roughnessMap:ART_PBR.asphalt.roughnessMap,envMapIntensity:.85});})());
+    tar.material=asphaltMat(len+1.2,7.3); tar.name='asphalt-road';
     for(let d=3.5;d<len-2;d+=6.7){ // cracked/patchy spots, some places only
       if(((d*13+len*7)%10)<4)continue;
       crackTransforms.push({x:x1+ux*d+rx*((d%3)-1)*1.5,z:z1+uz*d+rz*((d%3)-1)*1.5,h,s:.8+((d*29)%10)/14});}
@@ -5961,9 +5991,10 @@ function buildDanfoCorridor() {
   for(const stub of EXPLORATION_STUBS)roadSegment(stub[0],stub[1],{ground:0x97a678});
   for(const st of NEIGHBOURHOOD_STREETS)roadSegment(st[0],st[1],{ground:0x93a06e});
   // intersection aprons + zebra crossings + traffic lights
-  const zebra=(g,x,z,h)=>{for(let i=-2;i<=2;i++){
+  const zebra=(g,x,z,h)=>{for(let i=-3;i<=3;i++){
     const rx=-Math.sin(h),rz=Math.cos(h);
-    B(g,2.3,0.02,0.55,0xffffff,x+rx*i*1.15,0.052,z+rz*i*1.15,-h);}}; // flush crossing stripes
+    const m=B(g,3.1,0.012,0.5,0xffffff,x+rx*i*0.98,0.049,z+rz*i*0.98,-h);
+    m.material=wornWhiteMat;m.name='zebra-stripe';}}; // worn paint, flush on tar
   const trafficLight=(g,x,z,ry)=>{
     B(g,0.09,3.1,0.09,0x374151,x,1.55,z);
     B(g,0.34,0.95,0.24,0x111827,x,3.25,z,ry);
@@ -5975,13 +6006,13 @@ function buildDanfoCorridor() {
   };
   DANFO_CENTERLINE.slice(1,-1).forEach(([x,z],i)=>{
     const c=chunk(x,z,34),g=c.group;
-    B(g,9.5,0.045,9.5,0x3a3f44,x,0.008,z);
+    B(g,9.5,0.045,9.5,0x3a3f44,x,0.008,z).material=asphaltMat(9.5,9.5);
     if(i%2===0)zebra(g,x,z,_routeSegs[i].heading);
     if([1,3,6,9,10].includes(i))trafficLight(g,x+5.9,z-5.9,Math.PI); // corner back edge, clear of bus sweep
   });
   for(const [x,z] of NEIGHBOURHOOD_JUNCTIONS){
     const g=chunk(x,z,34).group;
-    B(g,9.5,0.045,9.5,0x3a3f44,x,0.008,z);
+    B(g,9.5,0.045,9.5,0x3a3f44,x,0.008,z).material=asphaltMat(9.5,9.5);
     zebra(g,x,z,0);
   }
   // buildings/shops along the route (chunked; fewer on low-end)
@@ -7416,22 +7447,8 @@ function updateDoor(dt) {
 const TRAFFIC_SPAN = 68; // wrap x in [-34, 34]
 let traffic = null;
 function buildTraffic() {
-  const { tex: roadTex } = canvasTex(1024, 160, (c, w, h) => {
-    c.fillStyle = '#33373c'; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2600; i++) {
-      c.fillStyle = i % 3 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.16)';
-      c.fillRect((i * 137) % w, (i * 89) % h, 3, 2);
-    }
-    c.fillStyle = 'rgba(255,255,255,.85)';
-    c.fillRect(0, 6, w, 5); c.fillRect(0, h - 11, w, 5);
-    c.fillStyle = '#facc15'; c.fillRect(0, h / 2 - 3, w * 0.42, 6);
-  });
-  roadTex.wrapS = THREE.RepeatWrapping; roadTex.repeat.set(6, 1);
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(TRAFFIC_SPAN + 10, 7.9),
-    new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.95 }));
-  road.rotation.x = -Math.PI / 2; road.position.set(0, 0.026, 16.85);
-  road.receiveShadow = true; scene.add(road);
-
+  // No second road plane here: the Allen Ave carriageway + worn markings
+  // are built once with the street; this only spawns the cars.
   const fleet = [
     // [laneZ, dir, startX, speed, model, targetLength, tint]
     [15.7, -1, -26, 7.4, 'car-taxi', 4.45, null],
@@ -7560,9 +7577,17 @@ function updateTraffic(dt) {
       if (gap > 0.01 && gap < 9.2) speed = Math.min(speed, other.speed + (gap - 6.8) * 0.55);
     }
     let yielding=false;
-    if (typeof danfo!=='undefined' && danfo.group?.visible && Math.abs(danfo.group.position.z-car.z)<1.7) {
-      const gap=((danfo.group.position.x-car.x)*car.dir%TRAFFIC_SPAN+TRAFFIC_SPAN)%TRAFFIC_SPAN;
-      if(gap>0.01&&gap<11){speed=Math.min(speed,Math.max(0,danfo.speed+(gap-7.2)*0.7));yielding=true;}
+    // Danfo owns the Allen Ave centre (z=17.2); traffic lanes at 15.7/18.7
+    // are only 1.5m away, so a passing car physically overlaps the bus.
+    // Hard separation: no car enters a 9m bubble around the Danfo on this
+    // corridor — approaching cars brake to a hold, cars already ahead
+    // accelerate clear. Taxi sign stays on the taxi, outside the bus.
+    if (typeof danfo!=='undefined' && danfo.group?.visible &&
+        Math.abs(danfo.group.position.z-17.2)<3.2 && danfo.group.position.x>-42 && danfo.group.position.x<56) {
+      const dx=danfo.group.position.x-car.x; // + bus east of car
+      const ahead=dx*car.dir; // + bus ahead in travel direction
+      if (ahead>0 && ahead<13) { speed=Math.min(speed,Math.max(0,(ahead-9)*1.1)); yielding=true; }
+      else if (ahead<=0 && ahead>-9) { speed=Math.max(speed,11); yielding=true; } // clear the bubble
     }
     car.speed = yielding?Math.max(0,speed):Math.max(3.2,speed);
     const relBefore = car.x - player.pos.x;
@@ -11773,8 +11798,8 @@ function applyBodyOutfit(outfit){
   const o = outfit || HOME_OUTFITS[((G.home.outfit%HOME_OUTFITS.length)+HOME_OUTFITS.length)%HOME_OUTFITS.length];
   fpBody.shoeKind = ['sneaker','loafer','slides','boot'][clamp(G.home.shoe||0,0,3)];
   for(const [k,pair] of Object.entries(fpBody.shoes)) pair.visible = k === fpBody.shoeKind;
-  const tint = new THREE.Color(o.trousers ?? 0x475569).lerp(new THREE.Color(0xffffff), 0.62);
-  fpBody.mats.forEach(m=>{ if(m.color) m.color.copy(tint); if(m.emissive){ m.emissive.setHex(o.trousers ?? 0x475569); m.emissiveIntensity=0.38; } });
+  const tint = new THREE.Color(o.trousers ?? 0x475569).lerp(new THREE.Color(0xffffff), 0.18);
+  fpBody.mats.forEach(m=>{ if(m.color) m.color.copy(tint); if(m.emissive){ m.emissive.setHex(0x000000); m.emissiveIntensity=0; } });
   window.__bodyState = ()=>({ outfit:o.name, trousers:o.trousers,
     shoe:HOME_SHOES[clamp(G.home.shoe||0,0,3)].name, shoeKind:fpBody.shoeKind,
     realLegs:!!fpBody.ch, realShoes:Object.keys(fpBody.shoes),
@@ -11820,7 +11845,7 @@ function updateFpBody(dt, moving){
     setBone(ch,'Bip01 L Foot',0,0,0); setBone(ch,'Bip01 R Foot',0,0,0);
   }
   if(sitting){
-    setBone(ch,'Bip01 L Thigh',1.35,0,0.02); setBone(ch,'Bip01 R Thigh',1.35,0,-0.02);
+    setBone(ch,'Bip01 L Thigh',1.32,0,-0.03); setBone(ch,'Bip01 R Thigh',1.32,0,0.03);
     setBone(ch,'Bip01 L Calf',-1.3,0,0); setBone(ch,'Bip01 R Calf',-1.3,0,0);
   }
   setBone(ch,'Bip01 L UpperArm',0.85,0,0.35); setBone(ch,'Bip01 R UpperArm',0.85,0,-0.35);
@@ -11863,18 +11888,30 @@ function attachRealHands() {
       } } });
     const wrap = new THREE.Group();
     m.scale.set((mirror ? -0.12 : 0.12) * squeeze, 0.12, 0.12); // c99 exact: human hand ~16cm; grip squeezed
-    m.rotation.x = -1.85; // fingers forward (-z) and slightly down
-    m.position.set(0, 0.02, 0.06);
+    m.rotation.set(-Math.PI/2, Math.PI, 0); // native palm +z/fingers +y -> palm down, fingers forward, back/fingernails up (eye view, verified isolated render)
+    m.position.set(0, 0.03, -0.07); // wrist opening back under forearm, fingers forward
     wrap.add(m);
     // c99 exact forearm/cuff; sleeve keeps c99 radii, only shortened
     // (0.95 -> 0.52) so it exits the bottom corner without a tube pillar.
     // Hand size/pose/position untouched.
-    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.042, 0.34, 16), MAT(0x8d5524, { roughness: 0.65 }));
-    forearm.rotation.x = Math.PI / 2 - 0.06; forearm.position.set(0, -0.01, 0.10); wrap.add(forearm);
-    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.068, 0.52, 16), MAT(0x0b6e3c, { roughness: 0.9 }));
-    sleeve.name='player-sleeve'; sleeve.rotation.x = Math.PI / 2 - 0.06; sleeve.position.set(0, -0.015, 0.34); wrap.add(sleeve);
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.049, 0.055, 16), MAT(0xfacc15, { roughness: 0.9 }));
-    cuff.rotation.x = Math.PI / 2 - 0.06; cuff.position.set(0, -0.012, 0.17); wrap.add(cuff);
+    // Skin forearm angled down/out to the bottom corner; sleeve is only a
+    // short narrow cuff band exiting the frame — never a green pillar
+    // pointing at the camera (Shem landscape screenshot).
+    const out = mirror ? -1 : 1;
+    // Segments aligned wrist -> bottom corner so forearm/cuff/short sleeve
+    // stay connected to the hand in both orientations, never pillars.
+    const segTo = (a, b, r1, r2, mat, name) => {
+      const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
+      const d = B.clone().sub(A), len = d.length();
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, len, 14), mat);
+      mesh.position.copy(A).add(B).multiplyScalar(0.5);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+      if (name) mesh.name = name;
+      wrap.add(mesh); return mesh;
+    };
+    segTo([0, 0.025, 0.02], [out * 0.085, -0.125, 0.23], 0.034, 0.029, MAT(0x8d5524, { roughness: 0.65 }));
+    segTo([out * 0.085, -0.125, 0.23], [out * 0.11, -0.165, 0.29], 0.040, 0.038, MAT(0xfacc15, { roughness: 0.9 }));
+    segTo([out * 0.11, -0.165, 0.29], [out * 0.15, -0.235, 0.40], 0.052, 0.045, MAT(0x0b6e3c, { roughness: 0.9 }), 'player-sleeve');
     return wrap;
   };
   handReachR = mk('hand-reach', false);
@@ -11952,9 +11989,9 @@ function updateHands(dt, moving) {
   carrySway.tiltX += (targetTiltX - carrySway.tiltX) * k2;
   carrySway.x += ((holding ? clamp(-strafeVel * 0.016, -0.05, 0.05) + sway : 0) - carrySway.x) * k;
   const portraitHands = innerWidth < innerHeight;
-  const handX = portraitHands ? 0.155 : 0.235; // c99 exact spacing, both hands visible in portrait
+  const handX = portraitHands ? 0.155 : 0.24; // c99 exact spacing, both hands visible in portrait
   const seatedScale = (typeof danfo !== 'undefined' && danfo.riding) ? 0.92 : 1;
-  const handScale = (portraitHands ? 0.62 : 0.7) * seatedScale; // c99 exact adult scale
+  const handScale = (portraitHands ? 0.84 : 0.86) * seatedScale; // c99 exact adult scale
   handR.scale.setScalar(handScale); handL.scale.setScalar(handScale);
   if (holding) {
     handL.visible = true; carryBox.visible = true;
@@ -11964,10 +12001,10 @@ function updateHands(dt, moving) {
     carryBox.position.set(carrySway.x, (G.carryingCrate?(portraitHands?-0.55:-0.44):-0.44) + bob * 0.7, G.carryingCrate?(portraitHands?-0.85:-0.80):-0.64);
     // Adult hands gripping the crate sides, fingers wrapping the front edge
     const gripX = portraitHands ? 0.19 : 0.21;
-    handR.position.set(gripX + carrySway.x, (portraitHands?-0.42:-0.31) + bob, -0.68);
-    handL.position.set(-gripX + carrySway.x, (portraitHands?-0.42:-0.31) - bob, -0.68);
-    handR.rotation.set(0.1 + carrySway.tiltX * 0.4, -0.35 + carrySway.yaw * 0.6, 0.15 + carrySway.tiltZ * 0.7);
-    handL.rotation.set(0.1 + carrySway.tiltX * 0.4, 0.35 + carrySway.yaw * 0.6, -0.15 + carrySway.tiltZ * 0.7);
+    handR.position.set(gripX + carrySway.x, (portraitHands?-0.41:-0.33) + bob, -0.66);
+    handL.position.set(-gripX + carrySway.x, (portraitHands?-0.41:-0.33) - bob, -0.66);
+    handR.rotation.set(-0.45 + carrySway.tiltX * 0.4, -0.32 + carrySway.yaw * 0.6, 0.22 + carrySway.tiltZ * 0.7); // backs up, palms inward on crate sides
+    handL.rotation.set(-0.45 + carrySway.tiltX * 0.4, 0.32 + carrySway.yaw * 0.6, -0.22 + carrySway.tiltZ * 0.7);
   } else {
     handL.visible = true; carryBox.visible = false; // left hand idle, mirrored
     // Relaxed carry: backs to camera, palms inward, fingers forward-down.
@@ -11978,10 +12015,17 @@ function updateHands(dt, moving) {
       : seatedBus ? -0.075 : (!moving ? -0.015 : 0) - lookDown * 0.2; // hands rest on lap in Danfo, still visible
     const postureReach = homePosture.kind ? 0.05 : 0;
     const roll = Math.sin(player.bobT * 0.5) * (moving ? 0.05 : 0.012);
-    handR.position.set(handX + sway, (portraitHands ? -0.295 : -0.28) + postureDrop + bob + reach * 0.07, -0.68 - postureReach - reach * 0.2); // c99 exact
-    handR.rotation.set(0.22 - reach * 0.35, -0.28, 0.18 + roll); // c99 exact pose
-    handL.position.set(-handX - sway, (portraitHands ? -0.305 : -0.29) + postureDrop - bob, -0.68 - postureReach); // c99 exact
-    handL.rotation.set(0.18, 0.28, -0.18 + roll); // slight asymmetry, not mirrored robots
+    if (seatedBus) { // lap: knees/hands together, natural, not spread apart
+      handR.position.set(0.09, -0.31 + bob, -0.54);
+      handL.position.set(-0.09, -0.315 - bob, -0.54);
+      handR.rotation.set(-0.72, -0.12, 0.06 + roll); // palms down on thighs, backs up
+      handL.rotation.set(-0.72, 0.12, -0.06 + roll);
+    } else {
+      handR.position.set(handX + sway, (portraitHands ? -0.28 : -0.21) + postureDrop + bob + reach * 0.07, -0.60 - postureReach - reach * 0.2);
+      handR.rotation.set(-0.52 - reach * 0.2, -0.20, 0.12 + roll); // backs/fingernails to eye, palms down-inward
+      handL.position.set(-handX - sway, (portraitHands ? -0.29 : -0.22) + postureDrop - bob, -0.60 - postureReach);
+      handL.rotation.set(-0.52, 0.20, -0.12 + roll);
+    }
   }
   const hp = window.__handPose; // QA pose override (screenshot calibration)
   if (hp) for (const [h, side] of [[handR, 1], [handL, -1]]) {
@@ -12499,7 +12543,7 @@ function updateBicycle(dt,fx,fz){
 }
 
 function updatePlayer(dt) {
-  player.pitch = clamp(player.pitch, -1.22, 1.35); // shoe tips bottom edge, no pelvis shell
+  player.pitch = clamp(player.pitch, (danfo.riding && !danfo.alighting) ? -0.42 : -1.22, 1.35); // seated: no broken lap view
   if (typeof danfo !== 'undefined' && (danfo.riding || danfo.boarding || danfo.alighting)) {
     // Seated/boarding: Danfo carries you; look around freely, E alights.
     player.velX = 0; player.velZ = 0;
