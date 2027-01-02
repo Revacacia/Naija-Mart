@@ -191,7 +191,8 @@ real low-end device playtest is still the gate.
 ## Files
 
 - `src/main.js` — whole game · `src/style.css` — flat-colour UI
-- `public/models/human-*.glb` — four realistic Rocketbox customers (MIT, licence in `public/models/LICENSE-Rocketbox.txt`), mobile-optimized, procedural walk/idle
+- `public/models/human-*.glb` — four realistic Rocketbox customers (MIT, licence in `public/models/LICENSE-Rocketbox.txt`), mobile-optimized, Ajian pre-baked walk/carry/lift with procedural fallback
+- `public/motion/ajian-clips.json` — walk/carry/lift motion data from Ajian Motion (MIT, licence in `public/motion/LICENSE-AJIAN.txt`), retargeted offline to customer/staff rigs; Ajian character not used
 - `public/textures/` — skybox, asphalt, brick (CC0)
 - `qa.mjs` — full loop test + screenshots · `qa-mobile.mjs` — portrait vertical playable + auto-rotate toggle + landscape touch check · `qa-perf.mjs` — perf profile +
   low-end simulation (preview must be running for all)

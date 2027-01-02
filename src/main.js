@@ -487,6 +487,12 @@ function checkMilestones(announce = true) {
   } finally { _checkingMilestones = false; }
 }
 function renderGoalsPanel(body) {
+  if (bossChoicePending()) {
+    const row=document.createElement('div');row.className='prow';
+    row.innerHTML=`<div class="pinfo"><div class="pname">⭐ Boss Choice ready!</div><div class="psub">Pick 1 of 3 upgrades — each with a tradeoff</div></div>`;
+    const btn=document.createElement('button');btn.className='pbtn';btn.textContent='CHOOSE';
+    btn.onclick=()=>openPanel('bosschoice');row.appendChild(btn);body.appendChild(row);
+  }
   const st = checkMilestones(false);
   const head = document.createElement('div'); head.className = 'psub';
   head.style.cssText = 'padding:8px;font-weight:900;color:#0b6e3c;line-height:1.5';
@@ -606,9 +612,14 @@ const G = {
   bike:{x:-4.6,z:10.25,heading:0,riding:false,speed:0,steer:0,owned:false,condition:100,km:0}, pendingOpen:false, life:null,
 };
 const SAVE_KEY = 'naija-mart-save-v3';
+// Save integrity (launch hardening, no analytics/accounts): FNV-1a
+// checksum, previous good save as rotating backup, corrupt primary
+// falls back to backup instead of wiping progress.
+function saveChecksum(str){let h=0x811c9dc5;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}return h.toString(16);}
+let saveIntegrity={status:'unknown',version:null,recovered:false};
 function save() {
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({
+    const payload = {
       version: 6, savedAt: Date.now(),
       money: G.money, day: G.day, dayT: G.dayT, xp: G.xp, open: G.open,
       salesToday: G.salesToday, servedToday: G.servedToday, lostToday: G.lostToday,
@@ -642,14 +653,29 @@ function save() {
       progress:(typeof ensureProgressState==='function'?ensureProgressState():G.progress),
       delivery:(typeof ensureDeliveryState==='function'?(()=>{const d=ensureDeliveryState();return{issues:d.issues.filter(i=>!i.resolved).map(({boxRef,...rest})=>rest),stats:d.stats};})():G.delivery),
       life:(typeof ensureLifeState==='function'?ensureLifeState():G.life),
-    }));
+    };
+    const body=JSON.stringify(payload);
+    const prev=localStorage.getItem(SAVE_KEY);
+    if(prev){try{const pv=JSON.parse(prev);if(pv&&typeof pv.money==='number')localStorage.setItem(SAVE_KEY+'-backup',prev);}catch{}}
+    localStorage.setItem(SAVE_KEY, JSON.stringify({...payload,checksum:saveChecksum(body)}));
+    saveIntegrity={status:'saved',version:payload.version,recovered:false};
   } catch { /* private mode */ }
 }
 function loadSave() {
   if (params.get('reset')) { try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem('naija-mart-save-v2'); } catch {} return; }
   try {
-    const s = JSON.parse(localStorage.getItem(SAVE_KEY) || localStorage.getItem('naija-mart-save-v2') || 'null');
-    if (!s) return;
+    const parseSave=(raw)=>{ if(!raw)return null; try{const v=JSON.parse(raw);
+      if(!v||typeof v.money!=='number'||typeof v.day!=='number')return null;
+      if(v.checksum){const {checksum,...rest}=v;
+        if(saveChecksum(JSON.stringify(rest))!==checksum)return null;}
+      return v;}catch{return null;} };
+    let s = parseSave(localStorage.getItem(SAVE_KEY));
+    if (!s) { s = parseSave(localStorage.getItem(SAVE_KEY+'-backup'));
+      if (s) { saveIntegrity={status:'recovered-backup',version:s.version||null,recovered:true};
+        setTimeout(()=>toast('💾 Save recover from backup — your shop dey safe','good'),2500); } }
+    if (!s) s = parseSave(localStorage.getItem('naija-mart-save-v2'));
+    if (!s) { saveIntegrity={status:'fresh-or-unreadable',version:null,recovered:false}; return; }
+    if (!saveIntegrity.recovered) saveIntegrity={status:'loaded',version:s.version||null,recovered:false};
     if (typeof s.money === 'number') G.money = s.money;
     if (typeof s.day === 'number') G.day = s.day;
     if (typeof s.dayT === 'number') G.dayT = clamp(s.dayT, 0, 840);
@@ -5284,9 +5310,18 @@ const DANFO_CENTERLINE = [
 ];
 // District registry: streaming, minimap pins, street names and future
 // Oshodi/Onipanu/Ikorodu all hang off this table, not hardcoded Ikeja.
+// City data model (free-map-stack evaluation Jan 2): fictional city on
+// own coordinates, so no MapLibre/deck.gl/H3/PMTiles/OSM runtime — heavy,
+// real tiles mismatch the game world, ODbL attribution + offline tile
+// weight. Districts are data: status live/planned drives minimap pins,
+// streaming, Danfo expansion. OSM = planning reference only; if real
+// tiles ever ship, PMTiles+MapLibre + OSM attribution is the route.
 const DISTRICTS=[
-  {id:'ikeja',name:'Ikeja',bounds:[-160,62,-112,80],pin:[0,0],pinLabel:'🛒 MART'},
-  {id:'maryland',name:'Maryland',bounds:[58,164,4,78],pin:[138,30],pinLabel:'🛍 MARYLAND MALL'},
+  {id:'ikeja',name:'Ikeja',status:'live',bounds:[-160,62,-112,80],pin:[0,0],pinLabel:'🛒 MART'},
+  {id:'maryland',name:'Maryland',status:'live',bounds:[58,164,4,78],pin:[138,30],pinLabel:'🛍 MARYLAND MALL'},
+  {id:'oshodi',name:'Oshodi',status:'planned',bounds:[164,260,4,90],pin:[212,42],pinLabel:'🚧 OSHODI soon'},
+  {id:'onipanu',name:'Onipanu',status:'planned',bounds:[260,340,4,90],pin:[300,42],pinLabel:'🚧 ONIPANU soon'},
+  {id:'ikorodu',name:'Ikorodu',status:'planned',bounds:[340,470,-40,110],pin:[405,35],pinLabel:'🚧 IKORODU soon'},
 ];
 function districtAt(pos=player.pos){
   // Maryland wins in the overlap corridor east of Unity Road.
@@ -6023,6 +6058,9 @@ function buildDanfoCorridor() {
     let x=null,z=null;
     for(const back of[0,1.3])for(const along of[0,2.4,-2.4,4.8,-4.8]){
       const cx=x0+tx0*along-fx0*back,cz=z0+tz0*along-fz0*back;
+      const overlaps=(x1,x2,z1,z2)=>cx+hw>x1&&cx-hw<x2&&cz+hd>z1&&cz-hd<z2;
+      // Never intrude Naija Mart plot/frontage, rival plots or house compound
+      if(overlaps(-14,14,-11,12)||overlaps(-130,-104,-78,-62)||RIVAL_SHOPS.some(r=>overlaps(r.x-6,r.x+6,r.z-6,r.z+6)))continue;
       if(rectStreetDist(cx,cz,hw,hd)>=6.15){x=cx;z=cz;break;}
     }
     if(x===null){danfoCorridor.buildingsSkipped++;return null;}
@@ -10467,10 +10505,11 @@ async function loadModels() {
     }
     queueBusy = false;
   };
-  window.__ensureModel = (k) => {
+  window.__ensureModel = (k, priority=false) => {
     if (modelCache[k] || queued.has(k) || !ALL_MODELS[k]) return false;
     if (TOUCH_EARLY && (k === 'hero-jacaranda' || k === 'hero-cash-register')) return false;
-    queued.add(k); queue.push(k); pumpQueue(); return true;
+    queued.add(k); if (priority) queue.unshift(k); else queue.push(k);
+    pumpQueue(); return true;
   };
   window.__modelQueue = () => ({ loaded: Object.keys(modelCache), queued: [...queue] });
   // Need watcher: heavy models arrive only when the save/game calls for them.
@@ -10479,7 +10518,7 @@ async function loadModels() {
     if (G.genOwned) window.__ensureModel('hero-generator');
     if (G.pendingOrders.length) window.__ensureModel('truck-box');
     if (G.loan) window.__ensureModel('van-mini');
-    if (G.staff.roster.length) { window.__ensureModel('human-staff-female-adult-07'); window.__ensureModel('human-staff-male-adult-05'); }
+    if (G.staff.roster.length) { window.__ensureModel('human-staff-female-adult-07', true); window.__ensureModel('human-staff-male-adult-05', true); } // staff first: hired people must appear
     window.__ensureModel(['shoe-sneaker','shoe-oxford','shoe-slipper','shoe-boot'][clamp(G.home.shoe || 0, 0, 3)]);
     try { if (G.mode === 'playing' && nearestDanfoStop(player.pos).dist < 30) window.__ensureModel('danfo-classic'); } catch {}
     if (TOUCH_EARLY && G.mode === 'playing' && quality.level <= 2) {
@@ -11255,6 +11294,70 @@ function poseIdleInitial(ch) {
   setBone(ch, 'Bip01 L Calf', -0.04, 0, 0);
   setBone(ch, 'Bip01 R Calf', -0.04, 0, 0);
 }
+
+// ---- Ajian pre-baked motion (walk/carry/lift), poseHuman fallback ----
+// Motion data: Ajian Motion (MIT, notice in public/motion/LICENSE-AJIAN.txt),
+// retargeted offline onto customer + staff Bip01 rigs, quantized int16,
+// lazy-fetched so first load/phone bundle stay light. Until it arrives
+// (or if fetch fails) poseHuman procedural gait runs exactly as before.
+const ajian = { ready:false, clips:null, loading:false };
+function loadAjianMotion() {
+  if (ajian.loading || ajian.ready) return;
+  ajian.loading = true;
+  fetch('motion/ajian-clips.json').then(r=>r.ok?r.json():null).then(data=>{
+    if (!data?.customer?.walk) return;
+    const dec = (b64)=>{ const bin=atob(b64); const u=new Uint8Array(bin.length);
+      for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i); return new Int16Array(u.buffer); };
+    for (const rig of ['customer','staff']) for (const k of Object.keys(data[rig])) {
+      const c=data[rig][k]; c.hipArr=dec(c.hip);
+      c.trackArr={}; for(const b of Object.keys(c.tracks)) c.trackArr[b]=dec(c.tracks[b]);
+    }
+    ajian.clips=data; ajian.ready=true;
+  }).catch(()=>{}).finally(()=>{ ajian.loading=false; });
+}
+const _aq1=new THREE.Quaternion(), _aq2=new THREE.Quaternion();
+function ajianClipFor(ch, moving) {
+  if (!ajian.ready) return null;
+  const rig = ch.modelName?.startsWith('human-staff-') ? 'staff' : 'customer';
+  let name = null;
+  if (ch.carrying) name='carry';
+  else if (ch.working==='stock' || ch.reaching) name='lift';
+  else if (moving) name='walk';
+  if (!name) return null;
+  return { name, rig, clip: ajian.clips[rig][name] };
+}
+// Returns true when baked pose applied. Playback rate matches ground
+// speed to the clip's authored travel speed (walk 1.17 m/s) so feet
+// plant instead of sliding; loop crossfades the seam.
+function applyAjianPose(ch, dt, moving, speed) {
+  const sel = ajianClipFor(ch, moving);
+  if (!sel) { ch.ajianClip=null; return false; }
+  const { clip, name } = sel;
+  if (ch.ajianClip !== name) { ch.ajianClip=name; ch.ajianT=(ch.phase||0)%clip.duration; }
+  const rate = name==='walk' ? clamp(speed/Math.max(0.4,clip.speed||1.17),0.55,1.9)
+    : name==='carry' ? clamp(speed/Math.max(0.35,clip.speed||0.54),0.6,2.2) : 1;
+  ch.ajianT = (ch.ajianT + dt*rate) % clip.duration;
+  const f = ch.ajianT*clip.fps, f0=Math.floor(f)%clip.frames, f1=(f0+1)%clip.frames, mix=f-Math.floor(f);
+  // seam crossfade: last 0.25s blends toward frame 0 pose via f1 wrap (mix handles it)
+  for (const boneName of ajian.clips.meta.bones) {
+    const bone=ch.bones[boneName]; const arr=clip.trackArr[boneName];
+    if (!bone||!arr) continue;
+    _aq1.set(arr[f0*4]/32767,arr[f0*4+1]/32767,arr[f0*4+2]/32767,arr[f0*4+3]/32767);
+    _aq2.set(arr[f1*4]/32767,arr[f1*4+1]/32767,arr[f1*4+2]/32767,arr[f1*4+3]/32767);
+    if (_aq1.dot(_aq2)<0) _aq2.set(-_aq2.x,-_aq2.y,-_aq2.z,-_aq2.w);
+    bone.quaternion.copy(_aq1).slerp(_aq2,mix).normalize();
+  }
+  const pelvis=ch.bones['Bip01Pelvis'];
+  if (pelvis && ch.ajianPelvisY===undefined) ch.ajianPelvisY=pelvis.position.y;
+  if (pelvis) {
+    const bob=(clip.hipArr[f0]*(1-mix)+clip.hipArr[f1]*mix)/(sel.rig==='staff'?10:1000);
+    pelvis.position.y=ch.ajianPelvisY+bob;
+  }
+  ch.model.position.y=0;
+  if (ch.uniform) ch.uniform.position.y=0;
+  return true;
+}
+
 function poseHuman(ch, dt, moving, speed) {
   // Distant/idle people don't need 60Hz bone updates (lag fix); accumulate
   // dt so gait/blend stay correct when the pose does update.
@@ -11265,10 +11368,12 @@ function poseHuman(ch, dt, moving, speed) {
   dt = ch._poseAcc; ch._poseAcc = 0;
   ch.blend += ((moving ? 1 : 0) - ch.blend) * Math.min(1, dt * 7);
   const w = ch.blend;
+  const ajianApplied = applyAjianPose(ch, dt, moving, speed);
   if (moving) ch.gait += dt * (3.9 + speed * 2.0); // stride matched to ground speed
   const t = performance.now() / 1000 + ch.phase;
   const s = Math.sin(ch.gait), c = Math.cos(ch.gait);
   const breathe = Math.sin(t * 1.5) * 0.012;
+  if (!ajianApplied) { // procedural fallback gait (Ajian clip covers this when loaded)
   // Legs: thigh swing, knee bends on swing-through, ankle compensates.
   setBone(ch, 'Bip01 L Thigh', s * 0.36 * w, 0, 0.015);
   setBone(ch, 'Bip01 R Thigh', -s * 0.36 * w, 0, -0.015);
@@ -11287,6 +11392,7 @@ function poseHuman(ch, dt, moving, speed) {
   setBone(ch, 'Bip01 R UpperArm', s * 0.24 * w * armSwing, 0, -hang + breathe);
   setBone(ch, 'Bip01 L Forearm', -(0.18 + Math.max(0, s) * 0.15 * w * armSwing), 0, -0.22);
   setBone(ch, 'Bip01 R Forearm', -(0.18 + Math.max(0, -s) * 0.15 * w * armSwing), 0, 0.22);
+  } // end procedural fallback base
   if ((ch.hasBasket && ch.basketMesh?.visible) || ch.bagMesh?.visible) {
     // left hand grips the basket/bag handle at their side: arm hangs
     // slightly out, soft elbow, no swing through the basket.
@@ -11306,7 +11412,7 @@ function poseHuman(ch, dt, moving, speed) {
     setBone(ch, 'Bip01 R UpperArm', 0.16 + e * 0.30, 0, -(0.92 - e * 0.18));
     setBone(ch, 'Bip01 R Forearm', 0.28 + e * 1.05, 0, -(0.06 + e * 0.02));
   }
-  if (ch.reaching && !ch.placing) {
+  if (ch.reaching && !ch.placing && !ajianApplied) {
     // right hand reaches to the shelf to pick a product into the basket
     const reach = Math.sin(t * 2.6);
     setBone(ch, 'Bip01 R UpperArm', 0.88 + reach * 0.12, 0, -0.42);
@@ -11324,7 +11430,7 @@ function poseHuman(ch, dt, moving, speed) {
     setBone(ch, 'Bip01 Spine', 0.14, 0, 0);
     setBone(ch, 'Bip01 Head', 0.22, 0, 0);
   }
-  if (ch.carrying) {
+  if (ch.carrying && !ajianApplied) {
     // both arms forward/down, holding a delivery box against the body
     // Rocketbox bone X sign: POSITIVE swings arms FORWARD (negative put
     // hands behind the back while the box floated in front — Shem spotted)
@@ -11362,7 +11468,7 @@ function poseHuman(ch, dt, moving, speed) {
     setBone(ch, 'Bip01 L UpperArm', 0.72 + reach * 0.14, 0, 0.55);
     setBone(ch, 'Bip01 L Forearm', 0.42, 0, 0.08);
     setBone(ch, 'Bip01 Head', 0.24, Math.sin(t * 1.4) * 0.08, 0);
-  } else if (ch.working === 'stock') {
+  } else if (ch.working === 'stock' && !ajianApplied) {
     const reach = Math.sin(t * 3.8 + ch.phase);
     setBone(ch, 'Bip01 R UpperArm', 1.0 + reach * 0.22, 0, -0.4);
     setBone(ch, 'Bip01 L UpperArm', 0.95 - reach * 0.22, 0, 0.4);
@@ -11435,6 +11541,7 @@ function poseHuman(ch, dt, moving, speed) {
     setBone(ch, 'Bip01 R UpperArm', s * 0.08 * w + Math.sin(t * 1.1) * 0.05 * (1 - w), 0, -1.22);
     setBone(ch, 'Bip01 R Forearm', 0.35 + Math.sin(t * 1.1 + 0.6) * 0.06 * (1 - w), 0, 0.1);
   }
+  if (!ajianApplied) {
   setBone(ch, 'Bip01 L Clavicle', 0, s * 0.05 * w, 0.03);
   setBone(ch, 'Bip01 R Clavicle', 0, s * 0.05 * w, -0.03);
   // Pelvis/spine/head: hip roll + counter-rotation, bob, idle breathing.
@@ -11445,6 +11552,7 @@ function poseHuman(ch, dt, moving, speed) {
   setBone(ch, 'Bip01 Head', Math.sin(t * 1.1) * 0.015 * (1 - w), Math.sin(t * 0.6) * 0.05 * (1 - w), 0);
   ch.model.position.y = Math.abs(c) * 0.02 * w;
   if (ch.uniform) ch.uniform.position.y = ch.model.position.y; // uniform rides the spine bob, never floats
+  }
 }
 function playClip(ch, clip, name) { ch.actionName = name; }
 
@@ -11737,24 +11845,18 @@ function attachRealHands() {
           if (mt[k]) mt[k].anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
       } } });
     const wrap = new THREE.Group();
-    const side = mirror ? -1 : 1;
-    m.scale.set((mirror ? -0.14 : 0.14) * squeeze, 0.14, 0.14); // human hand, fingers readable
-    m.rotation.x = -1.32; // fingers forward (-z), back of hand to camera
-    m.position.set(0, 0.03, -0.02);
+    m.scale.set((mirror ? -0.135 : 0.135) * squeeze, 0.135, 0.135); // adult real hand, eye-level first person
+    m.rotation.x = -1.85; // fingers forward (-z) and slightly down
+    m.position.set(0, 0.02, 0.06);
     wrap.add(m);
-    // Arm angled down-and-out so the SHORT tapered sleeve exits the
-    // bottom edge quickly — no long green tube/pillar (Shem Jan 1).
-    const arm = new THREE.Group();
-    arm.rotation.set(1.02, side * -0.30, 0); // wrap tilts fingers down, arm still exits bottom
-    const segZ = (rElbow, rWrist, len, mat, z) => {
-      const mm = new THREE.Mesh(new THREE.CylinderGeometry(rElbow, rWrist, len, 16), mat);
-      mm.rotation.x = Math.PI / 2; mm.position.z = z; arm.add(mm); return mm;
-    };
-    segZ(0.031, 0.023, 0.13, MAT(0x8d5524, { roughness: 0.65 }), 0.065); // skin forearm
-    segZ(0.034, 0.032, 0.035, MAT(0xfacc15, { roughness: 0.9 }), 0.145); // cuff
-    const sleeve = segZ(0.047, 0.036, 0.15, MAT(0x0b6e3c, { roughness: 0.9 }), 0.235);
-    sleeve.name = 'player-sleeve'; // short sleeve, exits bottom, no cut end in frame
-    wrap.add(arm);
+    // Forearm + sleeve toward camera (narrower a82 geometry, no tube pillar,
+    // no angled arm lifting palms to camera).
+    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.032, 0.26, 16), MAT(0x8d5524, { roughness: 0.65 }));
+    forearm.rotation.x = Math.PI / 2 - 0.06; forearm.position.set(0, -0.01, 0.07); wrap.add(forearm);
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.042, 0.36, 16), MAT(0x0b6e3c, { roughness: 0.9 }));
+    sleeve.name='player-sleeve'; sleeve.rotation.x = Math.PI / 2 - 0.06; sleeve.position.set(0, -0.015, 0.30); wrap.add(sleeve);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.037, 0.05, 16), MAT(0xfacc15, { roughness: 0.9 }));
+    cuff.rotation.x = Math.PI / 2 - 0.06; cuff.position.set(0, -0.012, 0.15); wrap.add(cuff);
     return wrap;
   };
   handReachR = mk('hand-reach', false);
@@ -11832,20 +11934,20 @@ function updateHands(dt, moving) {
   carrySway.tiltX += (targetTiltX - carrySway.tiltX) * k2;
   carrySway.x += ((holding ? clamp(-strafeVel * 0.016, -0.05, 0.05) + sway : 0) - carrySway.x) * k;
   const portraitHands = innerWidth < innerHeight;
-  const handX = portraitHands ? 0.115 : 0.24; // inward of joystick/USE, both visible
+  const handX = portraitHands ? 0.185 : 0.26; // restored earlier real-hands spacing
   const seatedScale = (typeof danfo !== 'undefined' && danfo.riding) ? 0.92 : 1;
-  const handScale = (portraitHands ? 0.55 : 0.60) * seatedScale;
-  handR.scale.setScalar(handScale); handL.scale.setScalar(handScale);
+  const handScale = (portraitHands ? 0.68 : 0.76) * seatedScale; // restored earlier scale
+  const squashK = 1 + (player.squash || 0) * 2.2; handR.scale.set(handScale, handScale * squashK, handScale); handL.scale.set(handScale, handScale * squashK, handScale);
   if (holding) {
     handL.visible = true; carryBox.visible = true;
-    carryBox.scale.setScalar(G.carryingCrate ? 1.38 : 0.92); // big wooden crate fills both hands
+    carryBox.scale.setScalar(G.carryingCrate ? 1.05 : 0.82); // proper 3D crate, never screen-filling slab // big wooden crate fills both hands
     if (G.carryingCrate) carryBox.userData.band.material = MAT(0x8f6130);
-    carryBox.rotation.set(carrySway.tiltX, carrySway.yaw, carrySway.tiltZ);
-    carryBox.position.set(carrySway.x, (G.carryingCrate?-0.50:-0.42) + bob * 0.7, G.carryingCrate?-0.82:-0.62);
-    handR.position.set(handX*1.55 + carrySway.x, -0.34 + bob, -0.62);
-    handL.position.set(-handX*1.55 + carrySway.x, -0.34 - bob, -0.62);
-    handR.rotation.set(-0.12 + carrySway.tiltX * 0.4, -0.35 + carrySway.yaw * 0.6, 0.15 + carrySway.tiltZ * 0.7);
-    handL.rotation.set(-0.12 + carrySway.tiltX * 0.4, 0.35 + carrySway.yaw * 0.6, -0.15 + carrySway.tiltZ * 0.7);
+    carryBox.rotation.set(0.16 + carrySway.tiltX, -0.14 + carrySway.yaw, carrySway.tiltZ); // top+side visible
+    carryBox.position.set(carrySway.x, (G.carryingCrate?-0.50:-0.44) + bob * 0.7, G.carryingCrate?-0.74:-0.64);
+    handR.position.set(0.24 + carrySway.x, -0.42 + bob, -0.62);
+    handL.position.set(-0.24 + carrySway.x, -0.42 - bob, -0.62);
+    handR.rotation.set(0.1 + carrySway.tiltX * 0.4, -0.35 + carrySway.yaw * 0.6, 0.15 + carrySway.tiltZ * 0.7);
+    handL.rotation.set(0.1 + carrySway.tiltX * 0.4, 0.35 + carrySway.yaw * 0.6, -0.15 + carrySway.tiltZ * 0.7);
   } else {
     handL.visible = true; carryBox.visible = false; // left hand idle, mirrored
     // Relaxed carry: backs to camera, palms inward, fingers forward-down.
@@ -11856,10 +11958,10 @@ function updateHands(dt, moving) {
       : seatedBus ? -0.075 : (!moving ? -0.015 : 0) - lookDown * 0.2; // hands rest on lap in Danfo, still visible
     const postureReach = homePosture.kind ? 0.05 : 0;
     const roll = Math.sin(player.bobT * 0.5) * (moving ? 0.05 : 0.012);
-    handR.position.set(handX + sway, (portraitHands ? -0.27 : -0.26) + postureDrop + bob + reach * 0.07, -0.68 - postureReach - reach * 0.2);
-    handR.rotation.set(-0.18 - reach * 0.25, -0.20, 0.12 + roll); // fingers forward-down, backs up
-    handL.position.set(-handX - sway, (portraitHands ? -0.28 : -0.27) + postureDrop - bob, -0.68 - postureReach);
-    handL.rotation.set(-0.15, 0.20, -0.12 + roll); // slight asymmetry, not mirrored robots
+    handR.position.set(handX + sway, (portraitHands ? -0.36 : -0.34) + postureDrop + bob + reach * 0.07, -0.68 - postureReach - reach * 0.2);
+    handR.rotation.set(0.22 - reach * 0.35, -0.28, 0.18 + roll); // restored earlier pose
+    handL.position.set(-handX - sway, (portraitHands ? -0.37 : -0.35) + postureDrop - bob, -0.68 - postureReach);
+    handL.rotation.set(0.18, 0.28, -0.18 + roll); // slight asymmetry, not mirrored robots
   }
   const hp = window.__handPose; // QA pose override (screenshot calibration)
   if (hp) for (const [h, side] of [[handR, 1], [handL, -1]]) {
@@ -12419,7 +12521,12 @@ function updatePlayer(dt) {
   fx += joy.x; fz += -joy.y;
   const pad = pollGamepad(dt);
   fx += pad.x; fz += -pad.y;
-  const inputMag = Math.min(1, Math.hypot(fx, fz));
+  // Analogue curve: deadzone + expo, small tilts walk fine, full = full.
+  let inputMag = Math.min(1, Math.hypot(fx, fz));
+  if (inputMag > 0.001) {
+    const curved = inputMag <= 0.08 ? 0 : Math.pow((inputMag - 0.08) / 0.92, 1.35);
+    const scale = curved / inputMag; fx *= scale; fz *= scale; inputMag = curved;
+  }
   if (homePosture.kind) {
     player.speed = 0; player.velX = 0; player.velZ = 0;
     homePosture.inputGrace = Math.max(0, (homePosture.inputGrace || 0) - dt);
@@ -12442,7 +12549,7 @@ function updatePlayer(dt) {
   const moving = inputMag > 0.05 && !paying;
   const sprint = (keys.ShiftLeft || keys.ShiftRight || touchSprint || pad.sprint) && !G.carrying && !G.carryingCrate;
   const bodyMul = G.home.energy < 22 || G.home.hunger < 18 ? 0.88 : 1;
-  const speed = (G.carryingCrate ? 1.95 : G.carrying ? 2.6 : sprint ? 5.6 : 3.6) * inputMag * bodyMul; // furniture crate heavy!
+  const speed = (G.carryingCrate ? 1.95 : G.carrying ? 2.6 : sprint ? 5.6 : 3.6) * inputMag * bodyMul * perkMul('move'); // furniture crate heavy!
   if (moving || Math.hypot(player.velX, player.velZ) > 0.05) {
     const len = Math.hypot(fx, fz) || 1; fx /= len; fz /= len;
     const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
@@ -12450,9 +12557,17 @@ function updatePlayer(dt) {
     // right = (cos yaw, sin yaw). Drag right (yaw+) looks right (+x).
     const wx = moving ? (sin * fz + cos * fx) * speed : 0;
     const wz = moving ? (-cos * fz + sin * fx) * speed : 0;
-    const accel = Math.min(1, dt * 11); // smooth start/stop, no jerky launch
+    // Snappy accel, hard turnaround brake, momentum-preserving stop.
+    const dot = player.velX * wx + player.velZ * wz;
+    const rate = !moving ? 7.5 : dot < -0.5 ? 22 : Math.hypot(player.velX, player.velZ) < 0.4 ? 16 : 13;
+    const accel = 1 - Math.exp(-rate * dt);
+    const prevVx = player.velX, prevVz = player.velZ;
     player.velX += (wx - player.velX) * accel;
     player.velZ += (wz - player.velZ) * accel;
+    const accMag = Math.hypot(player.velX - prevVx, player.velZ - prevVz) / Math.max(dt, 0.001);
+    player.squashV = (player.squashV || 0) + ((-clamp(accMag * 0.0016, 0, 0.016) - (player.squash || 0)) * 90 - (player.squashV || 0) * 11) * dt;
+    player.squash = clamp((player.squash || 0) + player.squashV * dt, -0.02, 0.02);
+    player.feel = { rate, inputMag: +inputMag.toFixed(3), squash: +(player.squash||0).toFixed(4) };
     const beforeX = player.pos.x, beforeZ = player.pos.z;
     player.pos.x += player.velX * dt;
     player.pos.z += player.velZ * dt;
@@ -12494,12 +12609,19 @@ function updatePlayer(dt) {
         }
       }
     } else player.stuckT = 0;
-    if (player.speed < Math.hypot(player.velX, player.velZ) * 0.35) { player.velX *= 0.55; player.velZ *= 0.55; } // wall slide bleed
+    if (player.speed < Math.hypot(player.velX, player.velZ) * 0.35) { player.velX *= 0.78; player.velZ *= 0.78; } // wall slide keeps momentum
   } else { player.speed = 0; player.velX = 0; player.velZ = 0; }
-  camera.position.set(player.pos.x, EYE + (moving ? Math.abs(Math.sin(player.bobT)) * 0.03 : 0), player.pos.z);
+  camShake*=Math.exp(-7*dt);
+  const shakeY=camShake>0.0004?(Math.random()-0.5)*2*camShake:0;
+  camera.position.set(player.pos.x, EYE + (moving ? Math.abs(Math.sin(player.bobT)) * 0.03 : 0) + (player.squash || 0) + shakeY, player.pos.z);
+  // smoothed display rotation (controls stay instant, view glides)
+  if(camYaw===null){camYaw=player.yaw;camPitch=player.pitch;}
+  const camK=1-Math.exp(-22*dt);
+  camYaw+=angDiff(player.yaw,camYaw)*camK;
+  camPitch+=(player.pitch-camPitch)*camK;
   camera.rotation.order = 'YXZ';
-  camera.rotation.y = -player.yaw;
-  camera.rotation.x = player.pitch;
+  camera.rotation.y = -camYaw;
+  camera.rotation.x = camPitch;
   updateHands(dt, moving && player.speed > 0.3);
 }
 
@@ -13028,6 +13150,7 @@ function updateBubbles(dt) {
   for (const c of [...G.customers, ...G.collectors,
     ...(typeof loanVisit !== 'undefined' && loanVisit.shark ? [loanVisit.shark] : []),
     ...(typeof danfo !== 'undefined' && danfo.conductor ? [danfo.conductor] : []),
+    ...(typeof staffActors !== 'undefined' ? staffActors : []),
     ...(typeof landlord !== 'undefined' && landlord ? [landlord] : [])]) {
     if (!c.bubbleEl) continue;
     if (c.bubbleT > 0) c.bubbleT -= dt;
@@ -13970,6 +14093,202 @@ function goToWant(c, from = null) {
   }
   return c;
 }
+
+// ---- smart people layer (own implementation of general game-AI ideas) --
+// Distinct customer archetypes with different targets/pace/price sense,
+// action-announcing barks, queue morale (a calm social customer steadies
+// neighbours; an angry exit shakes them), a staff team leader whose
+// presence lifts morale, security investigation of disturbances, and
+// graduated suspicion (glance -> watch -> follow -> challenge) instead
+// of instant theft knowledge. Light off-screen simulation keeps the
+// street/competitor/staff world moving while the player is away.
+// Everything is throttled and allocation-light for low-end phones; no
+// save-format change (runtime fields only, old saves load untouched).
+const CUSTOMER_ROLES = {
+  planner:  { label:'planner',  speed:1.08, patience:1.0,  priceTol:1.0,  bark:0.35 },
+  browser:  { label:'browser',  speed:0.88, patience:1.35, priceTol:1.06, bark:0.5 },
+  bargain:  { label:'bargain hunter', speed:1.0, patience:0.9, priceTol:0.82, bark:0.65 },
+  hurried:  { label:'hurried',  speed:1.32, patience:0.55, priceTol:1.12, bark:0.45 },
+  social:   { label:'social',   speed:0.96, patience:1.25, priceTol:1.0,  bark:0.9 },
+  cautious: { label:'cautious', speed:0.92, patience:1.1,  priceTol:0.95, bark:0.4 },
+};
+const ROLE_BAG = ['planner','planner','browser','bargain','hurried','social','cautious','planner','browser','social'];
+const ROLE_ENTER_BARKS = {
+  planner:['List dey my hand — sharp sharp 📝','Na wetin I write I come buy'],
+  browser:['Make I look round small 👀','Wetin new for shelf today?'],
+  bargain:['Make I check price well-well 💰','Promo dey? Na bargain I dey find'],
+  hurried:['Abeg quick o, I dey rush 🏃','Danfo no go wait for me o'],
+  social:['Good day everybody! 😊','How market today, my people?'],
+  cautious:['Make I enter small-small…','Security dey? Okay, I fit relax'],
+};
+const ROLE_QUEUE_BARKS = {
+  planner:['Queue dey move, e go reach me'],
+  browser:['No rush, I dey look the shop'],
+  bargain:['Price check don do — na to pay remain'],
+  hurried:['Abeg make e quick small 🙏'],
+  social:['Make una calm, queue dey move 😊','Na small time, everybody go buy'],
+  cautious:['I dey wait my turn, no wahala'],
+};
+let smartBarkBudget = 0; // global throttle: max ~1 ambient bark / 2.5s
+function smartBark(c, text, angry=false, secs=2.6, force=false) {
+  if (!c || c.state==='gone') return false;
+  if (!force && smartBarkBudget > 0) return false;
+  if (c.bubbleT > 0.4 && !force) return false;
+  setBubble(c, text, angry, secs);
+  if (!force) smartBarkBudget = 2.5;
+  return true;
+}
+function assignCustomerRole(cust, opts={}) {
+  const role = opts.role && CUSTOMER_ROLES[opts.role] ? opts.role
+    : ROLE_BAG[Math.floor(Math.random()*ROLE_BAG.length)];
+  const def = CUSTOMER_ROLES[role];
+  cust.role = role; cust.roleLabel = def.label;
+  cust.walkSpeed = 1.12 * def.speed;
+  cust.patience = Math.max(8, cust.patience * def.patience * perkMul('patience'));
+  cust.patienceMax = Math.max(8, cust.patienceMax * def.patience);
+  cust.priceTol = def.priceTol * perkMul('priceTol');
+  cust.suspicion = 0; cust.suspicionStage = 'unaware';
+  cust.browseT = 0; cust.announcedQueue = false;
+  // Browser/social shoppers sometimes add one extra want (distinct target).
+  if ((role==='browser'||role==='social') && Math.random()<0.35) {
+    const extra = PRODUCTS.filter(p=>productSellable(p)&&productTotal(p.id)>0&&!cust.wants.includes(p.id));
+    if (extra.length) cust.wants.push(extra[Math.floor(Math.random()*extra.length)].id);
+  }
+  if (Math.random() < def.bark) {
+    const lines = ROLE_ENTER_BARKS[role];
+    setTimeout(()=>{ if(cust.state!=='gone'&&cust.state!=='leaving') smartBark(cust, lines[Math.floor(Math.random()*lines.length)]); }, 700+Math.random()*900);
+  }
+  return cust;
+}
+// Queue morale: a social/patient customer steadies neighbours; when a
+// customer storms out, nearby patience dips and people react aloud.
+function queueMoraleShock(source, amount=6) {
+  for (const o of G.customers) {
+    if (o===source || o.state==='leaving' || o.state==='gone') continue;
+    if (dist(o.pos, source.pos) < 5) {
+      o.patience = Math.max(2, o.patience - amount * (o.role==='social'?0.4:o.role==='hurried'?1.4:1));
+      if (Math.random()<0.4) smartBark(o, o.role==='social' ? 'Chai, make una calm abeg…' : 'Ah ah, wetin happen?', true, 2.4);
+    }
+  }
+}
+function updateQueueMorale(dt) {
+  // Calm anchor: social or patient customer in queue slowly restores
+  // neighbours' patience (capped), and announces it occasionally.
+  const q = queue().filter(c=>c.state==='queue');
+  const anchor = q.find(c=>c.role==='social') || q.find(c=>c.temperament==='patient');
+  if (!anchor) return;
+  for (const o of q) if (o!==anchor && dist(o.pos,anchor.pos)<4.5)
+    o.patience = Math.min(o.patienceMax, o.patience + dt*0.55);
+  anchor.moraleBarkT = (anchor.moraleBarkT||8) - dt;
+  if (anchor.moraleBarkT<=0) {
+    anchor.moraleBarkT = 14+Math.random()*10;
+    const lines = ROLE_QUEUE_BARKS[anchor.role] || ROLE_QUEUE_BARKS.social;
+    smartBark(anchor, lines[Math.floor(Math.random()*lines.length)], false, 2.6);
+  }
+}
+// Staff team leader: highest xp+morale on duty. Presence lifts morale
+// slowly and steadies work; protest/absence of leader drags morale.
+function staffLeader() {
+  const working = staffActors.filter(a=>!a.leaving && ['working','arriving'].includes(a.state));
+  if (!working.length) return null;
+  return working.sort((a,b)=>((b.rec.xp||0)+b.rec.morale)-((a.rec.xp||0)+a.rec.morale))[0];
+}
+let staffMoraleT = 0, staffBarkT = 0;
+function updateStaffMorale(dt) {
+  staffMoraleT -= dt; staffBarkT -= dt;
+  if (staffMoraleT > 0) return;
+  staffMoraleT = 5; // 0.2 Hz, phone-light
+  const leader = staffLeader();
+  for (const a of staffActors) {
+    if (a.leaving || a.state==='protest') continue;
+    const nearLeader = leader && a!==leader && dist(a.pos, leader.pos) < 7;
+    if (leader && a.state==='working') a.rec.morale = clamp(a.rec.morale + (nearLeader?0.35:0.12), 0, 100);
+    if (!leader && staffActors.length>1) a.rec.morale = clamp(a.rec.morale - 0.08, 0, 100);
+    a.isLeader = leader===a;
+  }
+  if (leader && staffBarkT<=0 && Math.random()<0.5) {
+    staffBarkT = 22+Math.random()*18;
+    const busy = queue().length>=3;
+    smartBark(leader, busy ? 'Team, queue dey — everybody sharp! 💪' : 'Team dey alright? Make we keep shop clean ✨', false, 2.8);
+  }
+}
+// Security investigation: disturbances (slip, angry exit, suspicious
+// lingering, long queue) pull security to look, announce, then return.
+const smartEvents = [];
+function reportDisturbance(x, z, kind) {
+  smartEvents.push({x, z, kind, t: performance.now()});
+  if (smartEvents.length>6) smartEvents.shift();
+}
+function suspicionStageOf(v){ return v>=75?'challenge':v>=50?'follow':v>=25?'watch':v>=8?'glance':'unaware'; }
+// Graduated suspicion: lingering at high-value shelves, darkness and
+// crowding raise it; being watched decays it when behaviour is normal.
+// Security reacts by stage instead of magically knowing about theft.
+function updateSuspicion(dt) {
+  const sec = staffActors.find(a=>a.rec.role==='security'&&!a.leaving&&a.state==='working');
+  for (const c of G.customers) {
+    if (c.state==='gone'||c.state==='leaving') continue;
+    let delta = -dt*1.6; // decays by default
+    if (c.state==='browsing') {
+      c.browseT=(c.browseT||0)+dt;
+      const p = c.wants[0] ? byId[c.wants[0]] : null;
+      if (c.browseT>6) delta += dt*2.2;
+      if (p && p.price>=2000) delta += dt*2.6;
+      if (G.dark) delta += dt*2.0;
+      if (c.role==='cautious') delta -= dt*1.2; // visibly careful shoppers read safe
+    } else c.browseT = Math.max(0,(c.browseT||0)-dt*2);
+    if (c.thief) delta += dt*14;
+    c.suspicion = clamp((c.suspicion||0)+delta, 0, 100);
+    const stage = suspicionStageOf(c.suspicion);
+    if (stage!==c.suspicionStage) {
+      c.suspicionStage = stage;
+      if (sec && stage==='watch') smartBark(sec,'I dey watch this side 👀',false,2.4);
+      if (sec && stage==='follow') smartBark(sec,'Oga/Madam, I fit help you find something? 🛡️',false,2.8);
+      if (stage==='challenge' && !c.thief) { c.suspicion=55; c.suspicionStage='follow';
+        smartBark(c,'I just dey look price o, no vex',false,2.6); }
+    }
+  }
+  return sec;
+}
+// Light off-screen world simulation: while the player is at home or far
+// east (Maryland), the street/competitor/staff world keeps ticking in
+// abstract — competitor footfall, street mood, staff morale drift —
+// capped so it can never farm money or break the economy.
+const offscreen = { t:0, competitorSales:0, streetMood:50, ticks:0, lastEvent:'' };
+function updateOffscreenWorld(dt) {
+  offscreen.t -= dt;
+  if (offscreen.t > 0) return;
+  offscreen.t = 20; offscreen.ticks++;
+  const away = G.atHome || player.pos.x > 45;
+  const mood = ensureLifeState().mood;
+  const footfall = mood==='busy'?3:mood==='slow'?1:2;
+  offscreen.streetMood = clamp(offscreen.streetMood + (Math.random()-0.46)*6, 5, 95);
+  if (cityCompetitors()) offscreen.competitorSales += Math.round(footfall*(0.6+Math.random()*0.8)*100);
+  if (!away) return;
+  // Shop keeps living under staff: morale drift + rare honest report.
+  const leader = staffLeader();
+  for (const a of staffActors) if (!a.leaving && a.state==='working')
+    a.rec.morale = clamp(a.rec.morale + (leader?0.25:-0.15), 0, 100);
+  if (G.open && staffOnDuty('cashier') && Math.random()<0.3) {
+    offscreen.lastEvent = 'staff holding shop';
+    toast('🏪 Staff dey hold shop while you dey away — queue dey move','good');
+  } else if (cityCompetitors() && Math.random()<0.25) {
+    offscreen.lastEvent = 'competitor busy';
+    toast('👀 Mama T shop dey busy while you dey away — fair price + full shelf go win customers back');
+  }
+}
+function smartPeopleState() {
+  const leader = staffLeader();
+  return {
+    customers: G.customers.map(c=>({name:c.name, role:c.role||null, state:c.state,
+      suspicion:Math.round(c.suspicion||0), suspicionStage:c.suspicionStage||'unaware',
+      patience:Math.round(c.patience), walkSpeed:+(c.walkSpeed||1.12).toFixed(2)})),
+    leader: leader ? {name:leader.rec.name, role:leader.rec.role, morale:Math.round(leader.rec.morale)} : null,
+    security: staffActors.filter(a=>a.rec.role==='security').map(a=>({name:a.rec.name, task:a.task?.kind||null, label:a.taskLabel||null})),
+    disturbances: smartEvents.map(e=>e.kind),
+    offscreen: {...offscreen},
+  };
+}
+
 function spawnCustomer(wantIds = null, opts = {}) {
   if (!HUMAN_MODELS.some((m) => modelCache[m])) return null; // humans still loading/failed: never crash the loop
   // Collectors at the door intimidate most customers away.
@@ -14047,6 +14366,7 @@ function spawnCustomer(wantIds = null, opts = {}) {
   }
   cust.umbrellaPrevZ = ch.obj.position.z;
   lifeAssignCustomer(cust, wantIds);
+  assignCustomerRole(cust, opts);
   goToWant(cust, null);
   if (homePlot) cust.path = [{ x: homePlot.x, z: 22.2 }, { x: 0.45, z: 13.9 }, ...cust.path]; // cross the street
   G.customers.push(cust);
@@ -14119,6 +14439,8 @@ function leaveAngry(c, reason = 'wait') {
   setBubble(c, reason === 'slip' ? 'Ah! I don slip! Una wan kill person?' : ANGRY_LEAVE[Math.floor(Math.random() * ANGRY_LEAVE.length)], true, 3.4);
   G.lostToday++; lifeBadOutcome(c,'wait'); bumpRep(reason==='slip'?-1.6:-1.1, reason==='slip'?'slip scare':'customer wait tire');
   toast(reason === 'slip' ? `😱 ${c.name} slip for water, vex comot! Mop am quick!` : `😡 ${c.name} wait tire, vex comot without buying!`, 'bad');
+  queueMoraleShock(c, reason==='slip'?8:6);
+  reportDisturbance(c.pos.x, c.pos.z, reason==='slip'?'slip':'angry-exit');
   SFX.error();
   sendHome(c);
 }
@@ -14160,6 +14482,7 @@ function slipOnWater(c, puddle) {
   setBubble(c, 'Ah ah! Water for floor!', true, 3);
   SFX.thud(c.pos);
   toast(`💦 ${c.name} don slip for water splash!`, 'bad');
+  reportDisturbance(c.pos.x, c.pos.z, 'slip');
   // nearby customers scared: patience drops, some abandon and leave
   for (const o of G.customers) {
     if (o === c || o.state === 'leaving' || o.state === 'gone' || o.state === 'slipped') continue;
@@ -14191,6 +14514,9 @@ function finishShopping(c) {
     returnBasket(c); G.lostToday++; sendHome(c);
   } else {
     c.state = 'toQueue';
+    if (!c.announcedQueue) { c.announcedQueue = true;
+      const lines = ROLE_QUEUE_BARKS[c.role] || ['Make I go pay 🧾'];
+      smartBark(c, c.role==='hurried' ? 'I don finish — make I pay quick 🏃' : lines[Math.floor(Math.random()*lines.length)]); }
     c.queueSeq = queueSeq++; // order fixed now, not on arrival scramble
     const lane = pickCheckoutLane(); c.laneId = lane?.id;
     c.path = routeToQueue(c.pos, [], Math.max(0, laneQueue(lane).indexOf(c)), lane);
@@ -14220,7 +14546,7 @@ function decideAtShelf(c) {
   } else if (!productSellable(p)) {
     setBubble(c, `Ah, ${p.short} licence don expire — una no fit sell am?`, true, 3);
     c.mood = 'sad'; G.stockoutToday++;
-  } else if (p.price > p.fair * 1.4 || (p.price > p.fair * 1.25 && Math.random() < 0.85) || (p.price > p.fair * 1.15 && Math.random() < 0.55) || (p.price > p.fair * 1.08 && Math.random() < 0.35) || (p.price > p.fair * 1.02 && Math.random() < 0.08)) {
+  } else if (p.price > p.fair * 1.4 * (c.priceTol||1) || (p.price > p.fair * 1.25 * (c.priceTol||1) && Math.random() < 0.85) || (p.price > p.fair * 1.15 * (c.priceTol||1) && Math.random() < 0.55) || (p.price > p.fair * 1.08 * (c.priceTol||1) && Math.random() < 0.35) || (p.price > p.fair * 1.02 * (c.priceTol||1) && Math.random() < 0.08)) {
     customerSay(c, PRICEY, true); c.mood = 'angry';
   } else {
     const row = takeFromInst(inst, p.id);
@@ -15557,7 +15883,7 @@ function finishCheckout() {
   SFX.cash();
   { const ci = activeCheckoutInst(); if (ci) artBurst(ci.x, 1.35, ci.z, 'cash', 22); }
   const paidTotal = Math.max(0, Math.round(((co.method === 'cash' ? (co.cashTotal ?? roundCash10(co.total)) : co.total) - (co.staffChangeLoss || 0)) * (marketingActive('promo') ? 0.95 : 1)));
-  G.money += paidTotal; G.salesToday += paidTotal; G.servedToday++; lifeSaleOutcome(cust, paidTotal); bumpRep(0.45,'good service');
+  G.money += paidTotal; G.salesToday += paidTotal; G.servedToday++; lifeSaleOutcome(cust, paidTotal); maybeSurpriseReward(cust); bumpRep(0.45,'good service');
   { const pr = ensureProgressState(); pr.lifetimeSales += paidTotal; pr.lifetimeServed++;
     pr.bestDaySales = Math.max(pr.bestDaySales, G.salesToday); }
   G.xp += 10;
@@ -16055,7 +16381,7 @@ function openPanel(mode) {
   document.body.classList.toggle('panel-competitor', mode === 'competitor');
   $('panel').classList.remove('hidden');
   $('panel-title').textContent = mode === 'build' ? '🔨 Build'
-    : mode === 'order' ? '📦 Order stock' : mode === 'competitor' ? `🏪 ${(activeRival && rivalInside(activeRival)) ? activeRival.name + ' (' + activeRival.owner + ')' : 'Mama T Store'} prices vs yours` : mode === 'staffTalk' ? '🙏 Staff talk — complaint' : mode === 'staff' ? '👥 Staff' : mode === 'goals' ? '🎯 Expansion' : mode === 'lights' ? '💡 Lights' : mode === 'life' ? '🌟 Life' : mode === 'inventory' ? '🧺 Inventory' : '🏷 Prices';
+    : mode === 'order' ? '📦 Order stock' : mode === 'competitor' ? `🏪 ${(activeRival && rivalInside(activeRival)) ? activeRival.name + ' (' + activeRival.owner + ')' : 'Mama T Store'} prices vs yours` : mode === 'staffTalk' ? '🙏 Staff talk — complaint' : mode === 'staff' ? '👥 Staff' : mode === 'goals' ? '🎯 Expansion' : mode === 'lights' ? '💡 Lights' : mode === 'life' ? '🌟 Life' : mode === 'inventory' ? '🧺 Inventory' : mode === 'bosschoice' ? '⭐ Boss Choice' : '🏷 Prices';
   document.querySelectorAll('#panel-tabs button').forEach((b) =>
     b.classList.toggle('active', b.dataset.tab === mode));
   renderPanel();
@@ -16122,6 +16448,159 @@ function renderInventoryPanel(body){
       e.textContent='No furniture yet — ORDER app → shelves/terminal first.';body.appendChild(e);}
   }
 }
+// ---- boss choice: pick 1 of 3 upgrades (own design) ----
+// Earned at milestone thresholds, never forced (LATER keeps pending),
+// every perk a tradeoff route: slow days stay slow, no pure power.
+// Stored in G.flags (save-safe; old saves simply have none).
+const BOSS_PERKS=[
+ {id:'calm',icon:'🧘',name:'Calm Shop',gain:'Customers +12% patience',cost:'Footfall -4% (quiet shop)',apply:{patience:1.12,footfall:0.96}},
+ {id:'bold',icon:'💎',name:'Bold Prices',gain:'Customers accept +8% prices',cost:'Patience -8%',apply:{priceTol:1.08,patience:0.92}},
+ {id:'cheap',icon:'🎉',name:'Cheap & Cheerful',gain:'Footfall +10%',cost:'Price tolerance -6%',apply:{footfall:1.10,priceTol:0.94}},
+ {id:'team',icon:'🤝',name:'Team Spirit',gain:'Staff morale recovery +25%',cost:'Upkeep -₦300/day feel',apply:{team:1.25}},
+ {id:'watch',icon:'👁️',name:'Sharp Eye',gain:'Security suspicion +30% faster',cost:'Customer patience -6%',apply:{watch:1.30,patience:0.94}},
+ {id:'hustle',icon:'🏃',name:'Hustle Energy',gain:'You move +6% faster',cost:'Energy drain +15%',apply:{move:1.06}},
+];
+function bossPerksOwned(){return G.flags.bossPerks||[];}
+function perkMul(key){let m=1;for(const id of bossPerksOwned()){const pk=BOSS_PERKS.find(b=>b.id===id);if(pk?.apply[key])m*=pk.apply[key];}return m;}
+function bossChoicePending(){
+  return Math.floor(milestonePoints()/3)>bossPerksOwned().length
+    && BOSS_PERKS.some(b=>!bossPerksOwned().includes(b.id));
+}
+let bossChoiceOffer=null;
+function rollBossChoice(){
+  const copy=BOSS_PERKS.filter(b=>!bossPerksOwned().includes(b.id));
+  bossChoiceOffer=[];
+  while(bossChoiceOffer.length<Math.min(3,copy.length))
+    bossChoiceOffer.push(copy.splice(Math.floor(Math.random()*copy.length),1)[0].id);
+  return bossChoiceOffer;
+}
+function pickBossPerk(id){
+  if(!bossChoiceOffer?.includes(id))return false;
+  G.flags.bossPerks=[...bossPerksOwned(),id]; bossChoiceOffer=null;
+  const pk=BOSS_PERKS.find(b=>b.id===id);
+  toast(`${pk.icon} Boss choice: ${pk.name} — ${pk.gain}. Tradeoff: ${pk.cost}`,'good');
+  SFX.cash(); updateHUD(); save(); closePanel(); return true;
+}
+function renderBossChoicePanel(body){
+  if(!bossChoiceOffer)rollBossChoice();
+  const intro=document.createElement('div');intro.className='psub';
+  intro.style.cssText='padding:8px;font-weight:800;line-height:1.5';
+  intro.innerHTML=`⭐ <b>Boss Choice</b> — milestone reward. Pick <b>ONE</b>. Every route get gain + tradeoff. LATER keeps am pending, no force.`;
+  body.appendChild(intro);
+  for(const id of bossChoiceOffer){const pk=BOSS_PERKS.find(b=>b.id===id);
+    const row=document.createElement('div');row.className='prow';
+    row.innerHTML=`<div class="pinfo"><div class="pname">${pk.icon} ${pk.name}</div><div class="psub">✅ ${pk.gain}<br>⚖️ ${pk.cost}</div></div>`;
+    const btn=document.createElement('button');btn.className='pbtn';btn.textContent='PICK';
+    btn.onclick=()=>pickBossPerk(id);row.appendChild(btn);body.appendChild(row);}
+  const later=document.createElement('button');later.className='pbtn';
+  later.style.cssText='width:calc(100% - 16px);margin:8px;padding:12px';
+  later.textContent='LATER — keep my choice pending';
+  later.onclick=()=>closePanel();body.appendChild(later);
+  const owned=bossPerksOwned();
+  if(owned.length){const d=document.createElement('div');d.className='psub';d.style.padding='8px';
+    d.textContent='Owned: '+owned.map(id=>BOSS_PERKS.find(b=>b.id===id)?.name).join(' · ');body.appendChild(d);}
+}
+// surprise reward: rare tip, capped 2/day, never farmable income
+let surpriseTipsToday=0;
+function maybeSurpriseReward(cust){
+  if(surpriseTipsToday>=2||Math.random()>0.02)return;
+  surpriseTipsToday++;
+  const tip=150+Math.round(Math.random()*250/10)*10;
+  G.money+=tip; G.xp+=2;
+  setTimeout(()=>toast(`🎁 Surprise! ${cust?.name||'Customer'} tip you ${fmt(tip)} — good service dey pay`,'good'),900);
+  updateHUD(); save();
+}
+// tension/release: queue pressure builds, clearing releases +XP
+let queueTension={level:0,hot:false};
+function tickQueueTension(){
+  const q=G.customers.filter(c=>c.state==='queue');
+  const low=q.filter(c=>c.patience<c.patienceMax*0.35).length;
+  queueTension.level=q.length+low*1.5;
+  if(!queueTension.hot&&queueTension.level>=5){queueTension.hot=true;
+    toast('😬 Queue tension dey rise — serve quick or patience go burst','bad'); shakeCamera(0.008);
+    if(q[0])smartBark(q[0],'Abeg o, queue don long 😬',true,2.6,true);}
+  else if(queueTension.hot&&q.length<=1){queueTension.hot=false;G.xp+=4;
+    toast('😮‍💨 Queue clear! Tension release +4 XP','good');updateHUD();}
+}
+// hidden debug stats: off default, ?debug=1 or __game.debugStats(true)
+let debugStatsOn = params.get('debug') === '1';
+let debugEl = null, debugT = 0, fpsEMA = 60;
+function tickDebugStats(dt) {
+  fpsEMA += ((dt > 0 ? 1 / dt : 60) - fpsEMA) * 0.05;
+  if (!debugStatsOn) { if (debugEl) debugEl.style.display = 'none'; return; }
+  if (!debugEl) {
+    debugEl = document.createElement('div');
+    debugEl.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:9999;background:rgba(0,0,0,.72);color:#a7f3d0;font:11px monospace;padding:6px 8px;border-radius:6px;pointer-events:none;white-space:pre';
+    document.body.appendChild(debugEl);
+  }
+  debugEl.style.display = 'block';
+  debugT -= dt; if (debugT > 0) return; debugT = 0.5;
+  const info = renderer.info;
+  debugEl.textContent = `FPS ${fpsEMA.toFixed(0)} · ${(1000/Math.max(fpsEMA,1)).toFixed(1)}ms\n` +
+    `draw ${info.render.calls} · tris ${(info.render.triangles/1000).toFixed(0)}k\n` +
+    `cust ${G.customers.length} · save ${saveIntegrity.status} v${saveIntegrity.version ?? '-'}`;
+}
+
+
+// ---- camera feel + wet footprints (Wojak/GroundsJS evaluation) ----
+// GroundsJS (Apache-2.0) needs Three >=0.185.1; game is on 0.180 and
+// phone-light is priority, so no library: own pooled footprint decals
+// (48 shared planes, 1 material) when ground is wet. Camera: smoothed
+// display yaw/pitch + subtle shake, disableable via flags.shakeOff.
+// Fixed-step: player movement substeps at >1/30s frames (see tick).
+let camShake=0, camYaw=null, camPitch=null;
+function shakeCamera(amount=0.006){ if(!G.flags.shakeOff) camShake=Math.min(0.02,camShake+amount); }
+const footprintPool=[];
+function initFootprints(){
+  if(footprintPool.length)return;
+  const geo=new THREE.PlaneGeometry(0.11,0.27);
+  for(let i=0;i<48;i++){
+    const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x2a2118,transparent:true,opacity:0,depthWrite:false}));
+    m.rotation.x=-Math.PI/2;m.position.y=0.012;m.visible=false;m.renderOrder=2;
+    scene.add(m);footprintPool.push({mesh:m,life:0});
+  }
+}
+let footprintIdx=0, footprintSide=1, footprintDist=0;
+function tickFootprints(dt){
+  initFootprints();
+  for(const f of footprintPool){ if(f.life>0){f.life-=dt;
+    f.mesh.material.opacity=Math.max(0,Math.min(0.42,f.life*0.14));
+    f.mesh.visible=f.life>0;} }
+  const outdoors=Math.abs(player.pos.x)>12||player.pos.z>8;
+  if(wetness>0.3&&outdoors&&player.speed>0.6){
+    footprintDist+=player.speed*dt;
+    if(footprintDist>0.62){ footprintDist=0; footprintSide*=-1;
+      const f=footprintPool[footprintIdx++%footprintPool.length];
+      const sin=Math.sin(player.yaw),cos=Math.cos(player.yaw);
+      f.mesh.position.set(player.pos.x+cos*0.14*footprintSide,0.012,player.pos.z+sin*0.14*footprintSide);
+      f.mesh.rotation.z=-player.yaw; f.life=7; f.mesh.visible=true;
+    }
+  }
+}
+
+
+// ---- stuck-player assist (core-loop audit) ----
+// Visible progress above; here: if early objective stalls 100s, one
+// concrete hint toast (not spam). Free assist: broke before first sale
+// with no way to buy terminal/shelf -> one-time ₦2,500 area support,
+// no streak/monetisation hooks, choice/consequence intact after.
+let stuckState={idx:-1,t:0,hinted:false};
+function tickStuckAssist(dt){
+  if(G.mode!=='playing'||hudContext()!=='shop')return;
+  if(stuckState.idx!==G.objectiveIdx){stuckState={idx:G.objectiveIdx,t:0,hinted:false};}
+  stuckState.t+=dt;
+  if(!stuckState.hinted&&stuckState.t>100&&G.objectiveIdx<8){
+    stuckState.hinted=true;
+    toast(`💡 Stuck? Next step: ${objectiveText()} — tap the Objective card, e go open the right place`,'good');
+  }
+  if(!G.flags.assistUsed&&!G.flags.served&&G.money<2500
+     &&!checkoutInst()&&!G.furniture.some(f=>f.type==='shelf')){
+    G.flags.assistUsed=true; G.money+=2500;
+    toast('🤝 Area support: +₦2,500 make you fit start — no payback, just open shop well','good');
+    updateHUD(); save();
+  }
+}
+
 function renderPanel() {
   const body = $('panel-body');
   body.innerHTML = '';
@@ -16130,6 +16609,7 @@ function renderPanel() {
   if (panelMode === 'staffTalk') { renderStaffTalkPanel(body); return; }
   if (panelMode === 'staff') { renderStaffPanel(body); return; }
   if (panelMode === 'goals') { renderGoalsPanel(body); return; }
+  if (panelMode === 'bosschoice') { renderBossChoicePanel(body); return; }
   if (panelMode === 'lights') {
     const st = lightState();
     const intro = document.createElement('div'); intro.className = 'psub';
@@ -18274,6 +18754,7 @@ const OBJECTIVES = [
 ];
 function checkObjectives() {
   checkMilestones();
+  checkFirstHour(); // FTUE: reward lands the moment a first-hour step completes
   let advanced = false;
   while (G.objectiveIdx < OBJECTIVES.length && OBJECTIVES[G.objectiveIdx].done()) {
     G.objectiveIdx++; G.xp += 5; advanced = true;
@@ -18307,6 +18788,7 @@ function renderObjectives() {
   const el = $('objective');
   if (G.objectiveIdx >= OBJECTIVES.length || hudContext() !== 'shop') { el.classList.add('hidden'); return; }
   el.classList.remove('hidden');
+  $('objective-title').textContent = `Objective ${G.objectiveIdx+1}/${OBJECTIVES.length} · ${Math.round(G.objectiveIdx/OBJECTIVES.length*100)}% boss journey`;
   $('objective-text').textContent = objectiveText();
   const from = Math.max(0, G.objectiveIdx - 1);
   $('objective-list').innerHTML = OBJECTIVES.slice(from, from + 6).filter((o,k)=>from+k!==G.objectiveIdx).map((o, k) => {
@@ -18318,15 +18800,16 @@ function renderObjectives() {
 
 // ---- easy intro: small card, one step at a time, never blocks the screen
 const TUTORIAL=[
- ['👋 Welcome, boss!','Left thumb move · right side drag look · big ✋ button do things. Sprint na tap-toggle.'],
- ['🧾 Terminal first','Phone 📱 → Build app, buy checkout terminal. Truck drop big crate outside — carry am inside, tap ✋ set up, walk ghost, ROTATE, PLACE.'],
- ['🗄 Shelf next','Build app shelf/fridge/storage — each one come for crate too. Carry in, set up, place anywhere; only collision fit block you.'],
- ['📦 Order stock','ORDER noodles. Truck go come under 1 minute, delivery person carry boxes outside.'],
- ['✋ Stock am','Pick box outside, carry inside, press ✋ near shelf. Rows na 10 by 10. Storage rack fit keep boxes.'],
- ['🏷 Price + OPEN','Set fair price for PRICES, then OPEN STORE yourself. While closed, time dey move slow for prep — no rush. Customers go come when you open.'],
- ['🧾 Serve queue','Customer put goods for conveyor. Tap computer/POS, tap each item scan, collect cash/POS.'],
- ['🌙 Close yourself','Shop no dey auto-close. Customers fit come till 10pm or none. CLOSE, follow closing checklist: lights off, shutter, padlock, yellow marker to Danfo, ride go house sleep. House far from shop o. Rent every 4 days, first Day 5!'],
+ ['👋 ₦70,000. Empty shop. Rent Day 5!','Na your shop be this — empty, your choice always. Goal: first sale today. Left thumb move · drag look · ✋ do things. Each first-hour step = +₦500 bonus.'],
+ ['🧾 Terminal first','Tap DO AM → buy checkout terminal. Truck drop crate outside — carry am inside, ✋ set up, ROTATE, PLACE anywhere you like.'],
+ ['🗄 Shelf next','Build shelf/fridge — crate too. Carry in, set up, place anywhere; only collision fit block you.'],
+ ['📦 Order stock','Tap DO AM → ORDER noodles. Truck under 1 minute, boxes outside.'],
+ ['✋ Stock am','Pick box outside, carry inside, ✋ near shelf. Rows 10 by 10.'],
+ ['🏷 Price + OPEN','Tap DO AM → set fair price, then OPEN STORE yourself. Closed time dey move slow — prep no rush. Customers come when you open.'],
+ ['🧾 Serve queue','Customer put goods for conveyor. Tap items scan, collect cash/POS. First sale = your reward.'],
+ ['🌙 Close yourself','No auto-close. CLOSE, checklist: lights, shutter, padlock, Danfo go house sleep. Rent every 4 days — first Day 5, landlord dey come!'],
 ];
+const TUTORIAL_PANEL=[null,'build','build','order',null,'prices',null,null];
 function renderTutorial(){
   const el=$('tutorial');if(!el)return;
   if(G.tutorialDone||G.mode!=='playing'){el.classList.add('hidden');document.body.classList.remove('tutorial-open');return;}
@@ -18335,12 +18818,12 @@ function renderTutorial(){
   $('tutorial-step').textContent=`${i+1}/${TUTORIAL.length}`;
   $('tutorial-title').textContent=TUTORIAL[i][0];
   $('tutorial-text').textContent=TUTORIAL[i][1];
-  $('tutorial-next').textContent=i===TUTORIAL.length-1?'DONE ✓':'NEXT →';
+  $('tutorial-next').textContent=i===TUTORIAL.length-1?'DONE ✓':TUTORIAL_PANEL[i]?'DO AM →':'NEXT →';
   el.classList.remove('hidden');
 }
 function startTutorial(replay=false){G.tutorialDone=false;G.tutorialStep=replay?0:clamp(G.objectiveIdx,0,TUTORIAL.length-1);renderTutorial();}
 function finishTutorial(){G.tutorialDone=true;$('tutorial')?.classList.add('hidden');document.body.classList.remove('tutorial-open');save();}
-$('tutorial-next')?.addEventListener('click',()=>{if(G.tutorialStep>=TUTORIAL.length-1)finishTutorial();else{G.tutorialStep++;renderTutorial();}});
+$('tutorial-next')?.addEventListener('click',()=>{const panel=TUTORIAL_PANEL[clamp(G.tutorialStep,0,TUTORIAL.length-1)];if(G.tutorialStep>=TUTORIAL.length-1)finishTutorial();else{G.tutorialStep++;renderTutorial();if(panel)openPanel(panel);}});
 $('tutorial-skip')?.addEventListener('click',finishTutorial);
 
 
@@ -19082,7 +19565,8 @@ function spawnStaffActor(rec, atPost = false) {
   if (rec.role === 'security') actor.stance = 'security';
   dressStaff(actor); makeStaffProps(actor);
   if (atPost) {
-    const post = staffPost(actor);
+  
+  const post = staffPost(actor);
     actor.pos.set(post.x, 0, post.z); actor.obj.rotation.y = post.face ?? 0;
     actor.state = 'working';
   } else {
@@ -19720,11 +20204,14 @@ function maybeTheft(c, p, inst, row) {
   ensureStaffState();
   let chance = 0.045 + (G.dark ? 0.035 : 0) + (p.price >= 4000 ? 0.02 : p.price >= 2000 ? 0.01 : 0)
     - (G.assets.cctv ? (G.dark ? 0.008 : 0.02) : 0) // CCTV sees less in darkness
-    - (staffOnDuty('security') ? 0.022 : 0) - G.reputation / 6000;
+    - (staffOnDuty('security') ? 0.022 : 0) - G.reputation / 6000
+    - ((c.suspicion||0) >= 50 ? 0.03 : (c.suspicion||0) >= 25 ? 0.015 : 0); // watched shoppers deterred
   chance = clamp(chance, 0.006, 0.09);
   if (c.forceTheft) chance = 1;
   if (Math.random() >= chance) return false;
-  c.thief = true; c.stolen = { id: p.id, inst, row, value: p.price };
+  c.thief = true; c.suspicion = Math.max(c.suspicion||0, 65); c.suspicionStage = 'follow';
+  reportDisturbance(c.pos.x, c.pos.z, 'theft');
+  c.stolen = { id: p.id, inst, row, value: p.price };
   c.wants = [];
   returnBasket(c);
   G.staff.attemptsToday++;
@@ -19781,6 +20268,42 @@ function updateSecurity(actor, dt) {
     }
   } else if (actor.task?.kind === 'intercept') {
     actor.task = null; actor.hurry = false;
+  }
+  // Investigation: go look at the latest disturbance, scan, announce,
+  // then clear it and return to post. One security, one event at a time.
+  if (smartEvents.length && actor.task?.kind!=='intercept') {
+    const ev = smartEvents[smartEvents.length-1];
+    if (performance.now()-ev.t > 45000) smartEvents.pop();
+    else {
+      if (actor.task?.kind!=='investigate' || actor.task.ev!==ev) {
+        actor.task = {kind:'investigate', ev, lookT:0};
+        smartBark(actor, ev.kind==='slip' ? 'Wetin happen for there? Make I check 🛡️' : 'Make I check that side 🛡️', false, 2.6, true);
+      }
+      actor.taskLabel = 'investigating ' + ev.kind; actor.working='watch'; showStaffProp(actor,'torch');
+      if (dist(actor.pos, ev) > 1.4) {
+        if (!actor.path.length) actor.path = staffRoute(actor.pos, {x:ev.x, z:ev.z});
+      } else {
+        actor.path=[]; actor.task.lookT += dt;
+        staffFace(actor, Math.sin(performance.now()/700+rec.id)*1.1, dt);
+        if (actor.task.lookT > 3.2) {
+          smartEvents.splice(smartEvents.indexOf(ev),1);
+          actor.task=null;
+          smartBark(actor, ev.kind==='slip' ? 'Water for floor — cleaner abeg! 🧹' : 'All clear for this side ✓', false, 2.6, true);
+        }
+      }
+      return;
+    }
+  }
+  // Graduated suspicion follow: shadow a 'follow'-stage shopper at a
+  // polite distance, announcing help — presence, not accusation.
+  const watched = G.customers.find(c=>!c.thief && c.suspicionStage==='follow' && ['toShelf','browsing'].includes(c.state));
+  if (watched && actor.task?.kind!=='intercept') {
+    actor.taskLabel = 'watching shopper 👀'; actor.working='watch'; showStaffProp(actor,'torch');
+    if (dist(actor.pos, watched.pos) > 2.6) {
+      actor.task = {kind:'follow', target:watched, repathT:(actor.task?.repathT||0)-dt};
+      if (actor.task.repathT<=0 || !actor.path.length) { actor.task.repathT=1.2; actor.path = staffRoute(actor.pos, watched.pos); }
+    } else { actor.path=[]; staffFace(actor, Math.atan2(watched.pos.x-actor.pos.x, watched.pos.z-actor.pos.z), dt); }
+    return;
   }
   const post = staffPost(actor);
   const postKey = `${post.x.toFixed(1)},${post.z.toFixed(1)}`;
@@ -20473,6 +20996,8 @@ function updateGtaHud(){
   pin(-120,-82,'🏠 HOME','#075985','#fff');
   pin(138,26,'🛍 MARYLAND MALL','#7c2d12','#fff');
   pin(110,17.2,'🌉 MARYLAND','#92400e','#fff');
+  if(big)for(const d of DISTRICTS.filter(d=>d.status==='planned'))
+    pin(d.pin[0],d.pin[1],d.pinLabel,'rgba(68,64,60,.92)','#fde68a');
   // danfo stops
   for(const st of DANFO_STOPS){const X=px(st.center.x),Y=pz(st.center.z);
     if(X<8||X>W-8||Y<8||Y>H-8)continue;
@@ -20847,7 +21372,7 @@ function tick(now) {
   adaptQuality(rawDt);
   lastT = now;
   if (G.mode === 'playing') {
-    updatePlayer(dt);
+    if(dt>1/30){updatePlayer(dt/2);updatePlayer(dt/2);}else updatePlayer(dt); // fixed-step substeps, no tunnelling at low fps
     solidGeneratorForPlayer();
     updateDynamicPhysics(dt);
     // day clock: open = 0.7x, closed prep = quarter of open (Shem)
@@ -20861,7 +21386,7 @@ function tick(now) {
     G.spawnT -= clockDt; // footfall per game day stays balanced
     if (G.spawnT <= 0) {
       const hr=hourOfDay();
-      G.spawnT = (12 + Math.random() * 8) / (cityDemandMul()*assetDemandMul()) * (hr>=22?4:hr>=21?3:hr>=20?2.2:hr>=18?1.35:1); // slow days/night stretch this via moodMul in assetDemandMul
+      G.spawnT = (12 + Math.random() * 8) / (cityDemandMul()*assetDemandMul()*perkMul('footfall')) * (hr>=22?4:hr>=21?3:hr>=20?2.2:hr>=18?1.35:1); // slow days/night stretch this via moodMul in assetDemandMul
       const eveningChance=hr>=22?0.08:hr>=21?0.22:hr>=20?0.45:1;
       if (G.ambient && G.open && (!G.atHome || staffOnDuty('cashier')) && G.customers.length < cityMaxCustomers() && Math.random()<eveningChance) spawnCustomer();
     }
@@ -20915,6 +21440,7 @@ function tick(now) {
   }
   if (G.mode !== 'title') hands.visible = true;
   for (const c of G.customers) updateCustomer(c, G.mode === 'playing' ? dt : 0);
+  if (G.mode === 'playing') { smartBarkBudget = Math.max(0, smartBarkBudget - dt); updateQueueMorale(dt); updateSuspicion(dt); updateStaffMorale(dt); updateOffscreenWorld(dt); tickQueueTension(); tickDebugStats(dt); tickFootprints(dt); tickStuckAssist(dt); }
   if (G.mode === 'playing') updateStaff(dt);
   if (G.mode === 'playing') solveBodyCollisions();
   if (G.mode === 'playing') updateCheckout(dt);
@@ -20975,7 +21501,7 @@ loadModels()
     if (G.mode === 'title') $('loading').textContent = 'Shop ready! ✓';
     $('btn-play').disabled = false;
     // a couple of early customers so the shop feels alive on open
-    window.__modelsReady = true;
+    window.__modelsReady = true; loadAjianMotion();
     artEnhanceMaterials();
   })
   .catch((err) => {
@@ -21112,6 +21638,8 @@ window.__game = {
   cityCompleteNext: (kind) => cityCompleteNext(kind),
   cityDemandMul, cityHouses, cityCompetitors,
   spawnCustomer: (ids, opts) => spawnCustomer(ids || null, opts || {}), umbrellaState, genShadeState,
+  debugStats:(on)=>{debugStatsOn=on!==false;return debugStatsOn;}, saveIntegrity:()=>({...saveIntegrity}), bossChoice:()=>({pending:bossChoicePending(),owned:bossPerksOwned(),offer:bossChoiceOffer,perks:BOSS_PERKS.map(b=>b.id)}), openBossChoice:()=>{rollBossChoice();openPanel('bosschoice');return bossChoiceOffer;}, pickBossPerk, queueTension:()=>({...queueTension}), districts:()=>DISTRICTS.map(d=>({id:d.id,status:d.status})), movementFeel:()=>player.feel||null, shakeCamera, setShake:(on)=>{G.flags.shakeOff=!on;save();return !G.flags.shakeOff;}, footprints:()=>footprintPool.filter(f=>f.life>0).length, stuckState:()=>({...stuckState,assistUsed:!!G.flags.assistUsed}),
+  smartPeopleState, ajianState: () => ({ready:ajian.ready, clips:ajian.clips?Object.fromEntries(['customer','staff'].map(r=>[r,Object.fromEntries(Object.entries(ajian.clips[r]).map(([k,c])=>[k,{duration:c.duration,frames:c.frames,speed:c.speed}]))])):null}), reportDisturbance, staffLeader: () => { const l = staffLeader(); return l ? {name:l.rec.name, role:l.rec.role} : null; },
   startCheckout,
   giveBasketItems: (ids) => { const c = G.customers[0]; if (!c) return false; c.basket = ids.map((id) => ({ id, inst: null, row: 0 })); c.total = ids.reduce((a, id) => a + byId[id].price, 0); c.hasBasket = true; c.basketMesh.visible = true; syncBasketContents(c); return true; },
   productState: () => PRODUCTS.map((p) => { const m = productMesh(p); let meshes=0,tris=0; m.traverse(o=>{if(o.isMesh){meshes++; const g=o.geometry; tris += (g.index ? g.index.count : g.attributes.position?.count || 0)/3;}}); return {id:p.id, real:!!m.userData.realProduct, model:PRODUCT_MODELS[p.id]?.model||null, labelPx:productLabelTex(p).image.width, meshes, tris:Math.round(tris)}; }),
@@ -21211,7 +21739,7 @@ window.__game = {
     }
     return out;
   },
-  customerStates: () => G.customers.map((c) => ({ name: c.name, model: c.modelName, clip: c.actionName, clipName: c.actionName, speed: +c.speed.toFixed(2), state: c.state, basket: c.basket.map((b) => b.id), basketVisible: !!c.basketMesh?.visible, basketContents: c.basketContents || 0, bagVisible: !!c.bagMesh?.visible, bagSize: c.bagSize || c.bagMesh?.userData.bagSize || null, bagItems: c.bagItems || c.bagMesh?.userData.visibleItems || [], total: c.total, x: +c.pos.x.toFixed(2), z: +c.pos.z.toFixed(2), path: c.path.length, repaths: c.repaths || 0, leaveT: +(c.leaveT || 0).toFixed(1), patience: +c.patience.toFixed(1), patienceMax: +(c.patienceMax || 0).toFixed(1), temperament: c.temperament, requestId: c.requestId, requested: !!c.requested, mood: c.mood, umbrella: !!c.hasUmbrella, umbrellaAmt: +(c.umbrellaAmt || 0).toFixed(2), umbrellaShaking: (c.umbrellaShakeT || 0) > 0 })),
+  customerStates: () => G.customers.map((c) => ({ name: c.name, model: c.modelName, clip: c.actionName, clipName: c.actionName, speed: +c.speed.toFixed(2), state: c.state, basket: c.basket.map((b) => b.id), basketVisible: !!c.basketMesh?.visible, basketContents: c.basketContents || 0, bagVisible: !!c.bagMesh?.visible, bagSize: c.bagSize || c.bagMesh?.userData.bagSize || null, bagItems: c.bagItems || c.bagMesh?.userData.visibleItems || [], total: c.total, x: +c.pos.x.toFixed(2), z: +c.pos.z.toFixed(2), path: c.path.length, repaths: c.repaths || 0, leaveT: +(c.leaveT || 0).toFixed(1), patience: +c.patience.toFixed(1), patienceMax: +(c.patienceMax || 0).toFixed(1), temperament: c.temperament, role: c.role||null, suspicion: Math.round(c.suspicion||0), suspicionStage: c.suspicionStage||'unaware', requestId: c.requestId, requested: !!c.requested, mood: c.mood, umbrella: !!c.hasUmbrella, umbrellaAmt: +(c.umbrellaAmt || 0).toFixed(2), umbrellaShaking: (c.umbrellaShakeT || 0) > 0 })),
   sendHomeAll: () => { for (const c of G.customers) sendHome(c); return G.customers.length; },
   doorState, bikeState, buyBicycle, repairBicycle, danfoFareFor, mountBicycle, dismountBicycle, ringBikeBell, buildRideableBicycle, closingGuideState, startClosingGuide, skipClosingGuide, setExteriorDoor, toggleExteriorDoor, playerArea,
   collidersNear:(x=player.pos.x,z=player.pos.z,r=2)=>colliders.filter(c=>!c.disabled&&x>c.x1-r&&x<c.x2+r&&z>c.z1-r&&z<c.z2+r).map(c=>({...c})),

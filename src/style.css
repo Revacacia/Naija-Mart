@@ -710,7 +710,7 @@ body.hud-menu-open #btn-menu{background:#0b3d24;color:#facc15}
   #money-chip{top:calc(54px + env(safe-area-inset-top))}
   #prompt{bottom:calc(176px + env(safe-area-inset-bottom));max-width:76vw}
   #checkout-alert{bottom:calc(232px + env(safe-area-inset-bottom));max-width:86vw}
-  #radio-chip{bottom:calc(134px + env(safe-area-inset-bottom));max-width:86vw}
+  #radio-chip{bottom:calc(196px + env(safe-area-inset-bottom));max-width:86vw}
   #toasts{top:calc(104px + env(safe-area-inset-top))!important;max-width:88vw}
   #tutorial{max-width:76vw}
 }
