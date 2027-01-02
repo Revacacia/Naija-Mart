@@ -15058,6 +15058,10 @@ function proximityInteractTarget() {
   const area=playerArea();
   // Danfo riding prompt owns E while seated (alight next stop / stay).
   if (typeof danfo !== 'undefined' && danfo.riding) return danfoRidePrompt();
+  // Lock cue priority (Shem): near shutter/door in a lock phase, the
+  // lock prompt wins — crates/bike/checkout must not steal it.
+  if (G.shopLock !== 'unlocked' && !G.carrying && !G.carryingCrate && canWorkShutter())
+    return {kind:'shopLock',obj:insideShopAt(player.pos)?(insideLatchGroup||padlockGroup):padlockGroup,prompt:shopLockPrompt()};
   // Locked/closed inside shop: escape guidance has priority near the
   // front shutter and side door, without stealing checkout/stocking
   // prompts deep inside the shop (choice rule still holds).
@@ -17451,6 +17455,54 @@ function shopLockPrompt() {
     default: return null;
   }
 }
+
+// Lock-shop cue (Shem): the green cue that helps you lock the shop.
+// It was missing while the shop was open/unlocked (no prompt until CLOSE
+// was pressed) and other prompts could steal it near the shutter.
+// Now: obvious green tappable cue near shutter/door in EVERY phase.
+const nearLockCue = () => {
+  if (G.mode !== 'playing' || G.atHome || G.placing || G.carrying || G.carryingCrate) return false;
+  if (typeof danfo !== 'undefined' && danfo.riding) return false;
+  if (canWorkShutter()) return true;
+  // near front door/shutter, inside or outside
+  return Math.abs(player.pos.x - 0.8) < 4.6 && player.pos.z > 5.2 && player.pos.z < 12.6
+    && Math.hypot(player.pos.x - 0.8, player.pos.z - 8.6) < 4.4;
+};
+function lockCueState() {
+  if (!nearLockCue()) return { visible: false, phase: G.shopLock, text: '' };
+  const inside = insideShopAt(player.pos);
+  const n = customersInside().length;
+  let text, waiting = false;
+  switch (G.shopLock) {
+    case 'unlocked': text = '🔐 LOCK SHOP'; break;
+    case 'closing': text = n ? `🔐 LOCK SHOP — ${n} customer(s) still inside` : '🔻 PULL SHUTTER DOWN'; waiting = !!n; break;
+    case 'lowering': text = '🔻 Shutter dey come down…'; waiting = true; break;
+    case 'shutterDown': text = '🔐 PADLOCK SHOP'; break;
+    case 'locking': text = '🔑 Locking padlock…'; waiting = true; break;
+    case 'locked': text = G.landlordLocked ? '🏠 LANDLORD LOCK — pay rent' : inside ? '🔒 LOCKED — exit side door west' : '🔓 UNLOCK SHOP'; break;
+    case 'unlocking': text = '🔑 Unlocking padlock…'; waiting = true; break;
+    case 'unlockedDown': text = '🔺 RAISE SHUTTER'; break;
+    case 'raising': text = '🔺 Shutter dey go up…'; waiting = true; break;
+    default: text = '🔐 LOCK SHOP';
+  }
+  return { visible: true, phase: G.shopLock, text, waiting, inside, customersInside: n };
+}
+let _lockCueCache = '';
+function updateLockCue() {
+  const el = $('lock-cue'); if (!el) return;
+  const st = lockCueState();
+  const key = st.visible ? st.text + '|' + (st.waiting ? 'w' : '') : '';
+  if (key === _lockCueCache) return;
+  _lockCueCache = key;
+  if (!st.visible) { el.classList.add('hidden'); return; }
+  el.textContent = st.text;
+  el.classList.toggle('waiting', !!st.waiting);
+  el.classList.remove('hidden');
+}
+function tapLockCue() {
+  if (G.shopLock === 'unlocked') { setStoreOpen(false); updateLockCue(); return true; }
+  const r = advanceShopLock(); updateLockCue(); return r;
+}
 function beginCloseShop() {
   // Choice rule: closing is allowed even mid-checkout/carrying. The
   // consequence is lost sale + reputation, not a blocked button.
@@ -17759,6 +17811,7 @@ $('bike-chip')?.addEventListener('click',()=>ringBikeBell());
 addEventListener('keydown',e=>{if(e.code==='KeyB'&&G.bike?.riding)ringBikeBell();});
 
 $('btn-open').addEventListener('click', () => setStoreOpen(!G.open));
+$('lock-cue')?.addEventListener('click', (e) => { e.stopPropagation(); tapLockCue(); });
 
 // ---- loan shark -------------------------------------------------------------
 // Advertises when money is low or a purchase fails for funds. Terms are
@@ -21500,6 +21553,7 @@ function tick(now) {
     if (promptT >= 0.1 || G.placing) { // 10Hz: interactTarget+outline Box3 every frame hangs low-end CPUs
       promptT = 0;
       updateCheckoutAlert();
+      updateLockCue();
       const target = interactTarget();
       $('crosshair')?.classList.toggle('focused', !!target.focused);
       $('crosshair')?.classList.toggle('bubble-hidden',
@@ -21695,7 +21749,7 @@ window.__game = {
   prompt: () => currentPrompt(), atTerminal,
   setHour: (h) => { G.dayT = ((h - 8) / 14) * DAY_LEN; updateLighting(); },
   buyFurniture:(t)=>buyFurniture(t,true), orderFurniture:(t)=>buyFurniture(t,false), buyAsset, toggleRadio, changeRadioChannel, setRadioVolume, cycleRadioVolume, radioInfo, radioQueue:(ci,b,day,cycle,hist)=>buildRadioQueue(ci??(G.assets.radioChannel||0),b||radioBlock(),day??G.day,cycle??(G.assets.radioCycle||0),hist||[]), radioCounts, radioNext:()=>nextRadioSegment(), radioSeekEnd:()=>{if(radioState.el){try{radioState.el.playbackRate=8;}catch{} if(radioState.el.duration)radioState.el.currentTime=Math.max(0,radioState.el.duration-0.3);} return radioInfo();}, economyState:()=>({startingCapital:70000,rent:rentAmount(),baseRent:RENT_AMOUNT,rentEvery:RENT_EVERY_DAYS,extFee:RENT_EXT_FEE,gen:GEN_COST,fuel:FUEL_PRICE_PER_L,target:G.target,loanOffers:LOAN_OFFERS,furniture:Object.fromEntries(Object.entries(FURNITURE).map(([k,v])=>[k,v.cost])),assets:Object.fromEntries(Object.entries(ASSETS).map(([k,v])=>[k,v.cost])),products:PRODUCTS.map(p=>({id:p.id,cost:p.cost,price:p.price,margin:+(1-p.cost/p.price).toFixed(3)}))}), startSpeakerPlacement, payRent, rentExtension, openRentPanel, rideBus, danfoState, startTutorial, finishTutorial, assetsState:()=>({...G.assets,rent:{...G.rent},atHome:G.atHome,tutorialDone:G.tutorialDone}),
-  confirmPlacement, rotatePlacement, setPlacement, placementValid, cancelPlacement, setStoreOpen, advanceShopLock, shopLockState, shopLockPrompt, syncGeneratorVisual,
+  confirmPlacement, rotatePlacement, setPlacement, placementValid, cancelPlacement, setStoreOpen, advanceShopLock, shopLockState, shopLockPrompt, lockCueState, tapLockCue, updateLockCue, syncGeneratorVisual,
   dropCarried, startRearrange: (type) => startRearrange(G.furniture.find((f) => f.type === type)), startRearrangeNearest,
   enterCheckoutLock, exitCheckoutLock, tapAt, scanItem, furnitureAt, openFurnitureMenu, closeFurnitureMenu,
   takeFromInst: (type, pid) => { const f = G.furniture.find((x) => x.type === type); return f ? takeFromInst(f, pid) : -1; },
