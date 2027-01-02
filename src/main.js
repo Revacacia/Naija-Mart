@@ -11608,6 +11608,23 @@ const carryBox = new THREE.Group();
   carryBox.userData.band = band;
   const tape = new THREE.Mesh(new THREE.BoxGeometry(0.41, 0.04, 0.13), MAT(0x8a5a2b));
   tape.position.y = 0.18; carryBox.add(tape);
+  // Crate slats + corner posts so it reads as a real 3D crate from the
+  // eye view (top, front and side), never a flat brown slab.
+  const slatMat = MAT(0x8a5a2b, { roughness: 0.95 });
+  for (const y of [-0.11, 0.0, 0.11]) {
+    const f = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.045, 0.02), slatMat);
+    f.position.set(0, y, 0.185); carryBox.add(f);
+    for (const sx of [-1, 1]) {
+      const sd = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.045, 0.38), slatMat);
+      sd.position.set(sx * 0.205, y, 0); carryBox.add(sd);
+    }
+  }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.32, 0.04), slatMat);
+    post.position.set(sx * 0.19, 0, sz * 0.17); carryBox.add(post);
+  }
+  const rim = new THREE.Mesh(new THREE.BoxGeometry(0.43, 0.035, 0.39), slatMat);
+  rim.position.y = 0.155; carryBox.add(rim);
   carryBox.position.set(0, -0.42, -0.62); carryBox.scale.setScalar(0.92);
   carryBox.rotation.x = 0.08;
   carryBox.visible = false;
@@ -11845,18 +11862,19 @@ function attachRealHands() {
           if (mt[k]) mt[k].anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
       } } });
     const wrap = new THREE.Group();
-    m.scale.set((mirror ? -0.135 : 0.135) * squeeze, 0.135, 0.135); // adult real hand, eye-level first person
+    m.scale.set((mirror ? -0.12 : 0.12) * squeeze, 0.12, 0.12); // c99 exact: human hand ~16cm; grip squeezed
     m.rotation.x = -1.85; // fingers forward (-z) and slightly down
     m.position.set(0, 0.02, 0.06);
     wrap.add(m);
-    // Forearm + sleeve toward camera (narrower a82 geometry, no tube pillar,
-    // no angled arm lifting palms to camera).
-    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.032, 0.26, 16), MAT(0x8d5524, { roughness: 0.65 }));
-    forearm.rotation.x = Math.PI / 2 - 0.06; forearm.position.set(0, -0.01, 0.07); wrap.add(forearm);
-    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.042, 0.36, 16), MAT(0x0b6e3c, { roughness: 0.9 }));
-    sleeve.name='player-sleeve'; sleeve.rotation.x = Math.PI / 2 - 0.06; sleeve.position.set(0, -0.015, 0.30); wrap.add(sleeve);
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.037, 0.05, 16), MAT(0xfacc15, { roughness: 0.9 }));
-    cuff.rotation.x = Math.PI / 2 - 0.06; cuff.position.set(0, -0.012, 0.15); wrap.add(cuff);
+    // c99 exact forearm/cuff; sleeve keeps c99 radii, only shortened
+    // (0.95 -> 0.52) so it exits the bottom corner without a tube pillar.
+    // Hand size/pose/position untouched.
+    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.042, 0.34, 16), MAT(0x8d5524, { roughness: 0.65 }));
+    forearm.rotation.x = Math.PI / 2 - 0.06; forearm.position.set(0, -0.01, 0.10); wrap.add(forearm);
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.068, 0.52, 16), MAT(0x0b6e3c, { roughness: 0.9 }));
+    sleeve.name='player-sleeve'; sleeve.rotation.x = Math.PI / 2 - 0.06; sleeve.position.set(0, -0.015, 0.34); wrap.add(sleeve);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.049, 0.055, 16), MAT(0xfacc15, { roughness: 0.9 }));
+    cuff.rotation.x = Math.PI / 2 - 0.06; cuff.position.set(0, -0.012, 0.17); wrap.add(cuff);
     return wrap;
   };
   handReachR = mk('hand-reach', false);
@@ -11934,18 +11952,20 @@ function updateHands(dt, moving) {
   carrySway.tiltX += (targetTiltX - carrySway.tiltX) * k2;
   carrySway.x += ((holding ? clamp(-strafeVel * 0.016, -0.05, 0.05) + sway : 0) - carrySway.x) * k;
   const portraitHands = innerWidth < innerHeight;
-  const handX = portraitHands ? 0.185 : 0.26; // restored earlier real-hands spacing
+  const handX = portraitHands ? 0.155 : 0.235; // c99 exact spacing, both hands visible in portrait
   const seatedScale = (typeof danfo !== 'undefined' && danfo.riding) ? 0.92 : 1;
-  const handScale = (portraitHands ? 0.68 : 0.76) * seatedScale; // restored earlier scale
-  const squashK = 1 + (player.squash || 0) * 2.2; handR.scale.set(handScale, handScale * squashK, handScale); handL.scale.set(handScale, handScale * squashK, handScale);
+  const handScale = (portraitHands ? 0.62 : 0.7) * seatedScale; // c99 exact adult scale
+  handR.scale.setScalar(handScale); handL.scale.setScalar(handScale);
   if (holding) {
     handL.visible = true; carryBox.visible = true;
-    carryBox.scale.setScalar(G.carryingCrate ? 1.05 : 0.82); // proper 3D crate, never screen-filling slab // big wooden crate fills both hands
+    carryBox.scale.setScalar(G.carryingCrate ? 0.85 : 0.82); // proper 3D crate, lower centre, never a slab
     if (G.carryingCrate) carryBox.userData.band.material = MAT(0x8f6130);
-    carryBox.rotation.set(0.16 + carrySway.tiltX, -0.14 + carrySway.yaw, carrySway.tiltZ); // top+side visible
-    carryBox.position.set(carrySway.x, (G.carryingCrate?-0.50:-0.44) + bob * 0.7, G.carryingCrate?-0.74:-0.64);
-    handR.position.set(0.24 + carrySway.x, -0.42 + bob, -0.62);
-    handL.position.set(-0.24 + carrySway.x, -0.42 - bob, -0.62);
+    carryBox.rotation.set(0.18 + carrySway.tiltX, -0.15 + carrySway.yaw, carrySway.tiltZ); // top+front+side visible
+    carryBox.position.set(carrySway.x, (G.carryingCrate?(portraitHands?-0.55:-0.44):-0.44) + bob * 0.7, G.carryingCrate?(portraitHands?-0.85:-0.80):-0.64);
+    // Adult hands gripping the crate sides, fingers wrapping the front edge
+    const gripX = portraitHands ? 0.19 : 0.21;
+    handR.position.set(gripX + carrySway.x, (portraitHands?-0.42:-0.31) + bob, -0.68);
+    handL.position.set(-gripX + carrySway.x, (portraitHands?-0.42:-0.31) - bob, -0.68);
     handR.rotation.set(0.1 + carrySway.tiltX * 0.4, -0.35 + carrySway.yaw * 0.6, 0.15 + carrySway.tiltZ * 0.7);
     handL.rotation.set(0.1 + carrySway.tiltX * 0.4, 0.35 + carrySway.yaw * 0.6, -0.15 + carrySway.tiltZ * 0.7);
   } else {
@@ -11958,9 +11978,9 @@ function updateHands(dt, moving) {
       : seatedBus ? -0.075 : (!moving ? -0.015 : 0) - lookDown * 0.2; // hands rest on lap in Danfo, still visible
     const postureReach = homePosture.kind ? 0.05 : 0;
     const roll = Math.sin(player.bobT * 0.5) * (moving ? 0.05 : 0.012);
-    handR.position.set(handX + sway, (portraitHands ? -0.36 : -0.34) + postureDrop + bob + reach * 0.07, -0.68 - postureReach - reach * 0.2);
-    handR.rotation.set(0.22 - reach * 0.35, -0.28, 0.18 + roll); // restored earlier pose
-    handL.position.set(-handX - sway, (portraitHands ? -0.37 : -0.35) + postureDrop - bob, -0.68 - postureReach);
+    handR.position.set(handX + sway, (portraitHands ? -0.295 : -0.28) + postureDrop + bob + reach * 0.07, -0.68 - postureReach - reach * 0.2); // c99 exact
+    handR.rotation.set(0.22 - reach * 0.35, -0.28, 0.18 + roll); // c99 exact pose
+    handL.position.set(-handX - sway, (portraitHands ? -0.305 : -0.29) + postureDrop - bob, -0.68 - postureReach); // c99 exact
     handL.rotation.set(0.18, 0.28, -0.18 + roll); // slight asymmetry, not mirrored robots
   }
   const hp = window.__handPose; // QA pose override (screenshot calibration)
