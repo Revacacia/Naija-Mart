@@ -5264,6 +5264,19 @@ function poseSeated(ch, role, t) {
     }
   }
 }
+
+// Conductor is a man: pick male en-NG first, then male en-GB/en, never a
+// female-named voice while any male English voice exists.
+const MALE_VOICE = /\b(male|david|daniel|george|ryan|brian|christopher|eric|guy|james|john|michael|william|thomas|arthur|fred|alex|aaron|adam|andrew|anthony|benjamin|charles|davis|derek|edward|frank|gary|henry|jason|jeffrey|joseph|kevin|liam|mark|matthew|nicholas|oliver|paul|peter|richard|robert|samuel|stephen|steven|timothy|victor|walter)\b/i;
+const FEMALE_VOICE = /\b(female|zira|hazel|susan|catherine|linda|aria|jenny|sonia|libby|maisie|samantha|karen|moira|fiona|tessa|veena|alice|amy|anna|ava|emma|joanna|salli|kimberly|kendra|ivy|nicole|victoria|serena|kate|stephanie|heather|michelle|natasha|clara|elsa)\b/i;
+function isMaleVoice(v){ return !!v && MALE_VOICE.test(v.name) && !FEMALE_VOICE.test(v.name); }
+function pickConductorVoice(voices){
+  const score = (v) => (/en[-_]NG/i.test(v.lang) ? 50 : /en[-_]GB/i.test(v.lang) ? 30 : /^en/i.test(v.lang) ? 10 : -50)
+    + (isMaleVoice(v) ? 80 : 0) - (FEMALE_VOICE.test(v.name) ? 120 : 0);
+  return [...voices].sort((a,b)=>score(b)-score(a))[0] || null;
+}
+window.__conductorVoice = () => { const v = pickConductorVoice(speechSynthesis.getVoices());
+  return v ? { name:v.name, lang:v.lang, male:isMaleVoice(v) } : null; };
 // Conductor call: bubble + shout animation + real voice (device TTS,
 // Nigerian English where available). Mute respected; never queues up.
 function conductorCall(text, secs = 3) {
@@ -5277,8 +5290,10 @@ function conductorCall(text, secs = 3) {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(clean);
     const voices = speechSynthesis.getVoices();
-    u.voice = voices.find(v => /en[-_]NG/i.test(v.lang)) || voices.find(v => /en[-_]GB/i.test(v.lang)) || voices.find(v => /^en/i.test(v.lang)) || null;
-    u.lang = u.voice?.lang || 'en-NG'; u.rate = 1.08; u.pitch = 0.85; u.volume = 0.95;
+    u.voice = pickConductorVoice(voices);
+    u.lang = u.voice?.lang || 'en-NG'; u.rate = 1.05;
+    // Man conductor, never woman voice: deep pitch if only female/default voice exists
+    u.pitch = isMaleVoice(u.voice) ? 0.8 : 0.55; u.volume = 0.95;
     speechSynthesis.speak(u);
   } catch {}
 }
@@ -11888,8 +11903,8 @@ function attachRealHands() {
       } } });
     const wrap = new THREE.Group();
     m.scale.set((mirror ? -0.12 : 0.12) * squeeze, 0.12, 0.12); // c99 exact: human hand ~16cm; grip squeezed
-    m.rotation.set(-Math.PI/2, Math.PI, 0); // native palm +z/fingers +y -> palm down, fingers forward, back/fingernails up (eye view, verified isolated render)
-    m.position.set(0, 0.03, -0.07); // wrist opening back under forearm, fingers forward
+    m.rotation.x = -1.85; // c99 exact: palms up-ish, fingers up/forward, bottom edge (Shem reference)
+    m.position.set(0, 0.02, 0.06); // c99 exact
     wrap.add(m);
     // c99 exact forearm/cuff; sleeve keeps c99 radii, only shortened
     // (0.95 -> 0.52) so it exits the bottom corner without a tube pillar.
@@ -11909,9 +11924,9 @@ function attachRealHands() {
       if (name) mesh.name = name;
       wrap.add(mesh); return mesh;
     };
-    segTo([0, 0.025, 0.02], [out * 0.085, -0.125, 0.23], 0.034, 0.029, MAT(0x8d5524, { roughness: 0.65 }));
-    segTo([out * 0.085, -0.125, 0.23], [out * 0.11, -0.165, 0.29], 0.040, 0.038, MAT(0xfacc15, { roughness: 0.9 }));
-    segTo([out * 0.11, -0.165, 0.29], [out * 0.15, -0.235, 0.40], 0.052, 0.045, MAT(0x0b6e3c, { roughness: 0.9 }), 'player-sleeve');
+    // SHORT wrist/forearm only: exits the bottom corner. Long segments
+    // reaching back toward the camera = zombie tube arms (Shem phone).
+    segTo([0, 0.0, 0.03], [out * 0.015, -0.04, 0.055], 0.027, 0.025, MAT(0x8d5524, { roughness: 0.65 })); // wrist only, no forearm/sleeve tubes
     return wrap;
   };
   handReachR = mk('hand-reach', false);
@@ -11989,22 +12004,22 @@ function updateHands(dt, moving) {
   carrySway.tiltX += (targetTiltX - carrySway.tiltX) * k2;
   carrySway.x += ((holding ? clamp(-strafeVel * 0.016, -0.05, 0.05) + sway : 0) - carrySway.x) * k;
   const portraitHands = innerWidth < innerHeight;
-  const handX = portraitHands ? 0.155 : 0.24; // c99 exact spacing, both hands visible in portrait
+  const handX = portraitHands ? 0.155 : 0.235; // c99 exact spacing
   const seatedScale = (typeof danfo !== 'undefined' && danfo.riding) ? 0.92 : 1;
-  const handScale = (portraitHands ? 0.84 : 0.86) * seatedScale; // c99 exact adult scale
+  const handScale = (portraitHands ? 0.85 : 1.05) * seatedScale; // adult, bottom edge like reference
   handR.scale.setScalar(handScale); handL.scale.setScalar(handScale);
   if (holding) {
     handL.visible = true; carryBox.visible = true;
-    carryBox.scale.setScalar(G.carryingCrate ? 0.85 : 0.82); // proper 3D crate, lower centre, never a slab
+    carryBox.scale.setScalar(G.carryingCrate ? 0.74 : 0.82);
     if (G.carryingCrate) carryBox.userData.band.material = MAT(0x8f6130);
     carryBox.rotation.set(0.18 + carrySway.tiltX, -0.15 + carrySway.yaw, carrySway.tiltZ); // top+front+side visible
-    carryBox.position.set(carrySway.x, (G.carryingCrate?(portraitHands?-0.55:-0.44):-0.44) + bob * 0.7, G.carryingCrate?(portraitHands?-0.85:-0.80):-0.64);
+    carryBox.position.set(carrySway.x, (G.carryingCrate?(portraitHands?-0.56:-0.46):-0.44) + bob * 0.7, G.carryingCrate?(portraitHands?-0.92:-0.86):-0.64);
     // Adult hands gripping the crate sides, fingers wrapping the front edge
-    const gripX = portraitHands ? 0.19 : 0.21;
-    handR.position.set(gripX + carrySway.x, (portraitHands?-0.41:-0.33) + bob, -0.66);
-    handL.position.set(-gripX + carrySway.x, (portraitHands?-0.41:-0.33) - bob, -0.66);
-    handR.rotation.set(-0.45 + carrySway.tiltX * 0.4, -0.32 + carrySway.yaw * 0.6, 0.22 + carrySway.tiltZ * 0.7); // backs up, palms inward on crate sides
-    handL.rotation.set(-0.45 + carrySway.tiltX * 0.4, 0.32 + carrySway.yaw * 0.6, -0.22 + carrySway.tiltZ * 0.7);
+    const gripX = portraitHands ? 0.21 : 0.23;
+    handR.position.set(gripX + carrySway.x, (portraitHands?-0.42:-0.36) + bob, -0.62);
+    handL.position.set(-gripX + carrySway.x, (portraitHands?-0.42:-0.36) - bob, -0.62);
+    handR.rotation.set(0.1 + carrySway.tiltX * 0.4, -0.35 + carrySway.yaw * 0.6, 0.15 + carrySway.tiltZ * 0.7); // c99 grip
+    handL.rotation.set(0.1 + carrySway.tiltX * 0.4, 0.35 + carrySway.yaw * 0.6, -0.15 + carrySway.tiltZ * 0.7);
   } else {
     handL.visible = true; carryBox.visible = false; // left hand idle, mirrored
     // Relaxed carry: backs to camera, palms inward, fingers forward-down.
@@ -12016,15 +12031,15 @@ function updateHands(dt, moving) {
     const postureReach = homePosture.kind ? 0.05 : 0;
     const roll = Math.sin(player.bobT * 0.5) * (moving ? 0.05 : 0.012);
     if (seatedBus) { // lap: knees/hands together, natural, not spread apart
-      handR.position.set(0.09, -0.31 + bob, -0.54);
-      handL.position.set(-0.09, -0.315 - bob, -0.54);
-      handR.rotation.set(-0.72, -0.12, 0.06 + roll); // palms down on thighs, backs up
-      handL.rotation.set(-0.72, 0.12, -0.06 + roll);
+      handR.position.set(0.11, (portraitHands?-0.42:-0.44) + bob, -0.58);
+      handL.position.set(-0.11, (portraitHands?-0.43:-0.45) - bob, -0.58);
+      handR.rotation.set(0.22, -0.28, 0.18 + roll);
+      handL.rotation.set(0.18, 0.28, -0.18 + roll);
     } else {
-      handR.position.set(handX + sway, (portraitHands ? -0.28 : -0.21) + postureDrop + bob + reach * 0.07, -0.60 - postureReach - reach * 0.2);
-      handR.rotation.set(-0.52 - reach * 0.2, -0.20, 0.12 + roll); // backs/fingernails to eye, palms down-inward
-      handL.position.set(-handX - sway, (portraitHands ? -0.29 : -0.22) + postureDrop - bob, -0.60 - postureReach);
-      handL.rotation.set(-0.52, 0.20, -0.12 + roll);
+      handR.position.set(handX + sway, (portraitHands ? -0.47 : -0.49) + postureDrop + bob + reach * 0.07, -0.62 - postureReach - reach * 0.2);
+      handR.rotation.set(0.22 - reach * 0.35, -0.28, 0.18 + roll); // c99 exact
+      handL.position.set(-handX - sway, (portraitHands ? -0.48 : -0.50) + postureDrop - bob, -0.62 - postureReach);
+      handL.rotation.set(0.18, 0.28, -0.18 + roll); // c99 exact
     }
   }
   const hp = window.__handPose; // QA pose override (screenshot calibration)
@@ -12281,7 +12296,7 @@ function controlDown(src, id, x, y, pointerType, target, button = 0) {
   // half of the screen used to swallow look drags, so Shem could not
   // look around in the bus). Same while boarding/alighting.
   const inDanfo = typeof danfo !== 'undefined' && (danfo.riding || danfo.boarding || danfo.alighting);
-  const joyZone = !inDanfo && pointerType === 'touch' && x < innerWidth * 0.46 && y > innerHeight * 0.16;
+  const joyZone = !inDanfo && pointerType === 'touch' && x < innerWidth * 0.46 && y > innerHeight * 0.45; // upper-left drag = look, joystick bottom-left only
   if (joyZone && (!joy.active || joy.id === key)) {
     joyStart(key, x, y, src); // replaces any stale joystick contact
   } else if (pointerType !== 'mouse' || button === 0) {
@@ -12307,17 +12322,20 @@ function controlUp(src, id) {
 }
 const HAS_POINTER = 'PointerEvent' in window;
 if (HAS_POINTER) {
-  addEventListener('pointerdown', (e) => controlDown('p', e.pointerId, e.clientX, e.clientY, e.pointerType, e.target, e.button));
-  addEventListener('pointermove', (e) => controlMove('p', e.pointerId, e.clientX, e.clientY));
-  addEventListener('pointerup', (e) => controlUp('p', e.pointerId));
-  addEventListener('pointercancel', (e) => controlUp('p', e.pointerId));
+  // Touch contacts are handled by Touch Events below (reliable on every
+  // phone/webview; some fire pointerdown but never pointermove, which
+  // killed look-drag). Pointer Events serve mouse/pen only.
+  addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') controlDown('p', e.pointerId, e.clientX, e.clientY, e.pointerType, e.target, e.button); });
+  addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') controlMove('p', e.pointerId, e.clientX, e.clientY); });
+  addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch') controlUp('p', e.pointerId); });
+  addEventListener('pointercancel', (e) => { if (e.pointerType !== 'touch') controlUp('p', e.pointerId); });
 }
 // Touch fallback always registered but only acts when Pointer Events are
 // missing/broken: if a pointerdown was seen recently, touch events are
 // the same contact echoing and are ignored (no double look/joystick).
 let lastPointerDownAt = -1e9;
 addEventListener('pointerdown', () => { lastPointerDownAt = performance.now(); }, true);
-const touchFallbackActive = () => !HAS_POINTER || performance.now() - lastPointerDownAt > 4000;
+const touchFallbackActive = () => true; // touch always via Touch Events (see above)
 addEventListener('touchstart', (e) => {
   document.body.classList.add('touch');
   if (!touchFallbackActive()) return;
@@ -21095,7 +21113,7 @@ function updateHUD() {
   const shopCtx = ctx === 'shop';
   for (const id of ['btn-order', 'btn-prices', 'btn-loan']) // Build app removed (phone HUD): btn-build stays ctx-hidden
     $(id)?.classList.toggle('ctx-hidden', !shopCtx);
-  $('btn-open')?.classList.toggle('ctx-hidden', ctx === 'danfo' || ctx === 'house');
+  $('btn-open')?.classList.remove('ctx-hidden'); // CLOSE/OPEN SHOP always obvious, never context-hidden (Shem)
   if (!shopCtx) $('objective')?.classList.add('hidden');
   else if (G.objectiveIdx < OBJECTIVES.length) $('objective')?.classList.remove('hidden');
   $('btn-menu')?.classList.toggle('menu-urgent',

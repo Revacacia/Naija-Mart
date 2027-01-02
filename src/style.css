@@ -1082,7 +1082,7 @@ body.hud-menu-open #hud-actions::before{content:'📱 NAIJA MART PHONE';grid-col
   color:#facc15;font-weight:900;font-size:13px;text-align:center;letter-spacing:.06em}
 body.hud-menu-open #btn-menu{position:fixed;top:calc(8px + env(safe-area-inset-top));
   right:calc(10px + env(safe-area-inset-right));z-index:41}
-body.hud-menu-open #btn-open{display:none!important}
+body.hud-menu-open #btn-open{display:block!important}
 body.hud-menu-open #hud-actions .secondary{display:flex!important;flex-direction:column;
   align-items:center;justify-content:center;gap:3px;min-height:66px;border-radius:18px;
   font-size:11px;padding:8px 4px;text-align:center;white-space:normal}
